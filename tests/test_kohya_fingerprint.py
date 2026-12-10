@@ -1,5 +1,16 @@
 import os
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def isolate_standalone_environment(monkeypatch):
+    # A healthy host training environment must not mask standalone failures.
+    monkeypatch.setattr(
+        "mikazuki.engines.kohya.extension_state.main_env_python_candidates",
+        lambda root: [],
+    )
+
 from mikazuki.engines.kohya.extension_state import (
     FINGERPRINT_SCHEME,
     fingerprint,
