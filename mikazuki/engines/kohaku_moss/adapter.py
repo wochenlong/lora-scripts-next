@@ -254,6 +254,8 @@ def adapt_config(config, runtime):
     caption_mode = _choice(config.get("caption_mode"), "caption_mode", {"nl", "tags"}, "nl")
     compile_mode = _choice(config.get("compile_mode"), "compile_mode", {"off", "block", "model"}, "off")
     tune_mode = _choice(config.get("tune_mode"), "tune_mode", {"table", "off"}, "table")
+    from mikazuki.utils.lr_schedule import unit_ratio
+
     schedule_mode = _choice(config.get("lr_scheduler_mode"), "lr_scheduler_mode", {"cosine", "linear", "constant"}, "cosine")
 
     warmup = _integer(config.get("lr_warmup_steps", 100), "lr_warmup_steps")
@@ -374,7 +376,7 @@ def adapt_config(config, runtime):
             "mode": schedule_mode,
             "warmup": warmup,
             "end": schedule_end,
-            "min_value": _float(config.get("lr_min_value", 0.1), "lr_min_value", 0.0),
+            "min_value": unit_ratio(config.get("lr_min_value", 0.1), "lr_min_value"),
         },
         "MEMORY_PROFILE": profile,
         "PRECISION": precision,
