@@ -434,6 +434,14 @@ def adapt_config(
     run_id: str,
     family: str = DEFAULT_FAMILY,
 ) -> AdaptedConfig:
+    from mikazuki.utils.lr_schedule import normalize_cosine_floor
+
+    source = dict(source)
+    try:
+        normalize_cosine_floor(source)
+    except ValueError as exc:
+        raise AdapterError(str(exc)) from exc
+
     spec = family_for(family)
     warnings: list[str] = []
     dataset = build_dataset_config(source, runtime)

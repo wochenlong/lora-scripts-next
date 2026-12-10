@@ -81,6 +81,7 @@ Schema.intersect([
             lr_scheduler: Schema.union([
                 "linear",
                 "cosine",
+                "cosine_with_min_lr",
                 "cosine_with_restarts",
                 "polynomial",
                 "constant",
@@ -90,6 +91,11 @@ Schema.intersect([
         }),
 
         Schema.union([
+            Schema.object({
+                lr_scheduler: Schema.const('cosine_with_min_lr'),
+                lr_scheduler_min_lr_ratio: Schema.number().min(0).max(1).step(0.01).default(0.1).description('余弦衰减终点最低学习率比例（相对各参数组初始学习率；不限制预热阶段）'),
+                lr_scheduler_num_cycles: Schema.number().min(1).step(1).default(1).description('余弦半周期数：1 为单次衰减至最低比例；大于 1 会再次上升，不是重启次数'),
+            }),
             Schema.object({
                 lr_scheduler: Schema.const("cosine_with_restarts"),
                 lr_scheduler_num_cycles: Schema.number().default(1).description("重启次数"),
