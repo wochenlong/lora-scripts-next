@@ -48,6 +48,7 @@ Schema.intersect([
         lr_scheduler: Schema.union([
             "linear",
             "cosine",
+            "cosine_with_min_lr",
             "cosine_with_restarts",
             "polynomial",
             "constant",
@@ -58,6 +59,15 @@ Schema.intersect([
         optimizer_args_custom: Schema.array(String).role('table').description('自定义 optimizer_args，一行一个，例如 weight_decay=0.01'),
         max_grad_norm: Schema.number().step(0.01).default(1.0).description("梯度裁剪阈值，0 为不裁剪"),
     }).description("学习率与优化器设置"),
+
+    Schema.union([
+        Schema.object({
+            lr_scheduler: Schema.const('cosine_with_min_lr'),
+            lr_scheduler_min_lr_ratio: Schema.number().min(0).max(1).step(0.01).default(0.1).description('余弦衰减终点最低学习率比例（相对各参数组初始学习率；不限制预热阶段）'),
+            lr_scheduler_num_cycles: Schema.number().min(1).step(1).default(1).description('余弦半周期数：1 为单次衰减至最低比例；大于 1 会再次上升'),
+        }),
+        Schema.object({}),
+    ]),
 
     Schema.object({
         network_dim: Schema.number().min(1).default(32).description("网络维度（rank）"),
