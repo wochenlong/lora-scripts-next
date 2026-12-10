@@ -583,37 +583,29 @@ def get_total_images(path, recursive=True, limit=None):
         limit = int(limit)
         if limit <= 0:
             return []
-        if not os.path.isdir(path):
-            return []
-        image_files = []
-        image_suffixes = {".jpg", ".jpeg", ".png"}
-        if recursive:
-            for root, _, files in os.walk(path):
-                for name in files:
-                    if os.path.splitext(name)[1].lower() not in image_suffixes:
-                        continue
-                    image_files.append(os.path.join(root, name))
-                    if len(image_files) >= limit:
-                        return image_files
-        else:
-            for entry in os.scandir(path):
+    if not os.path.isdir(path):
+        return []
+
+    image_files = []
+    image_suffixes = set(DATASET_IMAGE_EXTENSIONS)
+    if recursive:
+        for root, _, files in os.walk(path):
+            for name in files:
+                if os.path.splitext(name)[1].lower() not in image_suffixes:
+                    continue
+                image_files.append(os.path.join(root, name))
+                if limit is not None and len(image_files) >= limit:
+                    return image_files
+    else:
+        with os.scandir(path) as entries:
+            for entry in entries:
                 if not entry.is_file():
                     continue
                 if os.path.splitext(entry.name)[1].lower() not in image_suffixes:
                     continue
                 image_files.append(entry.path)
-                if len(image_files) >= limit:
+                if limit is not None and len(image_files) >= limit:
                     return image_files
-        return image_files
-
-    if recursive:
-        image_files = glob.glob(path + '/**/*.jpg', recursive=True)
-        image_files += glob.glob(path + '/**/*.jpeg', recursive=True)
-        image_files += glob.glob(path + '/**/*.png', recursive=True)
-    else:
-        image_files = glob.glob(path + '/*.jpg')
-        image_files += glob.glob(path + '/*.jpeg')
-        image_files += glob.glob(path + '/*.png')
     return image_files
 
 
