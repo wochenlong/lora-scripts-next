@@ -44,6 +44,13 @@ def handle_run(config: dict, ctx: RunContext):
     from .settings import runtime
     from .extension_state import read_status
 
+    from mikazuki.utils.lr_schedule import normalize_cosine_floor
+
+    try:
+        normalize_cosine_floor(config)
+    except ValueError as exc:
+        return APIResponseFail(message=str(exc))
+
     rt = runtime()
     status = read_status(rt)
     if status["state"] != "ready":

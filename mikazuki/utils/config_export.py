@@ -93,6 +93,12 @@ def normalize_config_for_export(
 
     fix_config_types(cfg)
     normalize_custom_args(cfg)
+    if model_train_type in {"sd-lora", "sdxl-lora", "sd-dreambooth", "sdxl-finetune",
+                            "sd3-lora", "anima-lora", "anima-finetune", "flux-lora",
+                            "flux-finetune", "lumina-lora", "moss-image-lora", "krea2-lora", "ideogram4-lora"}:
+        from mikazuki.utils.lr_schedule import normalize_cosine_floor
+
+        normalize_cosine_floor(cfg)
     ensure_enable_preview_flag(cfg)
     _ensure_gui_identity_fields(cfg, page_train_type=model_train_type)
 

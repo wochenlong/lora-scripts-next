@@ -201,13 +201,13 @@ Schema.intersect([
 
     Schema.object({
         lr_scheduler_mode: Schema.union(["cosine", "linear", "constant"]).default("cosine")
-            .description("学习率衰减策略（默认 cosine 余弦退火）"),
+            .description("学习率衰减策略（cosine 为带最低学习率比例的余弦衰减）"),
         lr_warmup_steps: Schema.number().min(0).default(100)
             .description("学习率预热步数（须小于训练总步数，默认 100）"),
         lr_schedule_end: Schema.number().default(-1)
             .description("学习率衰减结束步数；-1 代表跟随训练总步数"),
         lr_min_value: Schema.number().min(0).max(1).step(0.01).default(0.1)
-            .description("余弦退火终点最低学习率比例（默认 0.1）"),
+            .description("余弦/线性衰减终点最低学习率比例（默认 0.1；相对各参数组初始学习率，不限制预热阶段）"),
         weight_decay: Schema.number().min(0).step(0.0001).default(0.01).description("权重衰减系数（默认 0.01）"),
         grad_clip: Schema.number().min(0).default(1.0).description("梯度裁剪上限；0 为关闭（默认 1.0）"),
         ema: Schema.number().min(0).max(0.9999).step(0.0001).default(0)
