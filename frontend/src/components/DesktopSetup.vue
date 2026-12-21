@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Brush, Camera, MagicStick, Picture, ArrowRight, More } from "@element-plus/icons-vue"
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { useI18n } from "vue-i18n"
@@ -15,6 +16,9 @@ const presets = [
   ["moss-image", "style"], ["krea2", "general"], ["anima", "anime"], ["klein", "edit"],
 ] as const
 const model = ref<TrainingModel>("moss-image")
+const icons = [Brush, Camera, MagicStick, Picture]
+const others = MODEL_PICKER_ORDER.filter(id => !presets.some(([modelId]) => modelId === id))
+const step = ref<"choose" | "more" | "review">("choose")
 const lokr = ref(false)
 const current = ref<EngineStatus>()
 const checking = ref(false)
@@ -105,67 +109,96 @@ async function proceed() {
   }
 }
 
-watch(model, () => { lokr.value = false })
-watch([model, lokr], check, { immediate: true })
+function choose(id: TrainingModel) {
+  model.value = id
+  lokr.value = false
+  step.value = "review"
+}
+
+function back() {
+  revision++
+  clearTimeout(timer)
+  step.value = "choose"
+}
+
+watch([step, lokr], () => {
+  if (step.value === "review") void check()
+})
 onBeforeUnmount(() => { revision++; clearTimeout(timer) })
 </script>
 
 <template>
   <main class="setup">
     <section>
-      <h1>{{ t("setup.title") }}</h1>
-      <div class="choices">
-        <button
-          v-for="[id, purpose] in presets" :key="id" :disabled="working"
-          :aria-pressed="model === id" @click="model = id">
-          <strong>{{ t("setup." + purpose) }}</strong>
-          {{ t("training.selector.models." + id) }}
+      <svg class="brand-mark" viewBox="0 0 38 36" aria-hidden="true">
+          <defs>
+            <linearGradient id="trainer-mark" x2="0.72" y2="1">
+              <stop stop-color="#f77da3" />
+              <stop offset="1" stop-color="var(--brand-end)" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#trainer-mark)" d="M0 36V6Q0 0 6 0H10L29 23V0H38V30Q38 36 32 36H28L9 13V36Z" />
+        </svg>
+      <h1>{{ step === "review" ? t("training.selector.models." + model) : t(step === "more" ? "setup.more" : "setup.title") }}</h1>
+      <div v-if="step === 'choose'" class="choices">
+        <button v-for="([id, purpose], i) in presets" :key="id" @click="choose(id)">
+          <component :is="icons[i]" class="symbol" aria-hidden="true" />
+          {{ t("setup." + purpose) }}
+          <small>{{ t("training.selector.models." + id) }}</small>
+          <ArrowRight class="arrow" aria-hidden="true" />
+        </button>
+        <button @click="step = 'more'">
+          <More class="symbol" aria-hidden="true" />
+          {{ t("setup.more") }}
+          <ArrowRight class="arrow" aria-hidden="true" />
         </button>
       </div>
-      <div class="options">
-        <label>{{ t("training.selector.model") }}
-          <select v-model="model" :disabled="working">
-            <option v-for="id in MODEL_PICKER_ORDER" :key="id" :value="id">{{ t("training.selector.models." + id) }}</option>
-          </select>
-        </label>
-        <div v-if="model === 'moss-image'" class="network">
-          <button
-            v-for="type in ['LoRA', 'LoKr']" :key="type" :disabled="working"
-            :aria-pressed="lokr === (type === 'LoKr')" @click="lokr = type === 'LoKr'">{{ type }}</button>
-        </div>
+      <div v-else-if="step === 'more'" class="choices">
+        <button v-for="id in others" :key="id" @click="choose(id)">
+          {{ t("training.selector.models." + id) }}
+          <ArrowRight class="arrow" aria-hidden="true" />
+        </button>
       </div>
-      <div class="recommendation" aria-live="polite">
-        <div>
-          <strong>{{ name || t(checking ? "setup.checking" : "training.selector.engine") }}</strong>
-          <p>{{ error || t(working ? "setup.wait" : ready ? "setup.reuse" : lokr ? "setup.experimental" : "setup.download") }}</p>
+      <div v-else class="recommendation" aria-live="polite">
+        <div v-if="model === 'moss-image'" class="network">
+          <button v-for="type in ['LoRA', 'LoKr']" :key="type" :disabled="working" :aria-pressed="lokr === (type === 'LoKr')" @click="lokr = type === 'LoKr'">{{ type }}</button>
         </div>
+        <div class="engine">
+          <span>{{ t("training.selector.engine") }}</span>
+          <strong>{{ name || t(checking ? "setup.checking" : "setup.unavailableShort") }}</strong>
+        </div>
+        <p>{{ error || (checking ? "" : t(working ? "setup.wait" : ready ? "setup.reuse" : lokr ? "setup.experimental" : "setup.download")) }}</p>
         <button class="primary" :disabled="checking || working" @click="proceed">{{ t("setup." + label) }}</button>
       </div>
-      <button class="skip" @click="finish">{{ t(working ? "setup.background" : "setup.skip") }}</button>
+      <footer>
+        <button v-if="step !== 'choose' && !working" class="back" @click="back">{{ t("setup.back") }}</button>
+        <button class="skip" @click="finish">{{ t(working ? "setup.background" : "setup.skip") }}</button>
+      </footer>
     </section>
   </main>
 </template>
 
 <style scoped>
-.setup { min-height: 100vh; display: grid; place-items: center; padding: 32px; background: var(--bg); color: var(--text-soft); }
-section { width: min(700px, 100%); }
-h1 { color: var(--text-title); font-size: 27px; font-weight: 600; margin: 0 0 28px; }
-.choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-button, select { color: inherit; cursor: pointer; font-size: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 10px 16px; }
-button:disabled, select:disabled { cursor: default; opacity: .7; }
-.choices button { text-align: left; padding: 22px 16px; border-radius: 17px; font-size: 13px; }
-strong { display: block; font-size: 16px; font-weight: 600; color: var(--text-title); }
-.choices strong { margin-bottom: 8px; }
-button[aria-pressed=true], button:not(:disabled):hover { border-color: var(--accent); }
-button[aria-pressed=true] { background: var(--accent-soft); }
-button[aria-pressed=true] strong, .network [aria-pressed=true] { color: var(--accent); }
-.options, .recommendation, label, .network { display: flex; align-items: center; gap: 10px; }
-.options, .recommendation { justify-content: space-between; }
-.options { margin: 20px 0; min-height: 44px; font-size: 14px; flex-wrap: wrap; }
-.recommendation { border-top: 1px solid var(--border); padding-top: 24px; }
-p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.primary { background: var(--accent); color: white; border: 0; min-height: 42px; flex-shrink: 0; }
-.skip { display: block; margin: 22px auto 0; border: 0; background: none; font-size: 13px; }
-.skip:hover { color: var(--accent); }
-@media (max-width: 700px) { .choices { grid-template-columns: repeat(2, 1fr); } }
+.setup { min-height: 100vh; display: grid; place-items: center; padding: 36px 24px; background: var(--surface); color: var(--text); }
+section { width: min(398px, 100%); text-align: center; }
+.brand-mark { width: 32px; height: 30px; }
+h1 { margin: 18px 0 30px; font-size: 25px; font-weight: 600; letter-spacing: -.02em; }
+button { cursor: pointer; background: transparent; color: inherit; border: none; border-radius: 12px; padding: 0; font-size: 14px; }
+button:disabled { cursor: default; opacity: .7; }
+.choices button { display: flex; width: 100%; align-items: center; gap: 14px; min-height: 54px; padding: 0 15px; font-size: 15px; font-weight: 500; }
+.choices button:is(:hover, :focus-visible) { background: var(--surface-inset); }
+.symbol { width: 20px; color: var(--text-soft); }
+.arrow { margin-left: auto; width: 14px; color: var(--text-faint); }
+small { margin-left: auto; color: var(--text-faint); font-size: 13px; font-weight: 400; }
+small + .arrow { margin-left: 0; }
+.choices button:is(:hover, :focus-visible) .symbol, footer button:hover { color: var(--accent); }
+footer { display: flex; justify-content: center; gap: 18px; margin-top: 22px; }
+footer button { padding: 9px 10px; color: var(--text-soft); font-size: 13px; }
+.network { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface-inset); margin-bottom: 24px; }
+.network button { padding: 6px 24px; border-radius: 9px; }
+.network [aria-pressed=true] { color: var(--accent); background: var(--surface); box-shadow: 0 1px 4px #0001; }
+.engine { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.engine span, p { color: var(--text-soft); }
+p { margin: 12px 0 24px; min-height: 42px; font-size: 13px; line-height: 1.6; text-align: left; overflow-wrap: anywhere; }
+.primary { background: var(--text); color: var(--surface); min-height: 42px; padding: 0 26px; border-radius: 22px; }
 </style>

@@ -206,9 +206,14 @@ partial class Preview {
             Log("Workspace loaded "+core.Source);
             if(smoke && setup){
                 await Task.Delay(3600);
-                foreach(string choice in new[]{"moss","lokr","krea"}){
+                foreach(string choice in new[]{"welcome","moss","lokr","krea"}){
+                    if(choice=="moss")await core.ExecuteScriptAsync("document.querySelector('.choices button').click()");
                     if(choice=="lokr")await core.ExecuteScriptAsync("document.querySelectorAll('.network button')[1].click()");
-                    if(choice=="krea")await core.ExecuteScriptAsync("document.querySelectorAll('.choices button')[1].click()");
+                    if(choice=="krea"){
+                        await core.ExecuteScriptAsync("document.querySelector('.back').click()");
+                        await Task.Delay(200);
+                        await core.ExecuteScriptAsync("document.querySelectorAll('.choices button')[1].click()");
+                    }
                     await Task.Delay(1700);
                     Log(await core.ExecuteScriptAsync("document.querySelector('.recommendation')?.innerText"));
                     using(var file=File.Create(Path.Combine(Folder,choice+".png"))) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);

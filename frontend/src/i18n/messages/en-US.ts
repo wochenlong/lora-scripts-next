@@ -1,5 +1,8 @@
 export default {
   setup: {
+    more: "Other models",
+    back: "Back",
+    unavailableShort: "Unavailable",
     title: "What would you like to train?",
     style: "Characters & style",
     general: "Realism",

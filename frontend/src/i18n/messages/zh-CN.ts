@@ -1,5 +1,8 @@
 export default {
   setup: {
+    more: "其他模型",
+    back: "返回",
+    unavailableShort: "暂不可用",
     title: "你想训练什么？",
     style: "角色与画风",
     general: "通用写实",
