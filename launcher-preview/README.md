@@ -7,4 +7,4 @@ Windows x64，使用 WPF 和 WebView2。此目录用于界面预览，正式便�
 3. 在本目录使用 Windows PowerShell 运行 .\build-preview.ps1。首次构建从 NuGet 获取 WebView2 SDK。
 4. 运行 .\NextTrainerPreview.exe。预览使用 127.0.0.1 的 28000 端口，优先复用已运行的本地服务。附加 --smoke 可打开训练页并截取 guide.png。
 
-发布前仍需接入便携版运行环境、安装、更新与修复流程。请勿将此目录的 exe 单独作为用户安装包发布。
+独立核心测试包的构建和使用见 [portable](portable/README.md)。请勿将此目录的 exe 单独作为用户安装包发布。

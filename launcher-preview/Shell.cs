@@ -47,7 +47,7 @@ partial class Preview : Window {
         Build();
     }
     bool loading=false,running=false,settings=false;
-    bool timeoutNext=false,failed=false;
+    bool failed=false;
     Button launch,gear;
     void Display(){
         page.Children.Clear();
@@ -60,10 +60,12 @@ partial class Preview : Window {
             center.Children.Add(Label("设置",22,dark?"#F0EFF4":"#202023",true));
             center.Children.Add(Label("关闭窗口后，本地服务继续运行",14,dark?"#ADABB7":"#737378"));
 
-            var demo=new CheckBox{Content="下次启动模拟超时",IsChecked=timeoutNext,Margin=new Thickness(0,20,0,0)};
-            demo.Foreground=ColorOf(dark?"#EAE9EF":"#414047");
-            demo.Click+=delegate{timeoutNext=demo.IsChecked==true;};
-            center.Children.Add(demo);
+            if(Portable){
+                var extras=Btn(Label("安装打标、图表和魔搭扩展",13,dark?"#EEEEF3":"#414047"),delegate{},dark?"#34343C":"#EDEDF0");
+                extras.Margin=new Thickness(0,16,0,0);
+                extras.Click+=async delegate{await InstallExtras(extras);};
+                center.Children.Add(extras);
+            }
             var back=Btn(Label("返回首页",14,dark?"#EEEEF3":"#414047"),delegate{settings=false;Display();},dark?"#34343C":"#EDEDF0");
             back.Margin=new Thickness(0,24,0,0);center.Children.Add(back);
             return;
@@ -123,21 +125,6 @@ partial class Preview : Window {
             if(loading){
                 play.Opacity=.55;
                 activeRing=ring;
-                if(timeoutNext){
-                    timeoutNext=false;failure="启动超时";
-                    var stalled=new System.Windows.Media.Animation.DoubleAnimation(0,.68,TimeSpan.FromSeconds(2.1)){AccelerationRatio=.14,DecelerationRatio=.35};
-                    stalled.Completed+=async delegate{
-                        await System.Threading.Tasks.Task.Delay(1350);
-                        if(SystemParameters.ClientAreaAnimation){
-                            var tint=new System.Windows.Media.Animation.DoubleAnimation(0,1,TimeSpan.FromMilliseconds(430));
-                            ring.BeginAnimation(ProgressRing.ErrorProperty,tint);
-                            await System.Threading.Tasks.Task.Delay(450);
-                        }
-                        activeRing=null;loading=false;failed=true;Display();
-                    };
-                    ring.BeginAnimation(ProgressRing.ValueProperty,stalled);
-                    return;
-                }
                 theme.IsEnabled=false;
                 Enter();
             }

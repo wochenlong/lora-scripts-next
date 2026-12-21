@@ -1,0 +1,120 @@
+"""Pinned Windows wheels. Cache may also be populated offline."""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit, unquote
+from urllib.request import Request, urlopen
+
+INDEXES = ("https://pypi.org/simple/", "https://pypi.tuna.tsinghua.edu.cn/simple/")
+ROOT = Path(__file__).resolve().parent
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1048576), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+class Links(HTMLParser):
+    def __init__(self, filename):
+        super().__init__()
+        self.filename = filename
+        self.href = None
+
+    def handle_starttag(self, tag, attrs):
+        href = dict(attrs).get("href")
+        if tag == "a" and href and unquote(urlsplit(href).path.split("/")[-1]) == self.filename:
+            self.href = href.split("#")[0]
+
+
+def fetch(url, dest, expected):
+    if dest.is_file() and digest(dest) == expected:
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    offset = part.stat().st_size if part.exists() else 0
+    req = Request(url, headers={"Range": f"bytes={offset}-"} if offset else {})
+    try:
+        with urlopen(req, timeout=30) as response:
+            resume = response.status == 206
+            if resume and not response.headers.get("Content-Range", "").startswith(f"bytes {offset}-"):
+                raise ValueError("incorrect download offset")
+            remaining = int(response.headers.get("Content-Length", "-1"))
+            with part.open("ab" if resume else "wb") as out:
+                while block := response.read(262144):
+                    out.write(block)
+                    if remaining >= 0:
+                        remaining -= len(block)
+            if remaining > 0:
+                raise OSError("incomplete download")
+    except OSError as exc:
+        if getattr(exc, "code", None) == 416:
+            part.unlink(missing_ok=True)
+        raise
+    if digest(part) != expected:
+        part.unlink()
+        raise ValueError(f"SHA256 mismatch: {dest.name}")
+    part.replace(dest)
+
+
+def wheels(lock, cache):
+    indexes = list(INDEXES)
+    for step, (name, sha) in enumerate(lock.items(), 1):
+        print(f"PROGRESS {step}/{len(lock)}", flush=True)
+        dest = cache / name
+        if dest.is_file() and digest(dest) == sha:
+            yield dest
+            continue
+        project = name.split("-")[0].replace("_", "-").lower()
+        for index in indexes.copy():
+            page = index + project + "/"
+            try:
+                links = Links(name)
+                with urlopen(page, timeout=10) as response:
+                    links.feed(response.read().decode("utf8"))
+                if not links.href:
+                    raise ValueError("wheel unavailable")
+                url = urljoin(page, links.href)
+                if urlsplit(url).scheme != "https":
+                    raise ValueError("HTTPS required")
+                fetch(url, dest, sha)
+                break
+            except (OSError, ValueError) as exc:
+                print(page, exc, flush=True)
+                indexes.remove(index)
+                indexes.append(index)
+        else:
+            raise RuntimeError(f"无法下载 {name}，请重试或放入 {cache}")
+        yield dest
+
+
+def install(python, files, *args):
+    subprocess.run([str(python), "-I", "-m", "pip", "install", "--no-index",
+                    "--no-deps", "--no-compile", *args, *map(str, files)], check=True)
+
+
+def extras():
+    manifest = ROOT / "extras.json"
+    target = ROOT / ("extras-" + digest(manifest)[:12])
+    if not target.exists():
+        files = list(wheels(json.loads(manifest.read_text()), ROOT / "packages"))
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            staging = Path(tmp) / "lib"
+            install(sys.executable, files, "--target", str(staging))
+            staging.rename(target)
+    pth = ROOT / ".python/Lib/site-packages/next-extras.pth"
+    tmp = pth.with_suffix(".tmp")
+    tmp.write_text(os.path.relpath(target, pth.parent), encoding="ascii")
+    tmp.replace(pth)
+
+
+if __name__ == "__main__":
+    extras()

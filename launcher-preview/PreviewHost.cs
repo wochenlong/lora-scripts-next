@@ -10,9 +10,13 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
 partial class Preview {
-    const string Origin="http://127.0.0.1:28000/";
+
     static string Folder=AppDomain.CurrentDomain.BaseDirectory;
+    static readonly bool Portable=File.Exists(Path.Combine(Folder,"core.json"));
+    static readonly int Port=Portable?28081:28000;
+    static readonly string Origin="http://127.0.0.1:"+Port+"/";
     static string SourceRoot(){
+        if(Portable)return Folder;
         string root=Environment.GetEnvironmentVariable("NEXT_TRAINER_ROOT");
         if(!String.IsNullOrEmpty(root))return Path.GetFullPath(root);
         foreach(string path in new[]{"..",@"..\..\..\lora-scripts-next"}){
@@ -34,22 +38,67 @@ partial class Preview {
         catch(HttpRequestException){return false;}
         catch(TaskCanceledException){return false;}
         if(!html.Contains("Next Trainer")||!html.Contains("id=\"app\""))
-            throw new IOException("端口 28000 被其他应用占用");
+            throw new IOException("端口 "+Port+" 被其他应用占用");
         return true;
+    }
+    static bool OwnServer(string path){
+        try{
+            using(var p=Process.GetProcessById(int.Parse(File.ReadAllText(path))))
+                return String.Equals(p.MainModule.FileName,Path.Combine(Folder,@".python\python.exe"),StringComparison.OrdinalIgnoreCase);
+        }catch(Exception){return false;}
+    }
+    ProcessStartInfo Python(string args){
+        string root=SourceRoot();
+        var info=new ProcessStartInfo(Path.Combine(root,Portable?@".python\python.exe":@"venv\Scripts\python.exe"),args){
+            WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true};
+        info.EnvironmentVariables["PYTHONUTF8"]="1";
+        if(Portable){
+            foreach(string key in new[]{"PYTHONHOME","PYTHONPATH","VIRTUAL_ENV","NEXT_TRAINER_ROOT","MIKAZUKI_FRONTEND_DIST"})
+                info.EnvironmentVariables.Remove(key);
+            info.EnvironmentVariables["PYTHONNOUSERSITE"]="1";
+            info.EnvironmentVariables["PATH"]=Path.Combine(root,@".python\Scripts")+";"+Path.Combine(root,".python")+";"+info.EnvironmentVariables["PATH"];
+        }
+        return info;
+    }
+    async Task InstallExtras(Button button){
+        bool restart=File.Exists(Path.Combine(Folder,"server.pid")) && OwnServer(Path.Combine(Folder,"server.pid"));
+        button.IsEnabled=gear.IsEnabled=theme.IsEnabled=false;
+        button.Content="正在安装，请稍候…";
+        try{
+            var info=Python("-I packages.py");
+            info.RedirectStandardError=true;
+            info.RedirectStandardOutput=true;
+            using(var proc=Process.Start(info)){
+                var errors=proc.StandardError.ReadToEndAsync();
+                string line;
+                while((line=await proc.StandardOutput.ReadLineAsync())!=null){
+                    if(line.StartsWith("PROGRESS "))button.Content="安装扩展  "+line.Substring(9);
+                    else Log(line);
+                }
+                await Task.Run(()=>proc.WaitForExit());
+                Log(await errors);
+                if(proc.ExitCode!=0)throw new IOException("请检查网络并重试，详情见 desktop.log");
+            }
+            button.Content=restart?"扩展已安装，重启本地服务后生效":"扩展已安装";
+        }catch(Exception ex){button.Content="重试安装";MessageBox.Show(ex.Message);}
+        finally{button.IsEnabled=gear.IsEnabled=theme.IsEnabled=true;}
     }
     async Task EnsureServer(){
         using(var http=new HttpClient(new HttpClientHandler{UseProxy=false,AllowAutoRedirect=false})){
             http.Timeout=TimeSpan.FromSeconds(2);
-            if(await Ready(http))return;
+            if(await Ready(http)){
+                if(Portable){
+                    var pidFile=Path.Combine(Folder,"server.pid");
+                    if(!File.Exists(pidFile) || !OwnServer(pidFile))throw new IOException("端口已被其他训练器占用");
+                }
+                return;
+            }
             if(closed)return;
             if(server==null||server.HasExited){
-                string root=SourceRoot();
-                var info=new ProcessStartInfo(Path.Combine(root,@"venv\Scripts\python.exe"),
-                    "gui.py --host 127.0.0.1 --port 28000 --port-conflict error --no-open-browser --skip-prepare-environment --skip-prepare-onnxruntime --disable-tensorboard --disable-train-monitor"){
-                    WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true};
-                info.EnvironmentVariables["PYTHONUTF8"]="1";
+                var info=Python("gui.py --host 127.0.0.1 --port "+Port+" --port-conflict error --no-open-browser --skip-prepare-environment --skip-prepare-onnxruntime --disable-tensorboard --disable-train-monitor");
                 server=Process.Start(info);
-                Log("Local server PID "+server.Id+" in "+root);
+                if(Portable)File.WriteAllText(Path.Combine(Folder,"server.pid"),server.Id.ToString());
+                Log("Local server PID "+server.Id+" in "+info.WorkingDirectory);
             }
             var time=Stopwatch.StartNew();
             while(!closed && time.Elapsed.TotalSeconds<150){
@@ -89,6 +138,10 @@ partial class Preview {
         try{
             activeRing.SetValue(ProgressRing.ValueProperty,0d);
             Fill(.62,5500);
+            if(Portable){
+                try{CoreWebView2Environment.GetAvailableBrowserVersionString();}
+                catch(WebView2RuntimeNotFoundException){throw new IOException("请先安装 Microsoft Edge WebView2 运行时");}
+            }
             await EnsureServer();
             if(closed)return;
             Log("Server ready");
@@ -99,7 +152,7 @@ partial class Preview {
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Path.GetDirectoryName(pref),"WebView2"));
             await view.EnsureCoreWebView2Async(env);
             var core=view.CoreWebView2;
-            string dist=Path.GetFullPath(Path.Combine(Folder,@"..\frontend\dist"));
+            string dist=Path.GetFullPath(Path.Combine(Folder,Portable?@"frontend\dist":@"..\frontend\dist"));
             core.AddWebResourceRequestedFilter(Origin+"*",CoreWebView2WebResourceContext.All);
             core.WebResourceRequested+=(sender,e)=>{
                 var url=new Uri(e.Request.Uri);
@@ -122,10 +175,10 @@ partial class Preview {
             };
             core.NavigationStarting+=(sender,e)=>{if(!e.Uri.StartsWith(Origin,StringComparison.OrdinalIgnoreCase))e.Cancel=true;};
             core.NewWindowRequested+=(sender,e)=>{e.Handled=true;if(e.Uri=="https://www.modelscope.cn/models")Dispatcher.BeginInvoke(new Action(ShowModels));else if(e.Uri.StartsWith(Origin,StringComparison.OrdinalIgnoreCase))core.Navigate(e.Uri);};
-            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.origin==='http://127.0.0.1:28000' && window===top) window.__NEXT_TRAINER_DESKTOP__=true; if(window.__NEXT_TRAINER_DESKTOP__) localStorage.setItem('vuepress-color-scheme','"+(dark?"dark":"light")+"');");
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.origin==='"+Origin.TrimEnd('/')+"' && window===top) window.__NEXT_TRAINER_DESKTOP__=true; if(window.__NEXT_TRAINER_DESKTOP__) localStorage.setItem('vuepress-color-scheme','"+(dark?"dark":"light")+"');");
             var nav=new TaskCompletionSource<bool>();
             core.NavigationCompleted+=(sender,e)=>nav.TrySetResult(e.IsSuccess);
-            core.Navigate(Origin+"training");
+            core.Navigate(Origin+(smoke || !Portable?"training":""));
             if(await Task.WhenAny(nav.Task,Task.Delay(30000))!=nav.Task||!await nav.Task)throw new IOException("训练页面载入失败");
             Fill(.95,1500);
             for(int i=0;;i++){
@@ -154,7 +207,7 @@ partial class Preview {
             if(smoke){
                 await Task.Delay(1800);
                 for(int i=0;i<45;i++){
-                    if(await core.ExecuteScriptAsync("document.body.innerText.includes('状态未知') || document.body.innerText.length < 350")=="false")break;
+                    if(await core.ExecuteScriptAsync("!document.querySelector('.selector-guide-toggle') || document.body.innerText.includes('状态未知')")=="false")break;
                     await Task.Delay(1000);
                 }
                 await core.ExecuteScriptAsync("document.querySelector('.selector-guide-toggle').click()");
