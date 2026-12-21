@@ -1,5 +1,11 @@
 export default {
   setup: {
+    reconnect: "正在重新连接安装服务…",
+    python: "准备 Python 环境",
+    packages: "安装训练依赖",
+    torch: "安装 PyTorch",
+    audit: "检查训练环境",
+    source: "准备引擎源码",
     start: "想怎么开始？",
     guided: "新手引导",
     guidedHint: "按用途选模型，帮你推荐训练引擎",
@@ -892,6 +898,8 @@ export default {
             official: "官网 / 原生",
             aliyun: "阿里云 pytorch-wheels",
             tsinghua: "清华 TUNA pytorch-wheels",
+            nju: "南京大学",
+            sjtu: "上海交通大学",
             bfsu: "北外 BFSU pytorch-wheels",
             custom: "自定义 URL",
           },

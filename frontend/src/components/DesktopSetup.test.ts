@@ -13,6 +13,7 @@ const replace = vi.hoisted(() => vi.fn())
 vi.mock("vue-router", () => ({ useRouter: () => ({ replace }) }))
 vi.mock("../engines/prefs", () => ({ rememberSelection: async () => {} }))
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
   replace.mockReset()
   vi.useRealTimers()
@@ -31,10 +32,16 @@ it("separates MOSS LoKr from LoRA and reuses ready Krea engines", () => {
 
 it("does not install until confirmed and opens the selected model only when ready", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  let receive: ((event: { data: string }) => void) | undefined
+  const close = vi.fn()
+  vi.stubGlobal("EventSource", class {
+    close = close
+    set onmessage(cb: typeof receive) { receive = cb }
+  })
   let state: EngineStatus["state"] = "not_installed"
-  vi.spyOn(enginesApi, "status").mockImplementation(async id => ({ id, state, featureEnabled: true }))
+  const poll = vi.spyOn(enginesApi, "status").mockImplementation(async id => ({ id, state, featureEnabled: true }))
   const install = vi.spyOn(enginesApi, "install").mockImplementation(async id => ({
-    status: { id, featureEnabled: true, state: "installing" },
+    status: { id, featureEnabled: true, state: "installing" }, progressStream: "/progress",
   }))
   confirm.mockRejectedValueOnce("cancel").mockResolvedValue({ value: "", action: "confirm" })
   const wrapper = mount(DesktopSetup, { global: { plugins: [i18n] } })
@@ -53,8 +60,16 @@ it("does not install until confirmed and opens the selected model only when read
   await flushPromises()
   expect(install).toHaveBeenCalledWith("kohaku-moss")
   expect(replace).not.toHaveBeenCalled()
-  state = "ready"
+  receive?.({ data: JSON.stringify({ type: "progress", phase: "dependencies", percent: 42 }) })
+  await flushPromises()
+  expect(wrapper.get("progress").attributes("value")).toBe("42")
+  poll.mockRejectedValueOnce(new Error("offline"))
   await vi.advanceTimersByTimeAsync(2500)
+  expect(wrapper.text()).toContain("重新连接")
+  expect(install).toHaveBeenCalledTimes(1)
+  state = "ready"
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(close).toHaveBeenCalled()
   await flushPromises()
   expect(replace).toHaveBeenCalledWith({ path: "/training", query: {
     model: "moss-image", engine: "kohaku-moss", target: "lora",

@@ -56,6 +56,11 @@ partial class Preview {
             foreach(string key in new[]{"PYTHONHOME","PYTHONPATH","VIRTUAL_ENV","NEXT_TRAINER_ROOT","MIKAZUKI_FRONTEND_DIST"})
                 info.EnvironmentVariables.Remove(key);
             info.EnvironmentVariables["PYTHONNOUSERSITE"]="1";
+            info.EnvironmentVariables["NEXT_TRAINER_AUTO_SOURCES"]="1";
+            foreach(string key in new[]{"UV_SYSTEM_CERTS","UV_HTTP_TIMEOUT","UV_HTTP_RETRIES","UV_CONCURRENT_DOWNLOADS"}){
+                if(!info.EnvironmentVariables.ContainsKey(key))
+                    info.EnvironmentVariables[key]=key=="UV_SYSTEM_CERTS"?"true":key=="UV_HTTP_TIMEOUT"?"90":"2";
+            }
             info.EnvironmentVariables["PATH"]=Path.Combine(root,@".python\Scripts")+";"+Path.Combine(root,".python")+";"+info.EnvironmentVariables["PATH"];
         }
         return info;

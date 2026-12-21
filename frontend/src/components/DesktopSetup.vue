@@ -24,6 +24,40 @@ const current = ref<EngineStatus>()
 const checking = ref(false)
 const working = ref(false)
 const error = ref("")
+const progress = ref<number>()
+const phase = ref("")
+let events: EventSource | undefined
+
+function closeEvents() {
+  events?.close()
+  events = undefined
+  progress.value = undefined
+  phase.value = ""
+}
+
+function follow(url: string | undefined, token: number) {
+  if (!url || typeof EventSource === "undefined") return
+  try {
+    const stream = new EventSource(url)
+    events = stream
+    stream.onmessage = ({ data }) => {
+      if (revision !== token || events !== stream) return
+      try {
+        const update = JSON.parse(data)
+        if (update.type === "progress") {
+          if (Number.isFinite(update.percent)) progress.value = Math.max(0, Math.min(100, update.percent))
+          const text = String(update.phase || update.message || "")
+          phase.value = /audit|检查|审计/i.test(text) ? "audit"
+            : /git |clone|source/i.test(text) ? "source"
+            : /python install|venv|^python$/i.test(text) ? "python"
+            : /torch/i.test(text) ? "torch" : "packages"
+        }
+        if (update.done || update.type === "done") stream.close()
+      } catch { /* Ignore malformed events. Status polling remains authoritative. */ }
+    }
+  } catch { /* Polling also works without a stream. */ }
+}
+
 let revision = 0
 let timer: number | undefined
 const name = computed(() => current.value ? t("training.selector.engines." + current.value.id) : "")
@@ -34,6 +68,10 @@ const label = computed(() => checking.value ? "checking" : working.value ? "prep
 function finish() {
   try { localStorage.setItem(firstRunKey, "1") } catch { /* Session only */ }
   emit("done")
+}
+
+async function manage() {
+  if (!await router.push("/settings/engines")) finish()
 }
 
 async function enter() {
@@ -47,25 +85,32 @@ async function enter() {
   }
 }
 
-function monitor(status: EngineStatus, token: number, autoEnter: boolean, grace = 0) {
+function monitor(status: EngineStatus, token: number, autoEnter: boolean, grace = 0, failures = 0) {
   if (token !== revision) return
   current.value = status
   if (status.featureEnabled && status.state === "ready") {
     working.value = false
+    closeEvents()
     if (autoEnter) void enter()
     return
   }
   if (["installing", "auditing"].includes(status.state) || grace > 0) {
     working.value = true
+    error.value = failures ? t("setup.reconnect") : ""
     timer = window.setTimeout(async () => {
       try {
         monitor(await enginesApi.status(status.id), token, autoEnter, grace - 1)
       } catch {
-        if (token === revision) { working.value = false; error.value = t("setup.unavailable") }
+        if (token !== revision) return
+        if (failures < 3) return monitor(status, token, autoEnter, grace, failures + 1)
+        closeEvents()
+        working.value = false
+        error.value = t("setup.unavailable")
       }
-    }, 2500)
+    }, 2500 * (failures + 1))
     return
   }
+  closeEvents()
   working.value = false
   if (autoEnter || status.state !== "not_installed" || !status.featureEnabled)
     error.value = status.message || t("setup.unavailable")
@@ -101,7 +146,9 @@ async function proceed() {
   working.value = true
   try {
     const result = await enginesApi.install(status.id)
-    monitor(result.status ?? await enginesApi.status(status.id), token, true, 4)
+    if (token !== revision) return
+    follow(result.progressStream, token)
+    monitor(result.status ?? { ...status, state: "installing" }, token, true, 4)
   } catch (reason) {
     if (token !== revision) return
     working.value = false
@@ -118,13 +165,15 @@ function choose(id: TrainingModel) {
 function back() {
   revision++
   clearTimeout(timer)
+  closeEvents()
+  error.value = ""
   step.value = step.value === "choose" ? "mode" : "choose"
 }
 
 watch([step, lokr], () => {
   if (step.value === "review") void check()
 })
-onBeforeUnmount(() => { revision++; clearTimeout(timer) })
+onBeforeUnmount(() => { revision++; clearTimeout(timer); closeEvents() })
 </script>
 
 <template>
@@ -186,11 +235,14 @@ onBeforeUnmount(() => { revision++; clearTimeout(timer) })
           <span>{{ t("training.selector.engine") }}</span>
           <strong>{{ name || t(checking ? "setup.checking" : "setup.unavailableShort") }}</strong>
         </div>
-        <p>{{ error || (checking ? "" : t(working ? "setup.wait" : ready ? "setup.reuse" : lokr ? "setup.experimental" : "setup.download")) }}</p>
+        <progress v-if="working" max="100" :value="progress" :aria-label="t('setup.preparing')" />
+        <p v-if="working && phase && !error">{{ t("setup." + phase) }}{{ progress == null ? "" : " · " + progress + "%" }}</p>
+        <p v-else>{{ error || (checking ? "" : t(working ? "setup.wait" : ready ? "setup.reuse" : lokr ? "setup.experimental" : "setup.download")) }}</p>
         <button class="primary" :disabled="checking || working" @click="proceed">{{ t("setup." + label) }}</button>
       </div>
       <footer v-if="step !== 'mode'">
         <button v-if="!working" class="back" @click="back">{{ t("setup.back") }}</button>
+        <button v-if="error && !working" @click="manage">{{ t("settings.engines.actions.manage") }}</button>
         <button class="skip" @click="finish">{{ t(working ? "setup.background" : "setup.skip") }}</button>
       </footer>
     </section>
@@ -222,5 +274,6 @@ footer button { padding: 9px 10px; color: var(--text-soft); font-size: 13px; }
 .engine { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .engine span, p { color: var(--text-soft); }
 p { margin: 12px 0 24px; min-height: 42px; font-size: 13px; line-height: 1.6; text-align: left; overflow-wrap: anywhere; }
+progress { display: block; width: 100%; height: 5px; margin-top: 16px; accent-color: var(--accent); }
 .primary { background: var(--text); color: var(--surface); min-height: 42px; padding: 0 26px; border-radius: 22px; }
 </style>

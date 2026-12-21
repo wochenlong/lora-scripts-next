@@ -52,7 +52,7 @@ describe("server hydration", () => {
       configured: true,
       sources: {
         pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-        pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+        pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
         hf_endpoint: "https://hf-mirror.com",
         github_url_prefix: "https://ghfast.top/",
         proxy_url: null,
@@ -72,7 +72,7 @@ describe("server hydration", () => {
     expect(saveMock).toHaveBeenCalledTimes(1)
     expect(saveMock).toHaveBeenCalledWith({
       pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-      pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+      pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
       hf_endpoint: "https://hf-mirror.com",
       github_url_prefix: "https://ghfast.top/",
     })
@@ -113,7 +113,7 @@ describe("server hydration", () => {
     await store.savePrefs(chinaDownloadSources())
     expect(saveMock).toHaveBeenCalledWith({
       pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-      pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+      pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
       hf_endpoint: "https://hf-mirror.com",
       github_url_prefix: "https://ghfast.top/",
     })
@@ -182,7 +182,7 @@ describe("downloadSources store", () => {
       configured: true,
       sources: {
         pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-        pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+        pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
         hf_endpoint: "https://hf-mirror.com",
         github_url_prefix: "https://ghfast.top/",
         proxy_url: null,
@@ -194,7 +194,7 @@ describe("downloadSources store", () => {
     expect(checkMock).toHaveBeenCalledWith(
       {
         pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-        pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+        pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
         hf_endpoint: "https://hf-mirror.com",
         github_url_prefix: "https://ghfast.top/",
       },

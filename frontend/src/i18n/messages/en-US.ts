@@ -1,5 +1,11 @@
 export default {
   setup: {
+    reconnect: "Reconnecting to the installer…",
+    python: "Preparing Python",
+    packages: "Installing dependencies",
+    torch: "Installing PyTorch",
+    audit: "Verifying the environment",
+    source: "Preparing engine files",
     start: "How would you like to start?",
     guided: "Guided setup",
     guidedHint: "Pick a use case and get an engine recommendation.",
@@ -892,6 +898,8 @@ export default {
             official: "Official / native",
             aliyun: "Aliyun pytorch-wheels",
             tsinghua: "Tsinghua TUNA pytorch-wheels",
+            nju: "Nanjing University",
+            sjtu: "Shanghai Jiao Tong University",
             bfsu: "BFSU pytorch-wheels",
             custom: "Custom URL",
           },

@@ -59,8 +59,8 @@ def probe_targets(sources: DownloadSources | None) -> dict[str, str]:
     ).rstrip("/")
     github_prefix = (sources.github_url_prefix if sources else None) or ""
     return {
-        "pip": pip,
-        "pytorch": pytorch,
+        "pip": pip + "accelerate/",
+        "pytorch": pytorch + "torch/",
         "huggingface": f"{hf}/api/models?limit=1",
         "github": apply_github_prefix(GITHUB_PROBE_URL, github_prefix),
     }
