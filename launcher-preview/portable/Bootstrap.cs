@@ -171,6 +171,16 @@ static class Bootstrap {
             MessageBox.Show("切换失败，继续使用 "+current.Tag+"\n"+ex.Message,"Next Trainer");
         }
     }
+    static void ShowRepair(ManualResetEvent done){
+        using(var box=new Form{Text="Next Trainer",Width=350,Height=132,ControlBox=false,
+            StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog})
+        using(var timer=new System.Windows.Forms.Timer{Interval=150}){
+            box.Controls.Add(new Label{Text="正在校验和修复环境，请稍候…",Left=24,Top=20,Width=300});
+            box.Controls.Add(new ProgressBar{Style=ProgressBarStyle.Marquee,Left=24,Top=56,Width=288,Height=6});
+            timer.Tick+=delegate{if(done.WaitOne(0))box.Close();};
+            timer.Start();Application.Run(box);
+        }
+    }
     [STAThread] static int Main(string[] args){
         bool unpack=Array.IndexOf(args,"--extract-only")>=0;
         try{
@@ -190,6 +200,14 @@ static class Bootstrap {
                     bool repair=Array.IndexOf(args,"--repair")>=0;
                     string retry=Path.Combine(Home,".repair-core");
                     bool retryCore=File.Exists(retry);
+                    using(var done=new ManualResetEvent(false)){
+                    Thread indicator=null;
+                    if(!unpack && (repair || retryCore)){
+                        indicator=new Thread(new ThreadStart(delegate{ShowRepair(done);}));
+                        indicator.SetApartmentState(ApartmentState.STA);
+                        indicator.Start();
+                    }
+                    try{
                     Prepare(repair || retryCore,rollback,unpack);
                     if(retryCore)File.Delete(retry);
                     if(repair && (File.Exists(Path.Combine(Home,".extras-enabled")) ||
@@ -201,6 +219,8 @@ static class Bootstrap {
                             child.WaitForExit();
                             if(child.ExitCode!=0)throw new IOException("扩展修复失败，请检查网络连接与可用空间后重试。");
                         }
+                    }
+                    }finally{done.Set();if(indicator!=null)indicator.Join();}
                     }
                     if(!unpack){
                         var info=new ProcessStartInfo(Path.Combine(Home,"NextTrainerPreview.exe"),

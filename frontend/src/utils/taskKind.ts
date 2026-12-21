@@ -1,6 +1,7 @@
 import type { TrainingTask } from "../api/tasks"
 
 const KIND_LABEL_KEYS: Record<string, string> = {
+  kohaku_moss_install: "tasks.kind.kohakuMossInstall",
   musubi_install: "tasks.kind.musubiInstall",
   moss_install: "tasks.kind.mossInstall",
   anima_fast_install: "tasks.kind.animaFastInstall",

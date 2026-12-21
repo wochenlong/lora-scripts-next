@@ -6,7 +6,7 @@ import { useI18n } from "vue-i18n"
 import { ElMessageBox } from "element-plus"
 import { enginesApi, type EngineStatus } from "../api/engines"
 import { rememberSelection } from "../engines/prefs"
-import { candidates, firstRunKey, suggest } from "../training/firstRun"
+import { candidates, firstRunKey, savePendingSetup, suggest } from "../training/firstRun"
 import { MODEL_PICKER_ORDER, type TrainingModel } from "../training/modules"
 
 const emit = defineEmits<{ done: [] }>()
@@ -26,6 +26,17 @@ const working = ref(false)
 const error = ref("")
 const progress = ref<number>()
 const phase = ref("")
+const elapsed = ref(0)
+let clock: number | undefined
+watch(working, active => {
+  clearInterval(clock)
+  elapsed.value = 0
+  if (active) {
+    const start = Date.now()
+    clock = window.setInterval(() => { elapsed.value = Math.floor((Date.now() - start) / 1000) }, 1000)
+  }
+})
+onBeforeUnmount(() => clearInterval(clock))
 let events: EventSource | undefined
 
 function closeEvents() {
@@ -49,8 +60,8 @@ function follow(url: string | undefined, token: number) {
           const text = String(update.phase || update.message || "")
           phase.value = /audit|检查|审计/i.test(text) ? "audit"
             : /git |clone|source/i.test(text) ? "source"
-            : /python install|venv|^python$/i.test(text) ? "python"
-            : /torch/i.test(text) ? "torch" : "packages"
+            : /pip install/i.test(text) ? (/torch[><=]|torchvision/i.test(text) ? "torch" : "packages")
+            : /python install|venv|^python$/i.test(text) ? "python" : "packages"
         }
         if (update.done || update.type === "done") stream.close()
       } catch { /* Ignore malformed events. Status polling remains authoritative. */ }
@@ -66,6 +77,8 @@ const label = computed(() => checking.value ? "checking" : working.value ? "prep
   : error.value ? "retry" : ready.value ? "enter" : "install")
 
 function finish() {
+  if (working.value && current.value) savePendingSetup(model.value, current.value.id)
+  else savePendingSetup()
   try { localStorage.setItem(firstRunKey, "1") } catch { /* Session only */ }
   emit("done")
 }
@@ -147,6 +160,7 @@ async function proceed() {
   try {
     const result = await enginesApi.install(status.id)
     if (token !== revision) return
+    savePendingSetup(model.value, status.id)
     follow(result.progressStream, token)
     monitor(result.status ?? { ...status, state: "installing" }, token, true, 4)
   } catch (reason) {
@@ -236,7 +250,7 @@ onBeforeUnmount(() => { revision++; clearTimeout(timer); closeEvents() })
           <strong>{{ name || t(checking ? "setup.checking" : "setup.unavailableShort") }}</strong>
         </div>
         <progress v-if="working" max="100" :value="progress" :aria-label="t('setup.preparing')" />
-        <p v-if="working && phase && !error">{{ t("setup." + phase) }}{{ progress == null ? "" : " · " + progress + "%" }}</p>
+        <p v-if="working && phase && !error">{{ t("setup." + phase) }}{{ progress == null ? "" : " · " + progress + "%" }} · {{ Math.floor(elapsed / 60) }}:{{ String(elapsed % 60).padStart(2, "0") }}</p>
         <p v-else>{{ error || (checking ? "" : t(working ? "setup.wait" : ready ? "setup.reuse" : lokr ? "setup.experimental" : "setup.download")) }}</p>
         <button class="primary" :disabled="checking || working" @click="proceed">{{ t("setup." + label) }}</button>
       </div>

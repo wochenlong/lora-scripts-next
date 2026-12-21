@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 
 import { enginesApi, type EngineStatus } from "../api/engines"
 import { i18n } from "../i18n"
-import { candidates, firstRunKey, suggest } from "../training/firstRun"
+import { candidates, firstRunKey, pendingSetup, suggest } from "../training/firstRun"
 import DesktopSetup from "./DesktopSetup.vue"
 
 const confirm = vi.hoisted(() => vi.fn())
@@ -59,6 +59,7 @@ it("does not install until confirmed and opens the selected model only when read
   await wrapper.get(".primary").trigger("click")
   await flushPromises()
   expect(install).toHaveBeenCalledWith("kohaku-moss")
+  expect(pendingSetup()).toEqual({ model: "moss-image", engine: "kohaku-moss", target: "lora" })
   expect(replace).not.toHaveBeenCalled()
   receive?.({ data: JSON.stringify({ type: "progress", phase: "dependencies", percent: 42 }) })
   await flushPromises()
@@ -70,6 +71,7 @@ it("does not install until confirmed and opens the selected model only when read
   state = "ready"
   await vi.advanceTimersByTimeAsync(5000)
   expect(close).toHaveBeenCalled()
+  expect(pendingSetup()).toBeUndefined()
   await flushPromises()
   expect(replace).toHaveBeenCalledWith({ path: "/training", query: {
     model: "moss-image", engine: "kohaku-moss", target: "lora",

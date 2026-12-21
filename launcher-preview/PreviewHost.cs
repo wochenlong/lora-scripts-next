@@ -263,6 +263,8 @@ partial class Preview {
         }
     }
     [STAThread] static void Main(string[] args){
+        // Legacy csc targets default to TLS 1.0. Select TLS 1.2 explicitly on .NET Framework.
+        System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
         var app=new Application();var w=new Preview();
         w.setup=Array.IndexOf(args,"--setup")>=0;
         w.smoke=Array.IndexOf(args,"--smoke")>=0;

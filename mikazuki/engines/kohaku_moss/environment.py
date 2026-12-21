@@ -7,6 +7,7 @@ import subprocess
 
 from mikazuki.download_sources import install_process_env, pytorch_extra_index_url
 
+from . import bundled
 from .manifest import UPSTREAM
 from .settings import PYTHON_VERSION, TRAIN_SCRIPT
 
@@ -29,6 +30,9 @@ def install_env(runtime, sources=None) -> dict[str, str]:
     if sources is not None:
         env.update(install_process_env(sources))
     env = ensure_uv_on_path(env)
+    mirror = runtime.project_root / "packages" / "python"
+    if mirror.is_dir():
+        env.setdefault("UV_PYTHON_INSTALL_MIRROR", mirror.resolve().as_uri())
     env["UV_PYTHON_INSTALL_DIR"] = str(runtime.python_install_dir)
     return env
 
@@ -88,9 +92,13 @@ print(json.dumps({"torch": torch.__version__, "cuda": torch.version.cuda,
  "kohakuvault": md.version("kohakuvault"), "kohakumoss": md.version("kohakumoss")}))
 """
     kwargs = {"cwd": runtime.source, "env": process_env(), "capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace"}
-    head = run(["git", "-C", str(runtime.source), "rev-parse", "HEAD"], **kwargs)
-    facts["source_commit"] = head.stdout.strip()
-    if head.returncode or facts["source_commit"] != UPSTREAM["commit"]:
+    marker = runtime.source / bundled.MARKER
+    if marker.is_file() and not (runtime.source / ".git").exists():
+        facts["source_commit"] = marker.read_text(encoding="ascii").strip()
+    else:
+        head = run(["git", "-C", str(runtime.source), "rev-parse", "HEAD"], **kwargs)
+        facts["source_commit"] = head.stdout.strip() if not head.returncode else ""
+    if facts["source_commit"] != UPSTREAM["commit"]:
         errors.append("KohakuMossTrainer 源码版本与钉版提交不一致。")
     result = run([str(runtime.python), "-c", probe], **kwargs)
     if result.returncode:

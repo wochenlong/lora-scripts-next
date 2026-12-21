@@ -332,7 +332,7 @@ async function copyOutputDir(task: TrainingTask) {
 }
 
 function taskDetail(task: TrainingTask) {
-  return String(task.metadata.config_path || task.metadata.command || t("tasks.noDetail"))
+  return String(task.metadata.config_path || task.metadata.command || (kindLabelKey(task) ? taskName(task) : t("tasks.noDetail")))
 }
 
 const selectedError = computed(() => {

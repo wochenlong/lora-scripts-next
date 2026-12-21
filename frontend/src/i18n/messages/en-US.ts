@@ -547,6 +547,7 @@ export default {
     defaultName: "Training Task",
     kind: {
       mossInstall: "Plugin Install · MOSS (anima_lora)",
+      kohakuMossInstall: "Install KohakuMossTrainer",
       musubiInstall: "Plugin Install · Musubi-Tuner",
       aiToolkitInstall: "Plugin Install · AI Toolkit",
       animaFastInstall: "Plugin Install · Anima Fast",

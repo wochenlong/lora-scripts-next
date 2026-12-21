@@ -36,3 +36,11 @@
 保留旧版发布的原始 core.zip。构建新版后执行 `python delta.py path/to/old-core.zip out/NextTrainer-core.zip`，将生成的 NextTrainer-from-旧包SHA256.gz 与完整包一起上传到目标版本的 Release。可为多个来源版本分别生成。每次构建仅上传本次生成的增量包。旧版 Release 未提供反向增量时，未缓存的旧版仍需下载完整包。
 
 启动器通过 GitHub 的资产大小选择可用的最小包。增量按 ZIP 条目复用相同的压缩数据，先检查增量摘要，再核对重建后的完整包摘要。增量失败需用户同意才改用完整包。节省的是网络传输量，本地仍保留完整包以便离线切换。
+
+## 弱网和离线分发
+
+- Windows 便携包包含 Kohya、Musubi、KohakuMossTrainer 的训练源码。去除演示、文档站、测试和媒体。保留许可证、署名及打包工具读取的 README。Musubi 构建时需要 cache/musubi.zip 或可访问 GitHub。Kohaku 的精简源码生成命令为 `python engine_files.py 原始源码.zip ../../vendor/kohaku-moss/source.zip`，更新时同步核对 bundled.py 中的摘要与上游提交。
+- 新安装 Kohaku 使用内置源码。已有 Git 检出保留原流程。可预放 uv 的 Python 发行文件到 NextTrainerData/packages/python/发行日期/文件名，或设置 UV_PYTHON_INSTALL_MIRROR。使用包内 uv python list --only-downloads --show-urls 3.12 核对日期和文件名。训练环境依赖及模型需另备。
+- 将每个正式版本的核心包和可选增量包放在分发根目录下对应的 vX.Y.Z 子目录，执行 `python release_index.py 分发根目录`。将生成的 releases.json 连同子目录分发，用户可在“切换版本 → 离线包”选择该文件。
+- 同一结构可托管在自己控制的 HTTPS 站点，启动前设置 NEXT_TRAINER_UPDATE_MIRROR 为该根目录 URL。配置后优先读取该站，访问失败再尝试 GitHub。未配置时使用 GitHub。清单和文件来自同一来源，摘要只验证完整性，务必核对发布者身份，避免使用未知镜像和离线包。
+- 本地回归使用 `python -m unittest test_packages test_versions test_sources`。

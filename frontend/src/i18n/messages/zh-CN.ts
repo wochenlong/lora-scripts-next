@@ -547,6 +547,7 @@ export default {
     defaultName: "训练任务",
     kind: {
       mossInstall: "插件安装 · MOSS (anima_lora)",
+      kohakuMossInstall: "安装 KohakuMossTrainer",
       musubiInstall: "插件安装 · Musubi-Tuner",
       aiToolkitInstall: "插件安装 · AI Toolkit",
       animaFastInstall: "插件安装 · Anima Fast",

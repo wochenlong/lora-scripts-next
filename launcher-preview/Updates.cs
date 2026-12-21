@@ -28,6 +28,7 @@ partial class Preview {
     class Transfer {
         public Asset File;
         public long Size;
+        public string OfflineRoot;
         public ReleaseId Source;
     }
     readonly Dictionary<ReleaseId,Transfer> transfers=new Dictionary<ReleaseId,Transfer>();
@@ -35,7 +36,7 @@ partial class Preview {
         return asset!=null && asset.size>0 && asset.size<=100000000 &&
             Regex.IsMatch(asset.digest??"",@"\Asha256:[a-fA-F0-9]{64}\z");
     }
-    IEnumerable<ReleaseId> Candidates(Release[] releases,List<ReleaseId> local){
+    IEnumerable<ReleaseId> Candidates(Release[] releases,List<ReleaseId> local,string offlineRoot=null){
         foreach(var r in releases){
             if(r==null || r.draft || r.prerelease ||
                !Regex.IsMatch(r.tag_name??"", @"\Av?\d+\.\d+\.\d+\z"))continue;
@@ -50,6 +51,7 @@ partial class Preview {
                 var patch=Array.Find(r.assets,x=>Valid(x) && x.name==name);
                 if(patch!=null && patch.size<plan.File.size)plan=new Transfer{File=patch,Source=source,Size=asset.size};
             }
+            plan.OfflineRoot=offlineRoot;
             transfers[id]=plan;
             yield return id;
         }
@@ -82,12 +84,14 @@ partial class Preview {
             }
         }
     }
-    async Task Download(HttpClient client,VersionStore store,ReleaseId next,IProgress<int> progress){
-        var plan=transfers[next];
-        string file=store.Archive(next);
-        string tmp=System.IO.Path.Combine(store.Root,System.IO.Path.GetRandomFileName());
-        try{
-            string url="https://github.com/"+Repo+"/releases/download/"+next.Tag+"/"+plan.File.name;
+    static string Mirror(){
+        string value=Environment.GetEnvironmentVariable("NEXT_TRAINER_UPDATE_MIRROR");
+        Uri uri;
+        if(!Uri.TryCreate(value,UriKind.Absolute,out uri) || uri.Scheme!="https" ||
+           uri.UserInfo!="" || uri.Query!="" || uri.Fragment!="")return null;
+        return uri.AbsoluteUri.TrimEnd('/')+"/";
+    }
+    static async Task FetchAsset(HttpClient client,string url,string tmp,Transfer plan,IProgress<int> progress){
             using(var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead)){
                 response.EnsureSuccessStatusCode();
                 long length=response.Content.Headers.ContentLength??0;
@@ -108,6 +112,31 @@ partial class Preview {
                         if(percent!=last){progress.Report(percent);last=percent;}
                     }
                 }
+            }
+
+    }
+    async Task Download(HttpClient client,VersionStore store,ReleaseId next,IProgress<int> progress){
+        var plan=transfers[next];
+        string file=store.Archive(next);
+        string tmp=System.IO.Path.Combine(store.Root,System.IO.Path.GetRandomFileName());
+        try{
+            if(plan.OfflineRoot!=null){
+                var path=System.IO.Path.Combine(plan.OfflineRoot,next.Tag,plan.File.name);
+                if(new FileInfo(path).Length!=plan.File.size)throw new IOException("离线包大小不符");
+                await Task.Run(()=>File.Copy(path,tmp));
+            }else{
+                var suffix=next.Tag+"/"+plan.File.name;
+                var github="https://github.com/"+Repo+"/releases/download/";
+                var mirror=Mirror();
+                bool fallback=false;
+                try{await FetchAsset(client,(mirror??github)+suffix,tmp,plan,progress);}
+                catch(Exception e){
+                    if(mirror==null)throw;
+                    Log(e.ToString());
+                    if(File.Exists(tmp))File.Delete(tmp);
+                    fallback=true;
+                }
+                if(fallback)await FetchAsset(client,github+suffix,tmp,plan,progress);
             }
             if(plan.Source!=null){
                 string patch=tmp;
@@ -136,7 +165,8 @@ partial class Preview {
             var store=Versions();
             using(var http=new HttpClient()){
                 if(!local)http.DefaultRequestHeaders.UserAgent.ParseAdd("NextTrainer-Desktop/1.0");
-                if(MessageBox.Show(this,"切换至 "+next.Tag+"？\n保留本地模型、数据集与配置。","Next Trainer",
+                string prompt=!local && transfers[next].OfflineRoot!=null?"离线包将运行程序代码，请确认来源可信。":"保留本地模型、数据集与配置。";
+                if(MessageBox.Show(this,"切换至 "+next.Tag+"？\n"+prompt,"Next Trainer",
                     MessageBoxButton.OKCancel)!=MessageBoxResult.OK){note.Text="";return;}
                 if(!local){
                     note.Text="正在下载…";
@@ -153,7 +183,7 @@ partial class Preview {
                         retryFull=true;
                     }
                     if(retryFull){
-                        transfers[next]=new Transfer{File=new Asset{name=Package,size=plan.Size},Size=plan.Size};
+                        transfers[next]=new Transfer{File=new Asset{name=Package,size=plan.Size},Size=plan.Size,OfflineRoot=plan.OfflineRoot};
                         try{await Download(http,store,next,progress);}
                         finally{transfers[next]=plan;}
                     }
@@ -239,6 +269,11 @@ partial class Preview {
             if(File.Exists(Boot)){
                 var repair=Option("\uE90F","修复环境","",delegate{});
                 repair.Click+=delegate{
+                    status.Visibility=Visibility.Visible;
+                    if(OwnServer(System.IO.Path.Combine(Folder,"server.pid"))){
+                        status.Text="后台服务仍在运行，请等任务结束后重试";
+                        return;
+                    }
                     if(MessageBox.Show(this,"重新启动并校验核心文件和已安装的扩展？","Next Trainer",
                         MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
                     try{
@@ -297,10 +332,10 @@ partial class Preview {
         var choices=new List<Action>();
         refresh=delegate{
             foreach(var update in choices)update();
-            note.Text=local.Contains(selected)?"":"需下载 "+Math.Max(0.01,transfers[selected].File.size/1000000.0).ToString("0.##")+" MB";
+            note.Text=local.Contains(selected) || transfers[selected].OfflineRoot!=null?"":"需下载 "+Math.Max(0.01,transfers[selected].File.size/1000000.0).ToString("0.##")+" MB";
             apply.IsEnabled=selected!=store.Active;
             apply.Background=ColorOf(apply.IsEnabled?(dark?"#573C52":"#F3E1ED"):(dark?"#323239":"#EAE9EE"));
-            apply.Content=Label(!apply.IsEnabled?"当前版本":local.Contains(selected)?"切换版本":"下载并切换",13,
+            apply.Content=Label(!apply.IsEnabled?"当前版本":local.Contains(selected) || transfers[selected].OfflineRoot!=null?"切换版本":"下载并切换",13,
                 apply.IsEnabled?(dark?"#F8BFDD":"#914269"):Muted,true);
         };
         Action<IEnumerable<ReleaseId>> render=delegate(IEnumerable<ReleaseId> online){
@@ -331,6 +366,30 @@ partial class Preview {
             refresh();
         };
         render(new ReleaseId[0]);
+        var offline=Btn(Label("离线包",12,Muted),delegate{});
+        offline.Width=62;offline.Height=28;
+        offline.HorizontalAlignment=HorizontalAlignment.Right;
+        offline.Margin=new Thickness(0,0,0,12);
+        var heading=new Grid();
+        center.Children.Remove(title);
+        heading.Children.Add(title);heading.Children.Add(offline);
+        center.Children.Insert(0,heading);
+        bool manual=false;
+        offline.Click+=delegate{
+            if(!panel.IsEnabled)return;
+            var dialog=new Microsoft.Win32.OpenFileDialog{Title="选择可信来源的离线版本清单",Filter="版本清单|releases.json"};
+            if(dialog.ShowDialog(this)!=true)return;
+            try{
+                if(new FileInfo(dialog.FileName).Length>8388608)throw new IOException("清单过大");
+                var batch=new JavaScriptSerializer{MaxJsonLength=8388608}.Deserialize<Release[]>(File.ReadAllText(dialog.FileName));
+                var items=Candidates(batch,local,System.IO.Path.GetDirectoryName(dialog.FileName)).ToList();
+                if(items.Count==0)throw new IOException("没有可用版本");
+                manual=true;
+                selected=store.Active;
+                render(items);
+                note.Text="已载入离线包";
+            }catch(Exception e){Log(e.ToString());note.Text="离线清单无效";}
+        };
         bool loadingVersions=false;
         list.Loaded+=async delegate{
             if(loadingVersions)return;
@@ -340,21 +399,29 @@ partial class Preview {
                 var online=new List<ReleaseId>();
                 using(var http=new HttpClient()){
                     http.DefaultRequestHeaders.UserAgent.ParseAdd("NextTrainer-Desktop/1.0");
-                    http.Timeout=TimeSpan.FromSeconds(15);
-                    for(int n=1;list.IsLoaded && panel.IsEnabled;n++){
+                    http.MaxResponseContentBufferSize=8388608;
+                    http.Timeout=TimeSpan.FromSeconds(9);
+                    if(Mirror()!=null){
+                        try{
+                            string index=await http.GetStringAsync(Mirror()+"releases.json");
+                            if(manual || !list.IsLoaded || !panel.IsEnabled)return;
+                            online.AddRange(Candidates(new JavaScriptSerializer{MaxJsonLength=8388608}.Deserialize<Release[]>(index),local));
+                        }catch(Exception e){Log(e.ToString());online.Clear();}
+                    }
+                    if(online.Count==0)for(int n=1;list.IsLoaded && panel.IsEnabled;n++){
                         string json=await http.GetStringAsync("https://api.github.com/repos/"+Repo+"/releases?per_page=50&page="+n);
-                        if(!list.IsLoaded || !panel.IsEnabled)return;
+                        if(manual || !list.IsLoaded || !panel.IsEnabled)return;
                         var batch=new JavaScriptSerializer{MaxJsonLength=8388608}.Deserialize<Release[]>(json);
                         online.AddRange(Candidates(batch,local));
                         if(batch.Length<50)break;
                     }
                 }
-                if(!panel.IsEnabled)return;
+                if(manual || !panel.IsEnabled)return;
                 render(online);
                 if(online.Count==0 && selected==store.Active)note.Text="暂无可下载版本";
             }catch(Exception e){
                 Log(e.ToString());
-                if(panel.IsEnabled)note.Text="仅显示本地版本";
+                if(!manual && panel.IsEnabled)note.Text="联网失败，可用离线包";
             }
         };
     }
