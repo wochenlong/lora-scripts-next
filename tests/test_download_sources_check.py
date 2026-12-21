@@ -33,7 +33,7 @@ class _FakeResponse:
 class ProbeTargetsTests(unittest.TestCase):
     def test_defaults_when_sources_omitted(self):
         targets = probe_targets(None)
-        self.assertEqual(targets["pip"], f"{DEFAULT_PIP_INDEX_URL}/")
+        self.assertEqual(targets["pip"], f"{DEFAULT_PIP_INDEX_URL}/accelerate/")
         self.assertIn("/cu128/", targets["pytorch"])
         self.assertTrue(targets["pytorch"].startswith("https://download.pytorch.org/whl"))
         self.assertEqual(targets["huggingface"], f"{DEFAULT_HF_ENDPOINT}/api/models?limit=1")
@@ -44,17 +44,17 @@ class ProbeTargetsTests(unittest.TestCase):
         targets = probe_targets(sources)
         self.assertEqual(targets["huggingface"], "https://huggingface.co/api/models?limit=1")
         self.assertEqual(targets["github"], f"https://ghfast.top/{GITHUB_PROBE_URL}")
-        self.assertEqual(targets["pip"], f"{DEFAULT_PIP_INDEX_URL}/")
+        self.assertEqual(targets["pip"], f"{DEFAULT_PIP_INDEX_URL}/accelerate/")
 
     def test_pytorch_base_without_cuda_suffix_gets_probe_tag(self):
         sources = DownloadSources(pytorch_index_url="https://mirrors.aliyun.com/pytorch-wheels")
         targets = probe_targets(sources)
-        self.assertEqual(targets["pytorch"], "https://mirrors.aliyun.com/pytorch-wheels/cu128/")
+        self.assertEqual(targets["pytorch"], "https://mirrors.aliyun.com/pytorch-wheels/cu128/torch/")
 
     def test_pytorch_base_with_cuda_suffix_kept(self):
         sources = DownloadSources(pytorch_index_url="https://example.com/whl/cu124")
         targets = probe_targets(sources)
-        self.assertEqual(targets["pytorch"], "https://example.com/whl/cu124/")
+        self.assertEqual(targets["pytorch"], "https://example.com/whl/cu124/torch/")
 
 
 class ProbeTests(unittest.TestCase):

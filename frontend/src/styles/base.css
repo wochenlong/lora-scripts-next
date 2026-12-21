@@ -36,11 +36,83 @@ button {
   min-height: 100vh;
 }
 
+@media (min-width: 901px) {
+  .desktop-shell {
+    --sidebar-width: 88px;
+  }
+
+  .desktop-shell .sidebar {
+    background: color-mix(in srgb, var(--surface) 48%, var(--bg));
+  }
+
+  .desktop-shell .navigation {
+    padding: 18px 9px;
+    scrollbar-width: thin;
+  }
+
+  .desktop-shell .navigation .nav-link {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 70px;
+    margin: 0 0 8px;
+    padding: 8px 0;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    border-radius: 17px;
+    color: var(--text-soft);
+  }
+
+  .desktop-shell .navigation .nav-glyph {
+    width: 26px;
+    height: 26px;
+  }
+
+  .desktop-shell .navigation .nav-link:hover {
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
+
+  .desktop-shell .navigation .nav-link.active {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+    font-weight: 600;
+  }
+
+  .desktop-shell .navigation .nav-label {
+    position: static;
+  }
+
+  .desktop-shell .navigation .nav-badge {
+    position: absolute;
+    left: calc(50% + 8px);
+    top: 6px;
+  }
+
+  .desktop-shell .sidebar-footer {
+    align-items: center;
+    border: 0;
+    padding: 8px 4px 16px;
+  }
+
+  .desktop-shell .sidebar-footer .nav-link {
+    flex-direction: column;
+    padding: 8px 4px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .desktop-shell .sidebar-footer .github-link {
+    padding: 6px;
+  }
+}
+
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 20;
-  width: 272px;
+  width: var(--sidebar-width, 272px);
   display: flex;
   flex-direction: column;
   background: var(--sidebar);
@@ -57,16 +129,9 @@ button {
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 800;
-  background: linear-gradient(145deg, #3b82f6, #1d4ed8);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.24);
+  width: 36px;
+  height: 36px;
+  flex: none;
 }
 
 .brand strong {
@@ -110,6 +175,10 @@ button {
   transition: 0.18s ease;
 }
 
+.nav-link.active .el-icon {
+  color: var(--accent);
+}
+
 .nav-label {
   position: relative;
   display: inline-flex;
@@ -150,7 +219,7 @@ button {
 }
 
 .nav-link.active {
-  color: var(--accent-dark);
+  color: var(--text-title);
   background: var(--accent-soft);
   font-weight: 700;
 }
@@ -273,7 +342,7 @@ button {
 
 .app-content {
   min-height: 100vh;
-  margin-left: 272px;
+  margin-left: var(--sidebar-width, 272px);
 }
 
 .mobile-header {

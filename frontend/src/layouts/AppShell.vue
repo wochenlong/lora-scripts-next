@@ -2,13 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 import { useI18n } from "vue-i18n"
+import DesktopSetup from "../components/DesktopSetup.vue"
+import { firstRunKey } from "../training/firstRun"
+import NavGlyph from "./NavGlyph.vue"
 import { Cpu, DataLine, FolderOpened, Menu as MenuIcon, QuestionFilled, Setting } from "@element-plus/icons-vue"
 import { storeToRefs } from "pinia"
 import { useAppStore } from "../stores/app"
 import { useDownloadSourcesStore } from "../stores/downloadSources"
 import { useTasksStore } from "../stores/tasks"
 import GenericFloatingExtensionHost from "../components/extensions/GenericFloatingExtensionHost.vue"
-import DownloadSourcesChips from "../components/DownloadSourcesChips.vue"
 import { DEFAULT_SELECTION, normalizeModel, resolveModule, type TrainingEngine, type TrainingTarget } from "../training/modules"
 import { readRecentTrainingSelection, writeRecentTrainingSelection } from "../training/recent"
 import { ENGINE_PREFS_CHANGED, lastSelectionFor } from "../engines/prefs"
@@ -24,6 +26,14 @@ const mobileOpen = ref(false)
 const appStore = useAppStore()
 const tasksStore = useTasksStore()
 const downloadSourcesStore = useDownloadSourcesStore()
+const desktop = "__NEXT_TRAINER_DESKTOP__" in window
+const setupOpen = ref(false)
+watch(() => route.matched.length, (count) => {
+  if (!count || !desktop || route.path !== "/") return
+  setupOpen.value = !readRecentTrainingSelection()
+  try { setupOpen.value &&= localStorage.getItem(firstRunKey) !== "1" } catch { /* Session only */ }
+  if (route.query.setup === "1") setupOpen.value = true
+}, { immediate: true })
 const { version } = storeToRefs(appStore)
 const { showNavBadge, navBadgeCount, activeCount } = storeToRefs(tasksStore)
 const recentTraining = ref(readRecentTrainingSelection() || DEFAULT_SELECTION)
@@ -105,17 +115,30 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <DesktopSetup v-if="setupOpen" @done="setupOpen = false" />
+  <div v-else class="app-shell" :class="{ 'desktop-shell': desktop }">
     <header class="mobile-header">
       <button class="icon-button" :aria-label="t('nav.openNav')" @click="mobileOpen = !mobileOpen"><el-icon><MenuIcon /></el-icon></button>
-      <RouterLink class="mobile-brand" to="/">{{ t("app.brand") }}</RouterLink>
+      <RouterLink class="mobile-brand" to="/">{{ desktop ? t("nav.home") : t("app.brand") }}</RouterLink>
     </header>
     <button v-if="mobileOpen" class="sidebar-mask" :aria-label="t('nav.closeNav')" @click="mobileOpen = false" />
     <aside class="sidebar" :class="{ 'is-open': mobileOpen }">
-      <RouterLink class="brand" to="/" @click="mobileOpen = false">
-        <span class="brand-mark">N</span><span><strong>{{ t("app.brand") }}</strong><small>{{ versionLabel }}</small></span>
+      <RouterLink v-if="!desktop" class="brand" to="/" @click="mobileOpen = false">
+        <svg class="brand-mark" viewBox="0 0 38 36" aria-hidden="true">
+          <defs>
+            <linearGradient id="trainer-mark" x2="0.72" y2="1">
+              <stop stop-color="#f77da3" />
+              <stop offset="1" stop-color="var(--brand-end)" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#trainer-mark)" d="M0 36V6Q0 0 6 0H10L29 23V0H38V30Q38 36 32 36H28L9 13V36Z" />
+        </svg>
+        <span><strong>{{ t("app.brand") }}</strong><small>{{ versionLabel }}</small></span>
       </RouterLink>
       <nav class="navigation" :aria-label="t('nav.mainAria')">
+        <RouterLink v-if="desktop" class="nav-link desktop-home" to="/" exact-active-class="active" @click="mobileOpen = false">
+          <NavGlyph name="home" /><span class="nav-label">{{ t("nav.home") }}</span>
+        </RouterLink>
         <RouterLink
           v-for="section in sections"
           :key="section.key"
@@ -125,7 +148,8 @@ onBeforeUnmount(() => {
           :aria-label="section.key === 'tasks' && showNavBadge ? t('nav.tasksWithBadge', { n: navBadgeCount }) : undefined"
           @click="mobileOpen = false"
         >
-          <el-icon><component :is="section.icon" /></el-icon>
+          <NavGlyph v-if="desktop" :name="section.key" />
+          <el-icon v-else><component :is="section.icon" /></el-icon>
           <span class="nav-label">
             {{ t(`nav.${section.key}`) }}
             <i
@@ -138,7 +162,6 @@ onBeforeUnmount(() => {
         </RouterLink>
       </nav>
       <footer class="sidebar-footer">
-        <DownloadSourcesChips />
         <RouterLink to="/help/guide.html" class="nav-link help-link" @click="mobileOpen = false">
           <el-icon><QuestionFilled /></el-icon><span>{{ t("nav.help") }}</span>
         </RouterLink>

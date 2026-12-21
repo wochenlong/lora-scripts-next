@@ -449,3 +449,28 @@ describe("Kohaku MOSS shared training submission", () => {
     wrapper.unmount()
   })
 })
+
+describe("training action", () => {
+  it("ignores maintenance and queued tasks, switches to stop, then returns to start", async () => {
+    const maintenance = { id: "install", status: "RUNNING" as const, lane: "maintenance", metadata: {} }
+    const queued = { id: "waiting", status: "QUEUED" as const, metadata: {} }
+    vi.mocked(tasksApi.list).mockResolvedValue([maintenance, queued])
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find(".stop-training, .rail-stop").exists()).toBe(false)
+    expect(wrapper.find(".train-submit").exists()).toBe(true)
+    const { useTasksStore } = await import("../stores/tasks")
+    const store = useTasksStore()
+    store.tasks = [{ id: "train", status: "RUNNING", metadata: {} }, maintenance]
+    await flushPromises()
+    expect(wrapper.find(".train-submit, .rail-submit").exists()).toBe(false)
+    expect(wrapper.find(".rail-stop").exists()).toBe(true)
+    expect(wrapper.find(".queue-submit").exists()).toBe(true)
+    vi.mocked(ElMessageBox.confirm).mockResolvedValue("confirm" as MessageBoxData)
+    await wrapper.get(".stop-training").trigger("click")
+    await flushPromises()
+    expect(tasksApi.terminate).toHaveBeenCalledWith("train")
+    expect(wrapper.find(".train-submit").exists()).toBe(true)
+    wrapper.unmount()
+  })
+})

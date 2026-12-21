@@ -6,6 +6,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from mikazuki.engines.install_routes import run_install
+from mikazuki.networking import redact
 from mikazuki.engines.kohya.environment import install_env, audit_environment, audit_python
 from mikazuki.engines.kohya.extension_state import write_state, fingerprint_facts
 from mikazuki.engines.kohya.resource import environment_lock
@@ -25,13 +27,18 @@ def main():
                         shutil.rmtree(path)
             commands = plan['commands']
             for index, command in enumerate(commands):
-                print('[mikazuki-progress] ' + json.dumps({"percent": int(index * 90 / len(commands)), "message": " ".join(command)}, ensure_ascii=False), flush=True)
-                print('[install] ' + ' '.join(command), flush=True)
+                print('[mikazuki-progress] ' + json.dumps({"percent": int(index * 90 / len(commands)), "message": redact(" ".join(command))}, ensure_ascii=False), flush=True)
+                print('[install] ' + redact(' '.join(command)), flush=True)
                 resolved_cmd = list(command)
                 if resolved_cmd and resolved_cmd[0] == 'uv':
                     from mikazuki.engines.portable_venv import find_uv_executable
                     resolved_cmd[0] = find_uv_executable()
-                subprocess.run(resolved_cmd, env=install_env(rt), check=True)
+                env = install_env(rt)
+                run_install(
+                    resolved_cmd, env, lambda cmd: subprocess.run(cmd, env=env, check=True),
+                    lambda line: print(line, flush=True),
+                    auto_pip=plan.get("auto_pip", False), auto_torch=plan.get("auto_torch", False),
+                )
             # A main-env upgrade must not write the standalone state file; the
             # GUI-side in-memory marker handles the transition and the next
             # status read re-audits the main env.

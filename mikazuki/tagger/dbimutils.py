@@ -1,11 +1,12 @@
 # DanBooru IMage Utility functions
 
-import cv2
 import numpy as np
 from PIL import Image
 
 
-def smart_imread(img, flag=cv2.IMREAD_UNCHANGED):
+def smart_imread(img, flag=-1):
+    import cv2
+
     if img.endswith(".gif"):
         img = Image.open(img)
         img = img.convert("RGB")
@@ -16,6 +17,8 @@ def smart_imread(img, flag=cv2.IMREAD_UNCHANGED):
 
 
 def smart_24bit(img):
+    import cv2
+
     if img.dtype is np.dtype(np.uint16):
         img = (img / 257).astype(np.uint8)
 
@@ -29,6 +32,8 @@ def smart_24bit(img):
 
 
 def make_square(img, target_size):
+    import cv2
+
     old_size = img.shape[:2]
     desired_size = max(old_size)
     desired_size = max(desired_size, target_size)
@@ -46,6 +51,8 @@ def make_square(img, target_size):
 
 
 def smart_resize(img, size):
+    import cv2
+
     # Assumes the image has already gone through make_square
     if img.shape[0] > size:
         img = cv2.resize(img, (size, size), interpolation=cv2.INTER_AREA)
