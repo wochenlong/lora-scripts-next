@@ -1,88 +1,192 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Diagnostics;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
 
 static class Bootstrap {
-    static readonly string Home = Path.GetFullPath(Path.Combine(
-        AppDomain.CurrentDomain.BaseDirectory, "NextTrainerData"));
-    static string Hash(Stream stream) {
-        using (var sha = SHA256.Create())
-            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "");
+    static readonly string Home=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"NextTrainerData"));
+    static readonly ReleaseId Bundled=new ReleaseId(Payload.Tag,Payload.Hash);
+    static string Target(string name){
+        string path=Path.GetFullPath(Path.Combine(Home,name));
+        if(!path.StartsWith(Home+"\\",StringComparison.OrdinalIgnoreCase) ||
+           name.Contains(":") || name.Contains("\\") || name.Contains("../") ||
+           name.StartsWith(".versions",StringComparison.OrdinalIgnoreCase))
+            throw new IOException("无效更新路径");
+        for(var p=new DirectoryInfo(Path.GetDirectoryName(path));p!=null && p.FullName!=Home;p=p.Parent)
+            if(p.Exists && (p.Attributes & FileAttributes.ReparsePoint)!=0)
+                throw new IOException("无法通过目录链接安装："+p.Name);
+        if(File.Exists(path) && (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("目标文件不能是链接");
+        return path;
     }
-
-    static void Install(bool repair) {
-        var marker = Path.Combine(Home, ".core-version");
-        if (File.Exists(marker) && File.ReadAllText(marker) != Payload.Hash)
-            throw new IOException("此目录已有其他版本。请将新版放入单独的文件夹。");
-        if (Directory.Exists(Home) && !File.Exists(marker) &&
-            !File.Exists(Path.Combine(Home, ".installing")) &&
-            Directory.GetFileSystemEntries(Home).Length > 0)
-            throw new IOException("NextTrainerData 非空，请选择其他位置。");
-        Directory.CreateDirectory(Home);
-        if ((File.GetAttributes(Home) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("安装目录不能是链接。");
-        using (var data = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.zip")) {
-            if (Hash(data) != Payload.Hash) throw new IOException("内置资源损坏，请重新下载。");
-            data.Position = 0;
-            var pending = Path.Combine(Home, ".installing");
-            if (File.Exists(pending) && File.ReadAllText(pending) != Payload.Hash)
-                throw new IOException("另一个版本尚未安装完成。");
-            File.WriteAllText(pending, Payload.Hash);
-            using (var zip = new ZipArchive(data, ZipArchiveMode.Read)) {
-                foreach (var e in zip.Entries) {
-                    string path = Path.GetFullPath(Path.Combine(Home,e.FullName));
-                    if (!path.StartsWith(Home + "\\",StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("无效路径");
-                    var parent = new DirectoryInfo(Path.GetDirectoryName(path));
-                    for (var p=parent; p!=null && p.FullName!=Home; p=p.Parent)
-                        if (p.Exists && (p.Attributes & FileAttributes.ReparsePoint)!=0)
-                            throw new IOException("无法通过目录链接安装：" + p.Name);
-                    bool exists = File.Exists(path);
-                    if (exists && e.FullName.StartsWith("config/")) continue;
-                    if (exists && new FileInfo(path).Length == e.Length) {
-                        if (!repair) continue;
-                        using (var original=e.Open())
-                        using (var local=File.OpenRead(path))
-                            if (Hash(original)==Hash(local)) continue;
-                    }
-                    Directory.CreateDirectory(parent.FullName);
-                    string tmp = Path.Combine(parent.FullName,Path.GetRandomFileName());
-                    try {
-                        e.ExtractToFile(tmp);
-                        if (exists) File.Replace(tmp,path,null);
-                        else File.Move(tmp,path);
-                    } finally { if (File.Exists(tmp)) File.Delete(tmp); }
-                }
-            }
-            File.WriteAllText(marker,Payload.Hash);
-            File.Delete(pending);
+    static ZipArchive Open(VersionStore store,ReleaseId id){
+        Stream data=id.Digest==Bundled.Digest
+            ? Assembly.GetExecutingAssembly().GetManifestResourceStream("app.zip")
+            : File.OpenRead(store.Archive(id));
+        try{
+            if(ReleaseId.Hash(data)!=id.Digest)throw new IOException("安装包校验失败："+id.Tag);
+            data.Position=0;
+            var zip=new ZipArchive(data,ZipArchiveMode.Read);
+            foreach(string name in new[]{"NextTrainerPreview.exe",".python/python.exe","frontend/dist/index.html","gui.py","core.json"})
+                if(zip.GetEntry(name)==null)throw new IOException("更新包不完整："+name);
+            return zip;
+        }catch{data.Dispose();throw;}
+    }
+    static bool Same(ZipArchiveEntry e,string path){
+        if(new FileInfo(path).Length!=e.Length)return false;
+        using(var original=e.Open())
+        using(var local=File.OpenRead(path))return ReleaseId.Hash(original)==ReleaseId.Hash(local);
+    }
+    static void ValidateChange(ZipArchive before,ZipArchive after){
+        var roots=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var entry in before.Entries)roots.Add(entry.FullName.Split('/')[0]);
+        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var entry in after.Entries){
+            string name=entry.FullName;
+            string path=Target(name);
+            if(!roots.Contains(name.Split('/')[0]) || !seen.Add(path))
+                throw new IOException("需要新版启动器或更新包路径无效："+name);
+            if(before.GetEntry(name)==null && File.Exists(path) && !name.StartsWith("config/"))
+                throw new IOException("更新包与本地文件冲突："+name);
         }
     }
+    static void Install(ZipArchive zip,ZipArchive old,bool repair){
+        var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var e in zip.Entries){
+            string path=Target(e.FullName);
+            if(!files.Add(path))throw new IOException("更新包路径重复");
+            bool exists=File.Exists(path);
+            if(exists && e.FullName.StartsWith("config/",StringComparison.OrdinalIgnoreCase))continue;
+            if(exists && new FileInfo(path).Length==e.Length && (!repair || Same(e,path)))continue;
 
-    [STAThread] static int Main(string[] args) {
-        bool unpack=Array.IndexOf(args,"--extract-only")>=0;
-        try {
-            using (var gate=new Mutex(false,@"Local\NextTrainerCoreInstall")) {
-                try { if (!gate.WaitOne(0)) throw new IOException("另一个安装进程正在运行。"); }
-                catch (AbandonedMutexException) {}
-                try { Install(Array.IndexOf(args,"--repair")>=0); }
-                finally { gate.ReleaseMutex(); }
+            string parent=Path.GetDirectoryName(path);
+            Directory.CreateDirectory(parent);
+            string tmp=Path.Combine(parent,Path.GetRandomFileName());
+            try{
+                e.ExtractToFile(tmp);
+                if(exists)File.Replace(tmp,path,null);
+                else File.Move(tmp,path);
+            }finally{if(File.Exists(tmp))File.Delete(tmp);}
+        }
+        if(old!=null)foreach(var e in old.Entries){
+            if(e.FullName.StartsWith("config/",StringComparison.OrdinalIgnoreCase))continue;
+            string path=Target(e.FullName);
+            if(!files.Contains(path) && File.Exists(path) && Same(e,path))File.Delete(path);
+        }
+    }
+    static bool Busy(){
+        foreach(string name in new[]{"NextTrainerPreview","python","pythonw"}){
+            foreach(var proc in Process.GetProcessesByName(name)){
+                using(proc){
+                    try{
+                        if(proc.MainModule.FileName.StartsWith(Home+"\\",StringComparison.OrdinalIgnoreCase))return true;
+                    }catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
+                }
             }
-            if (!unpack) {
-                var info=new ProcessStartInfo(Path.Combine(Home,"NextTrainerPreview.exe"),
-                    (Array.IndexOf(args,"--smoke")>=0?"--smoke ":"") +
-                    (Array.IndexOf(args,"--setup")>=0?"--setup":""));
-                info.WorkingDirectory=Home;
-                Process.Start(info);
+        }
+        return false;
+    }
+    static void Restore(VersionStore store){
+        using(var stable=Open(store,store.Active))
+        using(var failed=Open(store,store.Applying))
+            Install(stable,failed,true);
+        store.Pending=null;store.Applying=null;store.Save();
+    }
+    static void Prepare(bool repair,bool rollback,bool quiet){
+        var marker=Path.Combine(Home,".core-version");
+        var pending=Path.Combine(Home,".installing");
+        if(Directory.Exists(Home) && (File.GetAttributes(Home)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("安装目录不能是链接。");
+        if(File.Exists(marker) && File.ReadAllText(marker)!=Bundled.Digest)
+            throw new IOException("请使用此目录原有的启动器，在设置里检查更新。");
+        if(!File.Exists(marker) && !File.Exists(pending) && Directory.Exists(Home) &&
+           Directory.GetFileSystemEntries(Home).Length>0)
+            throw new IOException("NextTrainerData 非空，请选择其他位置。");
+        Directory.CreateDirectory(Home);
+        var records=Path.Combine(Home,".versions");
+        if(Directory.Exists(records) && (File.GetAttributes(records)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("版本目录不能是链接。");
+        var store=new VersionStore(Home);
+        if(store.Active==null){
+            if(File.Exists(pending) && File.ReadAllText(pending)!=Bundled.Digest)
+                throw new IOException("另一版本尚未安装完成。");
+            File.WriteAllText(pending,Bundled.Digest);
+            using(var zip=Open(store,Bundled))Install(zip,null,repair);
+            File.WriteAllText(marker,Bundled.Digest);
+            store.Active=Bundled;store.Save();File.Delete(pending);
+            return;
+        }
+        bool busy=Busy();
+        if(store.Applying!=null){
+            if(busy)throw new IOException("版本恢复需要先退出本地服务。");
+            Restore(store);
+            return;
+        }
+        if(rollback){
+            if(store.Previous==null)throw new IOException("暂无可回退版本。");
+            store.Pending=store.Previous;store.Save();
+        }
+        if(busy){
+            if(repair || rollback)throw new IOException("请关闭训练器并退出本地服务后再试。已安排的切换将在空闲时启动生效。");
+            return;
+        }
+        if(store.Pending==null){
+            using(var zip=Open(store,store.Active))Install(zip,null,repair);
+            return;
+        }
+        var next=store.Pending;
+        var current=store.Active;
+        try{
+            using(var before=Open(store,current))
+            using(var after=Open(store,next)){
+                ValidateChange(before,after);
+                store.Applying=next;store.Pending=null;store.Save();
+                Install(after,before,true);
+            }
+            store.Previous=current;store.Active=next;store.Applying=null;store.Save();
+        }catch(Exception ex){
+            store=new VersionStore(Home);
+            if(store.Applying!=null)Restore(store);
+            else{store.Pending=null;store.Save();}
+            if(quiet)throw;
+            MessageBox.Show("切换失败，继续使用 "+current.Tag+"\n"+ex.Message,"Next Trainer");
+        }
+    }
+    [STAThread] static int Main(string[] args){
+        bool unpack=Array.IndexOf(args,"--extract-only")>=0;
+        try{
+            int pid;
+            if(args.Length==2 && args[0]=="--wait" && int.TryParse(args[1],out pid)){
+                try{using(var old=Process.GetProcessById(pid))
+                    if(!old.WaitForExit(15000))throw new IOException("请退出旧窗口后重试。");
+                }catch(ArgumentException){}
+            }
+            bool rollback=Array.IndexOf(args,"--rollback")>=0;
+            if(!unpack && (Control.ModifierKeys & Keys.Shift)!=0)
+                rollback=MessageBox.Show("回退到上一个版本？","Next Trainer",MessageBoxButtons.YesNo)==DialogResult.Yes;
+            using(var gate=new Mutex(false,@"Local\NextTrainerCoreInstall")){
+                try{if(!gate.WaitOne(0))throw new IOException("另一个安装进程正在运行。");}
+                catch(AbandonedMutexException){}
+                try{
+                    Prepare(Array.IndexOf(args,"--repair")>=0,rollback,unpack);
+                    if(!unpack){
+                        var info=new ProcessStartInfo(Path.Combine(Home,"NextTrainerPreview.exe"),
+                            (Array.IndexOf(args,"--smoke")>=0?"--smoke ":"")+
+                            (Array.IndexOf(args,"--setup")>=0?"--setup":""));
+                        info.WorkingDirectory=Home;
+                        info.UseShellExecute=false;
+                        info.EnvironmentVariables["NEXT_TRAINER_BOOTSTRAP"]=Application.ExecutablePath;
+                        Process.Start(info);
+                    }
+                }finally{gate.ReleaseMutex();}
             }
             return 0;
-        } catch (Exception e) {
-            if (!unpack) MessageBox.Show(e.Message,"Next Trainer");
+        }catch(Exception e){
+            if(!unpack)MessageBox.Show(e.Message,"Next Trainer");
             else Console.Error.WriteLine(e.Message);
             return 1;
         }

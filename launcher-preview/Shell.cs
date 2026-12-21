@@ -50,6 +50,7 @@ partial class Preview : Window {
     bool failed=false;
     Button launch,gear;
     void Display(){
+        version.Visibility=settings?Visibility.Hidden:Visibility.Visible;
         page.Children.Clear();
         var symbol=Glyph(settings?"\uE72B":"\uE713");
         symbol.Foreground=ColorOf(dark?"#C3C2CB":"#616163");
@@ -57,22 +58,7 @@ partial class Preview : Window {
         var center=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         page.Children.Add(center);
         if(settings){
-            center.Children.Add(Label("设置",22,dark?"#F0EFF4":"#202023",true));
-            center.Children.Add(Label("关闭窗口后，本地服务继续运行",14,dark?"#ADABB7":"#737378"));
-
-            if(Portable){
-                var choose=Btn(Label("重新选择启动模式",13,dark?"#EEEEF3":"#414047"),delegate{
-                    settings=false;setup=true;loading=true;failed=false;Display();
-                },dark?"#34343C":"#EDEDF0");
-                choose.Margin=new Thickness(0,14,0,0);
-                center.Children.Add(choose);
-                var extras=Btn(Label("安装打标、图表和魔搭扩展",13,dark?"#EEEEF3":"#414047"),delegate{},dark?"#34343C":"#EDEDF0");
-                extras.Margin=new Thickness(0,16,0,0);
-                extras.Click+=async delegate{center.IsEnabled=false;await InstallExtras(extras);center.IsEnabled=true;};
-                center.Children.Add(extras);
-            }
-            var back=Btn(Label("返回首页",14,dark?"#EEEEF3":"#414047"),delegate{settings=false;Display();},dark?"#34343C":"#EDEDF0");
-            back.Margin=new Thickness(0,24,0,0);center.Children.Add(back);
+            SettingsPage(center);
             return;
         }
         var mark=new System.Windows.Shapes.Path{
@@ -201,17 +187,18 @@ partial class Preview : Window {
         icon.Foreground=ColorOf(dark?"#C3C2CB":"#202124");
         return icon;
     }
+    TextBlock version;
     void Build(){
         if(Content is Grid)((Grid)Content).Children.Clear();
         var root=new Grid{Background=dark?new LinearGradientBrush(Color.FromRgb(37,37,43),Color.FromRgb(26,26,31),60):new LinearGradientBrush(Color.FromRgb(250,250,251),Color.FromRgb(241,240,244),60)};Content=root;
         root.Children.Add(page);
-        var version=Label("v3.3.1-dev",11,dark?"#A09EAA":"#777781");
+        version=Label(CurrentVersion(),11,dark?"#A09EAA":"#777781");
         version.HorizontalAlignment=HorizontalAlignment.Right;
         version.VerticalAlignment=VerticalAlignment.Bottom;
         version.Margin=new Thickness(0,0,15,11);
         root.Children.Add(version);
         var drag=Put(root,new Border{Background=Brushes.Transparent,Width=W,Height=52},0,0);
-        gear=Put(root,Btn(null,delegate{settings=!settings;Display();}),10,8);gear.Width=38;
+        gear=Put(root,Btn(null,delegate{if(versionPage)versionPage=false;else settings=!settings;Display();}),10,8);gear.Width=38;
         theme=Put(root,Btn(WindowIcon(dark?"\uE706":"\uE708"),ChangeTheme),48,8);
         theme.Width=38;
         theme.ToolTip=dark?"切换到日间模式":"切换到夜间模式";
