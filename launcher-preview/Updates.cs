@@ -159,17 +159,74 @@ partial class Preview {
             else File.Move(tmp,file);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
+    TaskCompletionSource<bool> decision;
+    async Task<bool> ConfirmInline(string title,string message,string action,string cancel="取消"){
+        if(closed || decision!=null)return false;
+        var result=new TaskCompletionSource<bool>();
+        decision=result;
+        var previous=page.Children[0];
+        var oldGear=gear.IsEnabled;
+        var oldTheme=theme.IsEnabled;
+        var body=new StackPanel{Width=326,HorizontalAlignment=HorizontalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Center};
+        var icon=Glyph(action=="立即重启"?"\uE777":"\uE895");
+        icon.FontSize=23;
+        icon.HorizontalAlignment=HorizontalAlignment.Center;
+        icon.Foreground=ColorOf(dark?"#F0AACF":"#AD547F");
+        body.Children.Add(new Border{Width=48,Height=48,CornerRadius=new CornerRadius(24),
+            Background=ColorOf(dark?"#493443":"#F3E6EE"),Child=icon});
+        var heading=Label(title,21,Ink,true);
+        heading.TextAlignment=TextAlignment.Center;
+        heading.Margin=new Thickness(0,15,0,8);
+        body.Children.Add(heading);
+        var copy=Label(message,13,Muted);
+        copy.LineHeight=21;
+        copy.TextAlignment=TextAlignment.Center;
+        copy.TextWrapping=TextWrapping.Wrap;
+        body.Children.Add(copy);
+        var no=Btn(Label(cancel,13,Ink),delegate{result.TrySetResult(false);},
+            dark?"#34343C":"#E7E7EC",dark?"#414149":"#DEDEE5",18);
+        var yes=Btn(Label(action,13,"#FFFFFF",true),delegate{result.TrySetResult(true);},
+            dark?"#A65380":"#A34E79",dark?"#BA6391":"#923F6B",18);
+        no.Width=96;yes.Width=118;
+        no.Height=yes.Height=36;
+        yes.Margin=new Thickness(10,0,0,0);
+        var actions=Line(no,yes);
+        actions.HorizontalAlignment=HorizontalAlignment.Center;
+        actions.Margin=new Thickness(0,24,0,0);
+        body.Children.Add(actions);
+        previous.Visibility=Visibility.Collapsed;
+        page.Children.Add(body);
+        gear.IsEnabled=true;
+        theme.IsEnabled=false;
+        System.Windows.Input.KeyEventHandler key=delegate(object sender,System.Windows.Input.KeyEventArgs e){
+            if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;result.TrySetResult(false);}
+        };
+        EventHandler close=delegate{result.TrySetResult(false);};
+        PreviewKeyDown+=key;Closed+=close;
+        no.Focus();
+        try{return await result.Task;}
+        finally{
+            PreviewKeyDown-=key;Closed-=close;
+            page.Children.Remove(body);
+            previous.Visibility=Visibility.Visible;
+            decision=null;
+            gear.IsEnabled=oldGear;
+            theme.IsEnabled=oldTheme;
+        }
+    }
+
     async Task ChangeVersion(StackPanel panel,TextBlock note,ReleaseId next,bool local){
         panel.IsEnabled=theme.IsEnabled=gear.IsEnabled=false;
         try{
             var store=Versions();
             using(var http=new HttpClient()){
                 if(!local)http.DefaultRequestHeaders.UserAgent.ParseAdd("NextTrainer-Desktop/1.0");
-                string prompt=!local && transfers[next].OfflineRoot!=null?"离线包将运行程序代码，请确认来源可信。":"保留本地模型、数据集与配置。";
-                if(MessageBox.Show(this,"切换至 "+next.Tag+"？\n"+prompt,"Next Trainer",
-                    MessageBoxButton.OKCancel)!=MessageBoxResult.OK){note.Text="";return;}
+                bool offline=!local && transfers[next].OfflineRoot!=null;
+                string prompt=offline?"离线包会运行程序代码，请确认来源可信。":"本地模型、数据集和配置将保留。";
+                if(!await ConfirmInline("切换到 "+next.Tag+"？",prompt,local || offline?"确认切换":"下载并切换"))return;
                 if(!local){
-                    note.Text="正在下载…";
+                    note.Text=offline?"正在校验离线包…":"正在下载…";
                     var progress=new Progress<int>(p=>note.Text="正在下载  "+p+"%");
                     var plan=transfers[next];
                     bool retryFull=false;
@@ -177,12 +234,10 @@ partial class Preview {
                     catch(Exception error){
                         if(plan.Source==null || closed)throw;
                         Log(error.ToString());
-                        if(MessageBox.Show(this,"增量更新失败。改为下载完整包（"+
-                            (plan.Size/1000000.0).ToString("0.0")+" MB）？","Next Trainer",
-                            MessageBoxButton.YesNo)!=MessageBoxResult.Yes){note.Text="已取消";return;}
                         retryFull=true;
                     }
                     if(retryFull){
+                        if(!await ConfirmInline("增量更新失败","完整包约 "+(plan.Size/1000000.0).ToString("0.0")+" MB，是否继续？",offline?"使用完整包":"下载完整包")){note.Text="已取消";return;}
                         transfers[next]=new Transfer{File=new Asset{name=Package,size=plan.Size},Size=plan.Size,OfflineRoot=plan.OfflineRoot};
                         try{await Download(http,store,next,progress);}
                         finally{transfers[next]=plan;}
@@ -194,7 +249,7 @@ partial class Preview {
                 if(id!=null)File.WriteAllText(System.IO.Path.Combine(store.Root,id.Digest+".version"),id.ToString());
             store.Pending=next;store.Save();
             Display();
-            if(File.Exists(Boot) && MessageBox.Show(this,"版本已准备好，立即重启启动器？","Next Trainer",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
+            if(File.Exists(Boot) && await ConfirmInline(next.Tag+" 已就绪","重启启动器后即可使用新版本。","立即重启","稍后")){
                 Process.Start(new ProcessStartInfo(Boot,"--wait "+Process.GetCurrentProcess().Id){UseShellExecute=false});
                 Close();
             }
@@ -268,14 +323,13 @@ partial class Preview {
             panel.Children.Add(extras);
             if(File.Exists(Boot)){
                 var repair=Option("\uE90F","修复环境","",delegate{});
-                repair.Click+=delegate{
+                repair.Click+=async delegate{
                     status.Visibility=Visibility.Visible;
                     if(OwnServer(System.IO.Path.Combine(Folder,"server.pid"))){
                         status.Text="后台服务仍在运行，请等任务结束后重试";
                         return;
                     }
-                    if(MessageBox.Show(this,"重新启动并校验核心文件和已安装的扩展？","Next Trainer",
-                        MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
+                    if(!await ConfirmInline("修复环境？","将重启启动器，校验核心文件和已安装的扩展。","重启并修复"))return;
                     try{
                         Process.Start(new ProcessStartInfo(Boot,"--wait "+Process.GetCurrentProcess().Id+" --repair"){UseShellExecute=false});
                         Close();
