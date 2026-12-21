@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { kindLabelKey, isMaintenanceTask } from "../utils/taskKind"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { ElMessage, ElMessageBox } from "element-plus"
@@ -296,24 +297,6 @@ watch(activeTab, (tab) => {
 })
 const selected = computed(() => allGroups.value.find((group) => group.key === selectedId.value)?.representative)
 const selectedIsMaintenance = computed(() => (selected.value ? isMaintenanceTask(selected.value) : false))
-
-const KIND_LABEL_KEYS: Record<string, string> = {
-  musubi_install: "tasks.kind.musubiInstall",
-  moss_install: "tasks.kind.mossInstall",
-  anima_fast_install: "tasks.kind.animaFastInstall",
-  ai_toolkit_install: "tasks.kind.aiToolkitInstall",
-  assets_download: "tasks.kind.assetsDownload",
-}
-
-function kindLabelKey(task: TrainingTask): string {
-  const kind = task.metadata.kind
-  return typeof kind === "string" ? (KIND_LABEL_KEYS[kind] ?? "") : ""
-}
-
-/** Install/download tasks never produce training insights. */
-function isMaintenanceTask(task: TrainingTask): boolean {
-  return task.lane === "maintenance" || Boolean(kindLabelKey(task))
-}
 
 /**
  * Insights (previews/loss) are resolved by scanning output/logging dirs with an

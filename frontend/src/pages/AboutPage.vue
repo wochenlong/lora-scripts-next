@@ -45,7 +45,7 @@ const credits = [
         <h1>Next Trainer</h1>
         <p>{{ t("about.tagline") }}</p>
       </div>
-      <img class="about-logo" src="/assets/home-logo.webp" alt="Next Trainer" />
+      <img class="about-logo" width="640" height="640" src="/assets/home-logo.webp" alt="Next Trainer" />
     </header>
 
     <section>
@@ -57,7 +57,7 @@ const credits = [
       </i18n-t>
     </section>
 
-    <section>
+    <section id="acknowledgements">
       <h2>{{ t("about.lineageTitle") }}</h2>
       <i18n-t keypath="about.lineageDesc" tag="p" scope="global">
         <template #akegarasu>

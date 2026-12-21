@@ -89,7 +89,11 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior: () => ({ top: 0 }),
+  async scrollBehavior(to) {
+    if (to.path !== "/settings/about" || !["#acknowledgements", "#release-notes"].includes(to.hash)) return { top: 0 }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    return { el: to.hash, top: 96 }
+  },
 })
 
 router.afterEach((route) => {
