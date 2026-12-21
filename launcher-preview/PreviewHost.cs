@@ -263,6 +263,18 @@ partial class Preview {
         }
     }
     [STAThread] static void Main(string[] args){
+        if(!Portable){RunWindow(args);return;}
+        string key;
+        using(var hash=System.Security.Cryptography.SHA256.Create())
+            key=BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(Folder.ToUpperInvariant())));
+        // Cover concurrent bootstrap starts before either window is visible.
+        using(var gate=new System.Threading.Mutex(false,@"Local\NextTrainerWindow-"+key)){
+            try{if(!gate.WaitOne(0))return;}
+            catch(System.Threading.AbandonedMutexException){}
+            try{RunWindow(args);}finally{gate.ReleaseMutex();}
+        }
+    }
+    static void RunWindow(string[] args){
         // Legacy csc targets default to TLS 1.0. Select TLS 1.2 explicitly on .NET Framework.
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
         var app=new Application();var w=new Preview();

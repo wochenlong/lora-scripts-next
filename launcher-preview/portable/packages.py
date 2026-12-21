@@ -36,11 +36,18 @@ class Links(HTMLParser):
             self.href = href.split("#")[0]
 
 
-def fetch(url, dest, expected):
+class SlowMirror(OSError):
+    pass
+
+
+def fetch(url, dest, expected, *, try_faster=False):
     if dest.is_file() and digest(dest) == expected:
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
+    if part.is_file() and digest(part) == expected:
+        part.replace(dest)
+        return
     offset = part.stat().st_size if part.exists() else 0
     req = Request(url, headers={"Range": f"bytes={offset}-"} if offset else {})
     try:
@@ -60,9 +67,14 @@ def fetch(url, dest, expected):
                     if now - last >= 1:
                         last = now
                         size = f"/{total/1e6:.1f}" if total > 0 else ""
-                        print(f"PROGRESS {out.tell()/1e6:.1f}{size} MB  {received/(now-start)/1e6:.1f} MB/s", flush=True)
-                        if now - start > 30 and received / (now-start) < 65536:
-                            raise OSError("slow mirror")
+                        rate = received / (now - start)
+                        speed = f"{rate/1e6:.1f} MB/s" if rate >= 100000 else f"{rate/1024:.1f} KiB/s"
+                        print(f"PROGRESS {out.tell()/1e6:.1f}{size} MB  {speed}", flush=True)
+                        if try_faster and now - start > 30 and received / (now-start) < 65536 and remaining != len(block):
+                            out.flush()
+                            if remaining < 0 and digest(part) == expected:
+                                break
+                            raise SlowMirror("slow mirror")
                     if remaining >= 0:
                         remaining -= len(block)
             if remaining > 0:
@@ -86,7 +98,8 @@ def wheels(lock, cache):
             yield dest
             continue
         project = name.split("-")[0].replace("_", "-").lower()
-        for index in indexes.copy():
+        slow = []
+        for position, index in enumerate(indexes.copy()):
             page = index + project + "/"
             try:
                 links = Links(name)
@@ -97,14 +110,24 @@ def wheels(lock, cache):
                 url = urljoin(page, links.href)
                 if urlsplit(url).scheme != "https":
                     raise ValueError("HTTPS required")
-                fetch(url, dest, sha)
+                fetch(url, dest, sha, try_faster=position + 1 < len(indexes))
                 break
             except (OSError, ValueError) as exc:
+                if isinstance(exc, SlowMirror):
+                    slow.append(url)
                 print(page, exc, flush=True)
                 indexes.remove(index)
                 indexes.append(index)
         else:
-            raise RuntimeError(f"无法下载 {name}，请重试或放入 {cache}")
+            # A slow but working source can be the only reachable one.
+            for url in slow:
+                try:
+                    fetch(url, dest, sha)
+                    break
+                except (OSError, ValueError) as exc:
+                    print(exc, flush=True)
+            else:
+                raise RuntimeError(f"无法下载 {name}，请重试或放入 {cache}")
         yield dest
 
 

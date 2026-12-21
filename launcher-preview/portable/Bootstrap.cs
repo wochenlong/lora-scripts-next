@@ -28,7 +28,7 @@ static class Bootstrap {
             ? Assembly.GetExecutingAssembly().GetManifestResourceStream("app.zip")
             : File.OpenRead(store.Archive(id));
         try{
-            if(ReleaseId.Hash(data)!=id.Digest)throw new IOException("安装包校验失败："+id.Tag);
+            if(ReleaseId.Hash(data)!=id.Digest)throw new IOException("安装包校验失败："+id.Tag+"。可按住 Shift 重开启动器恢复。");
             data.Position=0;
             var zip=new ZipArchive(data,ZipArchiveMode.Read);
             foreach(string name in new[]{"NextTrainerPreview.exe",".python/python.exe","frontend/dist/index.html","gui.py","core.json"})
@@ -50,7 +50,8 @@ static class Bootstrap {
             string path=Target(name);
             if(!roots.Contains(name.Split('/')[0]) || !seen.Add(path))
                 throw new IOException("需要新版启动器或更新包路径无效："+name);
-            if(before.GetEntry(name)==null && File.Exists(path) && !name.StartsWith("config/"))
+            // Recovery without a readable old ZIP leaves its added files in place.
+            if(before.GetEntry(name)==null && File.Exists(path) && !name.StartsWith("config/") && !Same(entry,path))
                 throw new IOException("更新包与本地文件冲突："+name);
         }
     }
@@ -78,6 +79,30 @@ static class Bootstrap {
             if(!files.Contains(path) && File.Exists(path) && Same(e,path))File.Delete(path);
         }
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ShowWindowAsync(IntPtr window,int command);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool IsIconic(IntPtr window);
+
+    static bool ActivateExisting(){
+        foreach(var proc in Process.GetProcessesByName("NextTrainerPreview")){
+            using(proc){
+                try{
+                    if(!String.Equals(proc.MainModule.FileName,Path.Combine(Home,"NextTrainerPreview.exe"),
+                        StringComparison.OrdinalIgnoreCase))continue;
+                    var handle=proc.MainWindowHandle;
+                    if(handle!=IntPtr.Zero){
+                        if(IsIconic(handle))ShowWindowAsync(handle,9);
+                        SetForegroundWindow(handle);
+                    }
+                    return true;
+                }catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
+            }
+        }
+        return false;
+    }
     static bool Busy(){
         foreach(string name in new[]{"NextTrainerPreview","python","pythonw"}){
             foreach(var proc in Process.GetProcessesByName(name)){
@@ -90,9 +115,30 @@ static class Bootstrap {
         }
         return false;
     }
+    static ZipArchive TryOpen(VersionStore store,ReleaseId id){
+        try{return Open(store,id);}
+        catch(IOException){return null;}
+        catch(InvalidDataException){return null;}
+    }
+    static void RecoverBundled(VersionStore store,bool quiet){
+        // Never use an unverified archive to decide which files to delete.
+        using(var original=Open(store,Bundled)){
+            var broken=store.Active;
+            store.Active=Bundled;store.Pending=null;store.Applying=Bundled;
+            if(store.Previous!=null && store.Previous.Digest==Bundled.Digest)store.Previous=null;
+            store.Save();
+            if(broken.Digest!=Bundled.Digest && File.Exists(store.Archive(broken))){
+                try{File.Move(store.Archive(broken),store.Archive(broken)+"."+Guid.NewGuid()+".bad");}
+                catch(IOException){}catch(UnauthorizedAccessException){}
+            }
+            Install(original,null,true);
+            store.Applying=null;store.Save();
+        }
+        if(!quiet)MessageBox.Show("版本缓存不可用，已恢复内置版本 "+Bundled.Tag+"。","Next Trainer");
+    }
     static void Restore(VersionStore store){
         using(var stable=Open(store,store.Active))
-        using(var failed=Open(store,store.Applying))
+        using(var failed=TryOpen(store,store.Applying))
             Install(stable,failed,true);
         store.Pending=null;store.Applying=null;store.Save();
     }
@@ -135,6 +181,11 @@ static class Bootstrap {
             }
         }
         bool busy=Busy();
+        if(!busy && (repair || rollback || store.Applying!=null)){
+            using(var active=TryOpen(store,store.Active)){
+                if(active==null){RecoverBundled(store,quiet);return;}
+            }
+        }
         if(store.Applying!=null){
             if(busy)throw new IOException("版本恢复需要先退出本地服务。");
             Restore(store);
@@ -142,7 +193,10 @@ static class Bootstrap {
         }
         if(rollback){
             if(store.Previous==null)throw new IOException("暂无可回退版本。");
-            store.Pending=store.Previous;store.Save();
+            using(var previous=TryOpen(store,store.Previous)){
+                store.Pending=previous==null?Bundled:store.Previous;
+            }
+            store.Save();
         }
         if(busy){
             if(repair || rollback || store.Pending!=null)
@@ -198,6 +252,10 @@ static class Bootstrap {
                 catch(AbandonedMutexException){}
                 try{
                     bool repair=Array.IndexOf(args,"--repair")>=0;
+                    if(ActivateExisting()){
+                        if(repair || rollback || unpack)throw new IOException("请先关闭当前启动器窗口。");
+                        return 0;
+                    }
                     string retry=Path.Combine(Home,".repair-core");
                     bool retryCore=File.Exists(retry);
                     using(var done=new ManualResetEvent(false)){

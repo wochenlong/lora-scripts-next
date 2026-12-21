@@ -78,3 +78,29 @@ class Tests(unittest.TestCase):
             packages.extras()
             self.assertEqual(module.read_bytes(), b"good")
             self.assertEqual(pip.call_count, 3)
+
+    def test_slow_source_survives_other_mirror_outage(self):
+        page = f'<a href="{self.url}/{self.dest.name}">wheel</a>'.encode()
+        payload = b"a" * 262144 + b"tail"
+        for second in (URLError("offline"), Response(page)):
+            with self.subTest(second=type(second).__name__):
+                self.dest.unlink(missing_ok=True)
+                responses = [Response(page), Response(payload), second,
+                             Response(b"tail", 206, **{"Content-Range": "bytes 262144-262147/262148"})]
+                with patch("packages.time.monotonic", side_effect=[0, 32, 36, 70]), \
+                     patch("packages.urlopen", side_effect=responses) as get:
+                    lock = {self.dest.name: hashlib.sha256(payload).hexdigest()}
+                    self.assertEqual(list(packages.wheels(lock, self.dest.parent)), [self.dest])
+                    self.assertEqual(get.call_args.args[0].get_header("Range"), "bytes=262144-")
+                    self.assertEqual(self.dest.read_bytes(), payload)
+
+    def test_slow_complete_without_content_length(self):
+        with patch("packages.time.monotonic", side_effect=[0, 35]), patch(
+                "packages.urlopen", return_value=Response(b"abcdef")):
+            packages.fetch(self.url, self.dest, self.sha, try_faster=True)
+        self.assertEqual(self.dest.read_bytes(), b"abcdef")
+        self.dest.replace(self.part)
+        with patch("packages.urlopen") as get:
+            packages.fetch(self.url, self.dest, self.sha)
+            get.assert_not_called()
+        self.assertEqual(self.dest.read_bytes(), b"abcdef")

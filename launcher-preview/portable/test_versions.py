@@ -77,6 +77,29 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual(config.read_text(), "# user edits")
             self.assertEqual(model.read_text(), "keep")
 
+            archive = versions / (sha + ".zip")
+            backup = versions / "verified-copy"
+            shutil.copyfile(archive, backup)
+            for action in ("--rollback", "--repair"):
+                stage(base, pending=candidate)
+                start()
+                self.assertEqual(lines()[0], candidate)
+                self.assertEqual(added.read_text(), "new")
+                if action == "--rollback":
+                    archive.write_bytes(b"corrupt")
+                else:
+                    archive.unlink(missing_ok=True)
+                sample.write_bytes(b"damaged")
+                start(action)
+                self.assertEqual(lines(), [base, "", "", ""])
+                self.assertEqual(sample.read_bytes(), original)
+                self.assertEqual(config.read_text(), "# user edits")
+                self.assertEqual(model.read_text(), "keep")
+                shutil.copyfile(backup, archive)
+            stage(base, pending=candidate)
+            start()
+            self.assertEqual(lines()[0], candidate)
+
 
 if __name__ == "__main__":
     unittest.main()
