@@ -18,7 +18,7 @@ const presets = [
 const model = ref<TrainingModel>("moss-image")
 const icons = [Brush, Camera, MagicStick, Picture]
 const others = MODEL_PICKER_ORDER.filter(id => !presets.some(([modelId]) => modelId === id))
-const step = ref<"choose" | "more" | "review">("choose")
+const step = ref<"mode" | "choose" | "more" | "review">("mode")
 const lokr = ref(false)
 const current = ref<EngineStatus>()
 const checking = ref(false)
@@ -118,7 +118,7 @@ function choose(id: TrainingModel) {
 function back() {
   revision++
   clearTimeout(timer)
-  step.value = "choose"
+  step.value = step.value === "choose" ? "mode" : "choose"
 }
 
 watch([step, lokr], () => {
@@ -139,8 +139,27 @@ onBeforeUnmount(() => { revision++; clearTimeout(timer) })
           </defs>
           <path fill="url(#trainer-mark)" d="M0 36V6Q0 0 6 0H10L29 23V0H38V30Q38 36 32 36H28L9 13V36Z" />
         </svg>
-      <h1>{{ step === "review" ? t("training.selector.models." + model) : t(step === "more" ? "setup.more" : "setup.title") }}</h1>
-      <div v-if="step === 'choose'" class="choices">
+      <h1 v-if="step === 'mode'">{{ t("setup.start") }}</h1>
+      <h1 v-else>{{ step === "review" ? t("training.selector.models." + model) : t(step === "more" ? "setup.more" : "setup.title") }}</h1>
+      <div v-if="step === 'mode'" class="choices modes">
+        <button class="guided" @click="step = 'choose'">
+          <svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M16.5 7.5 14 14l-6.5 2.5L10 10Z" />
+          </svg>
+          <span>{{ t("setup.guided") }}<small>{{ t("setup.guidedHint") }}</small></span>
+          <ArrowRight class="arrow" aria-hidden="true" />
+        </button>
+        <button class="free" @click="finish">
+          <svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 7h9m6 0h3M3 17h3m6 0h9" />
+            <circle cx="15" cy="7" r="3" /><circle cx="9" cy="17" r="3" />
+          </svg>
+          <span>{{ t("setup.free") }}<small>{{ t("setup.freeHint") }}</small></span>
+          <ArrowRight class="arrow" aria-hidden="true" />
+        </button>
+      </div>
+      <div v-else-if="step === 'choose'" class="choices">
         <button v-for="([id, purpose], i) in presets" :key="id" @click="choose(id)">
           <component :is="icons[i]" class="symbol" aria-hidden="true" />
           {{ t("setup." + purpose) }}
@@ -170,8 +189,8 @@ onBeforeUnmount(() => { revision++; clearTimeout(timer) })
         <p>{{ error || (checking ? "" : t(working ? "setup.wait" : ready ? "setup.reuse" : lokr ? "setup.experimental" : "setup.download")) }}</p>
         <button class="primary" :disabled="checking || working" @click="proceed">{{ t("setup." + label) }}</button>
       </div>
-      <footer>
-        <button v-if="step !== 'choose' && !working" class="back" @click="back">{{ t("setup.back") }}</button>
+      <footer v-if="step !== 'mode'">
+        <button v-if="!working" class="back" @click="back">{{ t("setup.back") }}</button>
         <button class="skip" @click="finish">{{ t(working ? "setup.background" : "setup.skip") }}</button>
       </footer>
     </section>
@@ -194,6 +213,9 @@ small + .arrow { margin-left: 0; }
 .choices button:is(:hover, :focus-visible) .symbol, footer button:hover { color: var(--accent); }
 footer { display: flex; justify-content: center; gap: 18px; margin-top: 22px; }
 footer button { padding: 9px 10px; color: var(--text-soft); font-size: 13px; }
+.modes button { min-height: 80px; text-align: left; gap: 18px; font-size: 16px; font-weight: 600; }
+.modes .symbol { width: 23px; flex: none; }
+.modes small { display: block; margin-top: 5px; color: var(--text-soft); line-height: 1.5; }
 .network { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface-inset); margin-bottom: 24px; }
 .network button { padding: 6px 24px; border-radius: 9px; }
 .network [aria-pressed=true] { color: var(--accent); background: var(--surface); box-shadow: 0 1px 4px #0001; }

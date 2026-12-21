@@ -1,5 +1,10 @@
 export default {
   setup: {
+    start: "想怎么开始？",
+    guided: "新手引导",
+    guidedHint: "按用途选模型，帮你推荐训练引擎",
+    free: "自由模式",
+    freeHint: "直接进入工作区，自行选择模型和引擎",
     more: "其他模型",
     back: "返回",
     unavailableShort: "暂不可用",

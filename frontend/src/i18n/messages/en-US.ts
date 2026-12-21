@@ -1,5 +1,10 @@
 export default {
   setup: {
+    start: "How would you like to start?",
+    guided: "Guided setup",
+    guidedHint: "Pick a use case and get an engine recommendation.",
+    free: "Free mode",
+    freeHint: "Open the workspace and choose your own model and engine.",
     more: "Other models",
     back: "Back",
     unavailableShort: "Unavailable",

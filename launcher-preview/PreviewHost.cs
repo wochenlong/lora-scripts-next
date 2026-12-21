@@ -206,7 +206,8 @@ partial class Preview {
             Log("Workspace loaded "+core.Source);
             if(smoke && setup){
                 await Task.Delay(3600);
-                foreach(string choice in new[]{"welcome","moss","lokr","krea"}){
+                foreach(string choice in new[]{"modes","welcome","moss","lokr","krea"}){
+                    if(choice=="welcome")await core.ExecuteScriptAsync("document.querySelector('.guided').click()");
                     if(choice=="moss")await core.ExecuteScriptAsync("document.querySelector('.choices button').click()");
                     if(choice=="lokr")await core.ExecuteScriptAsync("document.querySelectorAll('.network button')[1].click()");
                     if(choice=="krea"){

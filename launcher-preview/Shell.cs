@@ -61,7 +61,7 @@ partial class Preview : Window {
             center.Children.Add(Label("关闭窗口后，本地服务继续运行",14,dark?"#ADABB7":"#737378"));
 
             if(Portable){
-                var choose=Btn(Label("重新选择模型与引擎",13,dark?"#EEEEF3":"#414047"),delegate{
+                var choose=Btn(Label("重新选择启动模式",13,dark?"#EEEEF3":"#414047"),delegate{
                     settings=false;setup=true;loading=true;failed=false;Display();
                 },dark?"#34343C":"#EDEDF0");
                 choose.Margin=new Thickness(0,14,0,0);

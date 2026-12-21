@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 
 import { enginesApi, type EngineStatus } from "../api/engines"
 import { i18n } from "../i18n"
-import { candidates, suggest } from "../training/firstRun"
+import { candidates, firstRunKey, suggest } from "../training/firstRun"
 import DesktopSetup from "./DesktopSetup.vue"
 
 const confirm = vi.hoisted(() => vi.fn())
@@ -40,6 +40,7 @@ it("does not install until confirmed and opens the selected model only when read
   const wrapper = mount(DesktopSetup, { global: { plugins: [i18n] } })
   await flushPromises()
   expect(wrapper.find(".recommendation").exists()).toBe(false)
+  await wrapper.get(".guided").trigger("click")
   await wrapper.get(".choices button").trigger("click")
   await flushPromises()
   await wrapper.findAll(".network button")[1].trigger("click")
@@ -58,5 +59,19 @@ it("does not install until confirmed and opens the selected model only when read
   expect(replace).toHaveBeenCalledWith({ path: "/training", query: {
     model: "moss-image", engine: "kohaku-moss", target: "lora",
   } })
+  wrapper.unmount()
+})
+
+it("returns to the mode picker and opens the workspace without engine setup", async () => {
+  const status = vi.spyOn(enginesApi, "status")
+  const install = vi.spyOn(enginesApi, "install")
+  const wrapper = mount(DesktopSetup, { global: { plugins: [i18n] } })
+  await wrapper.get(".guided").trigger("click")
+  await wrapper.get(".back").trigger("click")
+  await wrapper.get(".free").trigger("click")
+  expect(status).not.toHaveBeenCalled()
+  expect(install).not.toHaveBeenCalled()
+  expect(wrapper.emitted("done")).toHaveLength(1)
+  expect(localStorage.getItem(firstRunKey)).toBe("1")
   wrapper.unmount()
 })
