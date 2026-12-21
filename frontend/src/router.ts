@@ -1,3 +1,4 @@
+import { pendingSetup, savePendingSetup } from "./training/firstRun"
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router"
 import { i18n } from "./i18n"
 const HomePage = () => import("./pages/HomePage.vue")
@@ -89,10 +90,21 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior: () => ({ top: 0 }),
+  async scrollBehavior(to) {
+    if (to.path !== "/settings/about" || !["#acknowledgements", "#release-notes"].includes(to.hash)) return { top: 0 }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    return { el: to.hash, top: 96 }
+  },
 })
 
-router.afterEach((route) => {
+router.beforeEach(to => {
+  if (to.path !== "/training" || to.query.model || to.query.engine) return
+  const pending = pendingSetup()
+  if (pending) return { path: to.path, query: { ...to.query, ...pending }, hash: to.hash }
+})
+
+router.afterEach((route, _from, failure) => {
+  if (!failure && route.path === "/training" && route.query.model) savePendingSetup()
   const titleKey = typeof route.meta.titleKey === "string" ? route.meta.titleKey : "app.brand"
   document.title = `${i18n.global.t(titleKey)} | ${i18n.global.t("app.brand")}`
 })

@@ -17,34 +17,31 @@ describe("SectionToc", () => {
     vi.useRealTimers()
   })
 
-  it("starts collapsed and expands on seam click", async () => {
+  it("previews one section on focus and dismisses on Escape", async () => {
     const wrapper = mount(SectionToc, { props: { sections }, global: { plugins: [i18n] } })
-    expect(wrapper.classes()).not.toContain("open")
-    await wrapper.get(".toc-seam").trigger("click")
-    expect(wrapper.classes()).toContain("open")
-    expect(wrapper.text()).toContain("基础参数")
-    expect(wrapper.text()).toContain("网络设置")
-    await wrapper.get(".toc-panel header button").trigger("click")
-    expect(wrapper.classes()).not.toContain("open")
+    const first = wrapper.get(".toc-item")
+    expect(first.attributes("aria-current")).toBe("location")
+    await first.trigger("keydown", { key: "Escape" })
+    expect(wrapper.find(".toc-preview").exists()).toBe(false)
+    await first.trigger("focus")
+    expect(first.get(".toc-preview").text()).toBe("基础参数")
+    wrapper.unmount()
   })
 
-  it("navigates without closing immediately, then auto-collapses after idle", async () => {
+  it("navigates without expanding the layout", async () => {
     const target = document.createElement("div")
     target.id = "sec-network"
     const scrollIntoView = vi.fn()
     target.scrollIntoView = scrollIntoView
     document.body.appendChild(target)
     const wrapper = mount(SectionToc, { props: { sections }, global: { plugins: [i18n] } })
-    await wrapper.get(".toc-seam").trigger("click")
-    const items = wrapper.findAll(".toc-item")
-    await items[1].trigger("click")
+    const item = wrapper.findAll(".toc-item")[1]
+    expect(item.attributes("aria-label")).toBe("网络设置")
+    await item.trigger("click")
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" })
-    expect(wrapper.classes()).toContain("open")
-    await vi.advanceTimersByTimeAsync(3499)
-    expect(wrapper.classes()).toContain("open")
-    await vi.advanceTimersByTimeAsync(1)
-    await wrapper.vm.$nextTick()
-    expect(wrapper.classes()).not.toContain("open")
+    expect(item.attributes("aria-current")).toBe("location")
+    expect(wrapper.find(".toc-preview").exists()).toBe(false)
     target.remove()
+    wrapper.unmount()
   })
 })

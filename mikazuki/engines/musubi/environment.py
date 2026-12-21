@@ -437,7 +437,14 @@ def install_environment(
     facts["phase"] = "dependencies"
     _emit_progress(progress, "dependencies", "Installing musubi-tuner Python dependencies")
     write_install_state(plan.layout, STATE_INSTALLING, facts, "installing musubi-tuner dependencies")
-    _run_streaming(
+    from mikazuki.engines.install_routes import run_install
+    sources = plan.download_sources
+    auto_pip = not (sources and sources.pip_index_url)
+    auto_torch = not (sources and sources.pytorch_index_url)
+    retries = int(os.environ.get("MUSUBI_INSTALL_RETRIES", "3"))
+    if process_env.get("NEXT_TRAINER_AUTO_SOURCES") == "1" and (auto_pip or auto_torch):
+        retries = 0
+    run_install(
         [
             uv,
             "pip",
@@ -454,10 +461,9 @@ def install_environment(
             f"{plan.layout.source}[{plan.cuda_extra}]",
             *MUSUBI_EXTRA_PIP_TARGETS,
         ],
-        plan.project_root,
-        log,
-        env=process_env,
-        retries=int(os.environ.get("MUSUBI_INSTALL_RETRIES", "3")),
+        process_env,
+        lambda cmd: _run_streaming(cmd, plan.project_root, log, env=process_env, retries=retries),
+        lambda line: _append(log, line), auto_pip=auto_pip, auto_torch=auto_torch,
     )
 
     facts["phase"] = "audit"
