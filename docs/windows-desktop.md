@@ -4,7 +4,7 @@
 
 ## 从哪里下载
 
-[PR #527](https://github.com/wochenlong/lora-scripts-next/pull/527) 已合入 dev。截至 2026-12-22，[GitHub Releases](https://github.com/wochenlong/lora-scripts-next/releases) 尚未单独发布新版 WPF 启动器。需要立即使用已发布版本的用户可下载整合包，按[整合包指南](portable-getting-started.md)启动。开发者可以[从源码构建桌面版](../launcher-preview/portable/README.md)。
+[PR #527](https://github.com/wochenlong/lora-scripts-next/pull/527) 已合入 dev。[下载 v3.4.0 预览版（Windows x64）](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe) · [版本说明和校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.4.0)。请将独立 EXE 放入新目录，勿覆盖整合包或旧预览版。开发者可以[从源码构建桌面版](../launcher-preview/portable/README.md)。
 
 两个启动程序都可能叫 `NextTrainer.exe`，请分目录使用。
 
@@ -29,7 +29,7 @@
 
 ## 更新、回退与修复
 
-- **正常切换**　打开齿轮 → 切换版本，选中版本后确认。已有本地版本可离线切换。在线列表只展示提供兼容核心包及校验摘要的正式版本。列表为空时仍可使用当前版本。
+- **正常切换**　打开齿轮 → 切换版本，选中版本后确认。已有本地版本可离线切换。在线列表只展示提供兼容核心包及校验摘要的版本，GitHub 预发布条目标为「预览版」。列表为空时仍可使用当前版本。
 - **网络受限**　扩展安装支持缓存和断点续传。GitHub 不可达时，可从可信发布方取得离线包，保持目录结构，点击「离线包」选择 `releases.json`。镜像地址与缓存目录见[弱网和离线分发](../launcher-preview/portable/README.md#弱网和离线分发)。目前没有随包预设的官方国内更新站。
 - **新版打不开**　按住 Shift 启动原来的 EXE，确认回退。当前版本缓存损坏时可恢复 EXE 内置版本。请保留 EXE 及其同级数据目录。核心更新不会替换外层启动程序。
 - **依赖缺失**　关闭工作区，等后台任务结束，再从齿轮选择「修复环境」。该功能检查核心文件和已启用的扩展。独立训练引擎需进入工作区的「设置 → 训练引擎」维护。

@@ -15,7 +15,7 @@
 </p>
 
 
-> **Windows desktop preview on dev** — Train in the launcher window, choose an engine by model, switch versions, and repair dependencies. The standalone WPF executable has not been released yet. [Desktop guide (Chinese)](docs/windows-desktop.md) · [Build instructions](launcher-preview/portable/README.md)
+> **Windows desktop preview on dev** — Train in the launcher window, choose an engine by model, switch versions, and repair dependencies. [Download v3.4.0 preview for Windows x64](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe) · [Desktop guide (Chinese)](docs/windows-desktop.md) · [Build instructions](launcher-preview/portable/README.md)
 
 ## MOSS-Image training showcase
 

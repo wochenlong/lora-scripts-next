@@ -15,7 +15,7 @@
 </p>
 
 
-> **dev 桌面预览**　Windows 启动器支持在同一窗口训练、按模型安装引擎、切换版本和修复环境。新版独立 EXE 尚未发布。[查看桌面版指南](docs/windows-desktop.md) · [开发进展](docs/dev-progress.md)
+> **dev 桌面预览**　Windows 启动器支持在同一窗口训练、按模型安装引擎、切换版本和修复环境。[下载 v3.4.0 预览版（Windows x64）](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe) · [查看桌面版指南](docs/windows-desktop.md) · [开发进展](docs/dev-progress.md)
 
 ## MOSS-Image 训练效果展示
 

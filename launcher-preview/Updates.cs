@@ -36,15 +36,17 @@ partial class Preview {
         return asset!=null && asset.size>0 && asset.size<=100000000 &&
             Regex.IsMatch(asset.digest??"",@"\Asha256:[a-fA-F0-9]{64}\z");
     }
+    readonly HashSet<string> previews=new HashSet<string>();
     IEnumerable<ReleaseId> Candidates(Release[] releases,List<ReleaseId> local,string offlineRoot=null){
         foreach(var r in releases){
-            if(r==null || r.draft || r.prerelease ||
+            if(r==null || r.draft ||
                !Regex.IsMatch(r.tag_name??"", @"\Av?\d+\.\d+\.\d+\z"))continue;
             Version parsed;
             if(!Version.TryParse(r.tag_name.TrimStart('v'),out parsed))continue;
             var asset=Array.Find(r.assets??new Asset[0],x=>x!=null && x.name==Package);
             if(!Valid(asset))continue;
             var id=new ReleaseId(r.tag_name,asset.digest.Substring(7));
+            if(r.prerelease)previews.Add(id.Digest);
             var plan=new Transfer{File=asset,Size=asset.size};
             foreach(var source in local){
                 string name="NextTrainer-from-"+source.Digest.ToLowerInvariant()+".gz";
@@ -60,7 +62,7 @@ partial class Preview {
     static VersionStore Versions(){return new VersionStore(Folder);}
     string CurrentVersion(){
         var id=Portable?Versions().Active:null;
-        return id==null?"v3.3.1-dev":id.Tag;
+        return id==null?"v3.4.0":id.Tag;
     }
     static void Rebuild(Stream source,string patch,string output,long size){
         using(var input=File.OpenRead(patch))
@@ -166,6 +168,7 @@ partial class Preview {
             using(var http=new HttpClient()){
                 if(!local)http.DefaultRequestHeaders.UserAgent.ParseAdd("NextTrainer-Desktop/1.0");
                 string prompt=!local && transfers[next].OfflineRoot!=null?"离线包将运行程序代码，请确认来源可信。":"保留本地模型、数据集与配置。";
+                if(previews.Contains(next.Digest))prompt="这是预览版，建议先备份重要配置。\n"+prompt;
                 if(MessageBox.Show(this,"切换至 "+next.Tag+"？\n"+prompt,"Next Trainer",
                     MessageBoxButton.OKCancel)!=MessageBoxResult.OK){note.Text="";return;}
                 if(!local){
@@ -297,6 +300,7 @@ partial class Preview {
             return;
         }
         transfers.Clear();
+        previews.Clear();
         center.Children.Remove(note);
         var list=new StackPanel();
         panel.Children.Add(new ScrollViewer{Content=list,Height=152,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
@@ -352,7 +356,7 @@ partial class Preview {
                 var name=Label(id.Tag,14,Ink,true);
                 name.Margin=new Thickness(26,0,0,0);
                 line.Children.Add(name);
-                var detail=Label(id==store.Active?"使用中":"",12,Muted);
+                var detail=Label(id==store.Active?"使用中":previews.Contains(id.Digest)?"预览版":"",12,Muted);
                 detail.HorizontalAlignment=HorizontalAlignment.Right;
                 line.Children.Add(detail);
                 var button=Btn(line,delegate{selected=id;refresh();},"Transparent",dark?"#413C46":"#F5EFF4");

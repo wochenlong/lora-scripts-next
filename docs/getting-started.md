@@ -6,7 +6,7 @@
 
 3.1.0 源码已合入 `main`。当前正式整合包为 **v3.0.0**，不包含 3.1.0 更新；3.1.0 整合包以 [Releases](https://github.com/wochenlong/lora-scripts-next/releases) 实际发布为准。
 
-新版 [Windows 桌面预览](windows-desktop.md) 已合入 dev，独立 EXE 尚未发布。下方步骤适用于已发布的整合包。
+新版 [Windows 桌面预览](windows-desktop.md) 已合入 dev，[下载 v3.4.0 独立 EXE](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe)。下方步骤适用于已发布的整合包。
 
 ## Windows 整合包
 
