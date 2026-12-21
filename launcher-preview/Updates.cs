@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Diagnostics;
 using System.IO;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -22,19 +24,17 @@ partial class Preview {
         public string tag_name{get;set;}
         public Asset[] assets{get;set;}
     }
-    static ReleaseId Latest(string json,ReleaseId current){
-        var release=new JavaScriptSerializer().Deserialize<Release>(json);
-        if(release==null || release.draft || release.prerelease ||
-           !Regex.IsMatch(release.tag_name??"", @"^v?\d+\.\d+\.\d+$"))
-            throw new IOException("当前没有可用的稳定版。");
-        var a=new Version(release.tag_name.TrimStart('v'));
-        var b=new Version(current.Tag.TrimStart('v').Split('-')[0]);
-        if(a<b || (a==b && !current.Tag.EndsWith("-dev")))return null;
-        var asset=Array.Find(release.assets??new Asset[0],x=>x.name==Package);
-        if(asset==null)throw new IOException("该版本尚未提供桌面更新包。");
-        if(asset.size<1 || asset.size>100000000 || !(asset.digest??"").StartsWith("sha256:"))
-            throw new IOException("发布包缺少有效校验信息。");
-        return new ReleaseId(release.tag_name,asset.digest.Substring(7));
+    static IEnumerable<ReleaseId> Candidates(Release[] releases){
+        foreach(var r in releases){
+            if(r==null || r.draft || r.prerelease ||
+               !Regex.IsMatch(r.tag_name??"", @"\Av?\d+\.\d+\.\d+\z"))continue;
+            Version parsed;
+            if(!Version.TryParse(r.tag_name.TrimStart('v'),out parsed))continue;
+            var asset=Array.Find(r.assets??new Asset[0],x=>x!=null && x.name==Package);
+            if(asset!=null && asset.size>0 && asset.size<=100000000 &&
+               Regex.IsMatch(asset.digest??"",@"\Asha256:[a-fA-F0-9]{64}\z"))
+                yield return new ReleaseId(r.tag_name,asset.digest.Substring(7));
+        }
     }
     static readonly string Boot=Environment.GetEnvironmentVariable("NEXT_TRAINER_BOOTSTRAP");
     static VersionStore Versions(){return new VersionStore(Folder);}
@@ -88,6 +88,8 @@ partial class Preview {
                 }
             }
             if(closed)return;
+            foreach(var id in new[]{store.Active,store.Previous,next})
+                if(id!=null)File.WriteAllText(System.IO.Path.Combine(store.Root,id.Digest+".version"),id.ToString());
             store.Pending=next;store.Save();
             if(OwnServer(System.IO.Path.Combine(Folder,"server.pid"))){
                 MessageBox.Show(this,"版本已准备好。为避免中断训练，退出本地服务或重启电脑后再打开启动器即可切换。","Next Trainer");
@@ -169,7 +171,6 @@ partial class Preview {
         var note=Label("",12,Muted);
         note.Margin=new Thickness(5,10,0,0);
         center.Children.Add(note);
-        panel.Children.Add(Option("\uE73E",store.Active.Tag,"当前版本",null));
         if(store.Pending!=null){
             panel.Children.Add(Option("\uE823",store.Pending.Tag,"取消切换",delegate{
                 try{store.Pending=null;store.Save();Display();}
@@ -178,34 +179,99 @@ partial class Preview {
             note.Text="本地服务退出后，下次启动时切换";
             return;
         }
-        if(store.Previous!=null)panel.Children.Add(Target(panel,note,store.Previous,true));
-        var check=Option("\uE72C","查找新版本","",delegate{});
-        panel.Children.Add(check);
-        check.Click+=async delegate{
-            panel.IsEnabled=false;
-            note.Text="正在查找…";
+        center.Children.Remove(note);
+        var list=new StackPanel();
+        panel.Children.Add(new ScrollViewer{Content=list,Height=152,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        var footer=new Grid{Margin=new Thickness(4,12,4,0)};
+        note.Margin=new Thickness(0);
+        footer.Children.Add(note);
+        center.Children.Add(footer);
+        var local=new List<ReleaseId>{store.Active};
+        try{
+            var marker=System.IO.Path.Combine(Folder,".core-version");
+            string bundled=File.Exists(marker)?File.ReadAllText(marker):"";
+            if(store.Previous!=null && (store.Previous.Digest==bundled || File.Exists(store.Archive(store.Previous))))local.Add(store.Previous);
+            foreach(var file in Directory.EnumerateFiles(store.Root,"*.version")){
+                ReleaseId id;
+                try{id=ReleaseId.Parse(File.ReadAllText(file));}catch(Exception){continue;}
+                if(id!=null && (id.Digest==bundled || File.Exists(store.Archive(id))))local.Add(id);
+            }
+        }catch(IOException e){Log(e.ToString());}
+        catch(UnauthorizedAccessException e){Log(e.ToString());}
+        ReleaseId selected=store.Active;
+        var apply=Btn(null,delegate{},"Transparent",dark?"#48404B":"#F0E3EC",16);
+        apply.Height=33;apply.Width=110;
+        apply.HorizontalAlignment=HorizontalAlignment.Right;
+        footer.Children.Add(apply);
+        apply.Click+=async delegate{
+            if(selected==store.Active)return;
+            footer.IsEnabled=false;
+            note.Text="";
+            try{await ChangeVersion(panel,note,selected,local.Contains(selected));}
+            finally{footer.IsEnabled=true;}
+        };
+        Action refresh=null;
+        var choices=new List<Action>();
+        refresh=delegate{
+            foreach(var update in choices)update();
+            apply.IsEnabled=selected!=store.Active;
+            apply.Background=ColorOf(apply.IsEnabled?(dark?"#573C52":"#F3E1ED"):(dark?"#323239":"#EAE9EE"));
+            apply.Content=Label(!apply.IsEnabled?"当前版本":local.Contains(selected)?"切换版本":"下载并切换",13,
+                apply.IsEnabled?(dark?"#F8BFDD":"#914269"):Muted,true);
+        };
+        Action<IEnumerable<ReleaseId>> render=delegate(IEnumerable<ReleaseId> online){
+            list.Children.Clear();choices.Clear();
+            var all=local.Concat(online).GroupBy(x=>x.Tag.TrimStart('v')).Select(g=>g.First())
+                .OrderByDescending(x=>new Version(x.Tag.TrimStart('v').Split('-')[0])).ThenBy(x=>x.Tag.EndsWith("-dev"));
+            foreach(var item in all){
+                var id=item;
+                var line=new Grid{Width=252};
+                var mark=Glyph("\uE73E");
+                mark.FontSize=13;mark.HorizontalAlignment=HorizontalAlignment.Left;
+                mark.Foreground=ColorOf(dark?"#EFAACD":"#A65380");
+                line.Children.Add(mark);
+                var name=Label(id.Tag,14,Ink,true);
+                name.Margin=new Thickness(26,0,0,0);
+                line.Children.Add(name);
+                var detail=Label(id==store.Active?"使用中":local.Contains(id)?"已下载":"可下载",12,Muted);
+                detail.HorizontalAlignment=HorizontalAlignment.Right;
+                line.Children.Add(detail);
+                var button=Btn(line,delegate{selected=id;refresh();},"Transparent",dark?"#413C46":"#F5EFF4");
+                button.Height=38;
+                choices.Add(delegate{
+                    mark.Visibility=selected==id?Visibility.Visible:Visibility.Hidden;
+                    button.Background=ColorOf(selected==id?(dark?"#483746":"#F7EDF4"):"Transparent");
+                });
+                list.Children.Add(button);
+            }
+            refresh();
+        };
+        render(new ReleaseId[0]);
+        bool loadingVersions=false;
+        list.Loaded+=async delegate{
+            if(loadingVersions)return;
+            loadingVersions=true;
+            note.Text="正在获取版本…";
             try{
+                var online=new List<ReleaseId>();
                 using(var http=new HttpClient()){
                     http.DefaultRequestHeaders.UserAgent.ParseAdd("NextTrainer-Desktop/1.0");
                     http.Timeout=TimeSpan.FromSeconds(15);
-                    var next=Latest(await http.GetStringAsync("https://api.github.com/repos/"+Repo+"/releases/latest"),store.Active);
-                    if(next==null){note.Text="当前已是最新版本";return;}
-                    if(store.Previous!=null && next.Digest==store.Previous.Digest){
-                        note.Text="最新版本已在本地";return;
+                    for(int n=1;list.IsLoaded && panel.IsEnabled;n++){
+                        string json=await http.GetStringAsync("https://api.github.com/repos/"+Repo+"/releases?per_page=50&page="+n);
+                        if(!list.IsLoaded || !panel.IsEnabled)return;
+                        var batch=new JavaScriptSerializer{MaxJsonLength=8388608}.Deserialize<Release[]>(json);
+                        online.AddRange(Candidates(batch));
+                        if(batch.Length<50)break;
                     }
-                    panel.Children.Remove(check);
-                    panel.Children.Insert(1,Target(panel,note,next,false));
-                    note.Text="";
                 }
+                if(!panel.IsEnabled)return;
+                render(online);
+                note.Text=online.Count==0?"暂无可下载版本":"";
             }catch(Exception e){
                 Log(e.ToString());
-                note.Text=e is IOException?e.Message:"无法获取版本，请稍后重试";
-            }finally{panel.IsEnabled=true;}
+                if(panel.IsEnabled)note.Text="仅显示本地版本";
+            }
         };
-    }
-    Button Target(StackPanel panel,TextBlock note,ReleaseId id,bool local){
-        var row=Option(local?"\uE81C":"\uE896",id.Tag,local?"本地版本":"下载并切换",delegate{});
-        row.Click+=async delegate{await ChangeVersion(panel,note,id,local);};
-        return row;
     }
 }
