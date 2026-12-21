@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -24,16 +25,33 @@ partial class Preview {
         public string tag_name{get;set;}
         public Asset[] assets{get;set;}
     }
-    static IEnumerable<ReleaseId> Candidates(Release[] releases){
+    class Transfer {
+        public Asset File;
+        public long Size;
+        public ReleaseId Source;
+    }
+    readonly Dictionary<ReleaseId,Transfer> transfers=new Dictionary<ReleaseId,Transfer>();
+    static bool Valid(Asset asset){
+        return asset!=null && asset.size>0 && asset.size<=100000000 &&
+            Regex.IsMatch(asset.digest??"",@"\Asha256:[a-fA-F0-9]{64}\z");
+    }
+    IEnumerable<ReleaseId> Candidates(Release[] releases,List<ReleaseId> local){
         foreach(var r in releases){
             if(r==null || r.draft || r.prerelease ||
                !Regex.IsMatch(r.tag_name??"", @"\Av?\d+\.\d+\.\d+\z"))continue;
             Version parsed;
             if(!Version.TryParse(r.tag_name.TrimStart('v'),out parsed))continue;
             var asset=Array.Find(r.assets??new Asset[0],x=>x!=null && x.name==Package);
-            if(asset!=null && asset.size>0 && asset.size<=100000000 &&
-               Regex.IsMatch(asset.digest??"",@"\Asha256:[a-fA-F0-9]{64}\z"))
-                yield return new ReleaseId(r.tag_name,asset.digest.Substring(7));
+            if(!Valid(asset))continue;
+            var id=new ReleaseId(r.tag_name,asset.digest.Substring(7));
+            var plan=new Transfer{File=asset,Size=asset.size};
+            foreach(var source in local){
+                string name="NextTrainer-from-"+source.Digest.ToLowerInvariant()+".gz";
+                var patch=Array.Find(r.assets,x=>Valid(x) && x.name==name);
+                if(patch!=null && patch.size<plan.File.size)plan=new Transfer{File=patch,Source=source,Size=asset.size};
+            }
+            transfers[id]=plan;
+            yield return id;
         }
     }
     static readonly string Boot=Environment.GetEnvironmentVariable("NEXT_TRAINER_BOOTSTRAP");
@@ -42,11 +60,34 @@ partial class Preview {
         var id=Portable?Versions().Active:null;
         return id==null?"v3.3.1-dev":id.Tag;
     }
-    static async Task Download(HttpClient client,VersionStore store,ReleaseId next,IProgress<int> progress){
+    static void Rebuild(Stream source,string patch,string output,long size){
+        using(var input=File.OpenRead(patch))
+        using(var gzip=new GZipStream(input,CompressionMode.Decompress))
+        using(var reader=new BinaryReader(gzip))
+        using(var dest=new FileStream(output,FileMode.CreateNew,FileAccess.Write)){
+            if(reader.ReadInt32()!=0x3144544E)throw new InvalidDataException("增量格式错误");
+            byte[] buffer=new byte[131072];
+            int records=0;
+            while(dest.Length<size){
+                int offset=reader.ReadInt32(),left=reader.ReadInt32();
+                if(++records>200000 || offset< -1 || left<=0 || left>size-dest.Length)
+                    throw new InvalidDataException("增量内容无效");
+                Stream from=gzip;
+                if(offset>=0){source.Position=offset;from=source;}
+                while(left>0){
+                    int n=from.Read(buffer,0,Math.Min(left,buffer.Length));
+                    if(n==0)throw new EndOfStreamException();
+                    dest.Write(buffer,0,n);left-=n;
+                }
+            }
+        }
+    }
+    async Task Download(HttpClient client,VersionStore store,ReleaseId next,IProgress<int> progress){
+        var plan=transfers[next];
         string file=store.Archive(next);
         string tmp=System.IO.Path.Combine(store.Root,System.IO.Path.GetRandomFileName());
         try{
-            string url="https://github.com/"+Repo+"/releases/download/"+next.Tag+"/"+Package;
+            string url="https://github.com/"+Repo+"/releases/download/"+next.Tag+"/"+plan.File.name;
             using(var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead)){
                 response.EnsureSuccessStatusCode();
                 long length=response.Content.Headers.ContentLength??0;
@@ -61,12 +102,27 @@ partial class Preview {
                         n=await read;
                         if(n==0)break;
                         count+=n;
-                        if(count>100000000)throw new IOException("更新包超过大小限制。");
+                        if(count>plan.File.size)throw new IOException("更新包超过大小限制。");
                         output.Write(block,0,n);
                         int percent=length>0?(int)(count*100/length):0;
                         if(percent!=last){progress.Report(percent);last=percent;}
                     }
                 }
+            }
+            if(plan.Source!=null){
+                string patch=tmp;
+                tmp+=".zip";
+                try{
+                    await Task.Run(delegate{
+                        using(var input=File.OpenRead(patch))
+                            if(ReleaseId.Hash(input)!=plan.File.digest.Substring(7).ToUpperInvariant())
+                                throw new IOException("增量包校验失败");
+                        string archive=store.Archive(plan.Source);
+                        using(var source=File.Exists(archive)?File.OpenRead(archive):
+                            System.Reflection.Assembly.LoadFile(Boot).GetManifestResourceStream("app.zip"))
+                            Rebuild(source,patch,tmp,plan.Size);
+                    });
+                }finally{File.Delete(patch);}
             }
             using(var stream=File.OpenRead(tmp))
                 if(ReleaseId.Hash(stream)!=next.Digest)throw new IOException("更新包校验失败，当前版本未改变。");
@@ -84,7 +140,23 @@ partial class Preview {
                     MessageBoxButton.OKCancel)!=MessageBoxResult.OK){note.Text="";return;}
                 if(!local){
                     note.Text="正在下载…";
-                    await Download(http,store,next,new Progress<int>(p=>note.Text="正在下载  "+p+"%"));
+                    var progress=new Progress<int>(p=>note.Text="正在下载  "+p+"%");
+                    var plan=transfers[next];
+                    bool retryFull=false;
+                    try{await Download(http,store,next,progress);}
+                    catch(Exception error){
+                        if(plan.Source==null || closed)throw;
+                        Log(error.ToString());
+                        if(MessageBox.Show(this,"增量更新失败。改为下载完整包（"+
+                            (plan.Size/1000000.0).ToString("0.0")+" MB）？","Next Trainer",
+                            MessageBoxButton.YesNo)!=MessageBoxResult.Yes){note.Text="已取消";return;}
+                        retryFull=true;
+                    }
+                    if(retryFull){
+                        transfers[next]=new Transfer{File=new Asset{name=Package,size=plan.Size},Size=plan.Size};
+                        try{await Download(http,store,next,progress);}
+                        finally{transfers[next]=plan;}
+                    }
                 }
             }
             if(closed)return;
@@ -179,6 +251,7 @@ partial class Preview {
             note.Text="本地服务退出后，下次启动时切换";
             return;
         }
+        transfers.Clear();
         center.Children.Remove(note);
         var list=new StackPanel();
         panel.Children.Add(new ScrollViewer{Content=list,Height=152,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
@@ -214,6 +287,7 @@ partial class Preview {
         var choices=new List<Action>();
         refresh=delegate{
             foreach(var update in choices)update();
+            note.Text=local.Contains(selected)?"":"需下载 "+Math.Max(0.01,transfers[selected].File.size/1000000.0).ToString("0.##")+" MB";
             apply.IsEnabled=selected!=store.Active;
             apply.Background=ColorOf(apply.IsEnabled?(dark?"#573C52":"#F3E1ED"):(dark?"#323239":"#EAE9EE"));
             apply.Content=Label(!apply.IsEnabled?"当前版本":local.Contains(selected)?"切换版本":"下载并切换",13,
@@ -233,7 +307,7 @@ partial class Preview {
                 var name=Label(id.Tag,14,Ink,true);
                 name.Margin=new Thickness(26,0,0,0);
                 line.Children.Add(name);
-                var detail=Label(id==store.Active?"使用中":local.Contains(id)?"已下载":"可下载",12,Muted);
+                var detail=Label(id==store.Active?"使用中":"",12,Muted);
                 detail.HorizontalAlignment=HorizontalAlignment.Right;
                 line.Children.Add(detail);
                 var button=Btn(line,delegate{selected=id;refresh();},"Transparent",dark?"#413C46":"#F5EFF4");
@@ -261,13 +335,13 @@ partial class Preview {
                         string json=await http.GetStringAsync("https://api.github.com/repos/"+Repo+"/releases?per_page=50&page="+n);
                         if(!list.IsLoaded || !panel.IsEnabled)return;
                         var batch=new JavaScriptSerializer{MaxJsonLength=8388608}.Deserialize<Release[]>(json);
-                        online.AddRange(Candidates(batch));
+                        online.AddRange(Candidates(batch,local));
                         if(batch.Length<50)break;
                     }
                 }
                 if(!panel.IsEnabled)return;
                 render(online);
-                note.Text=online.Count==0?"暂无可下载版本":"";
+                if(online.Count==0 && selected==store.Active)note.Text="暂无可下载版本";
             }catch(Exception e){
                 Log(e.ToString());
                 if(panel.IsEnabled)note.Text="仅显示本地版本";

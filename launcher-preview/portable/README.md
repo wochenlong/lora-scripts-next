@@ -30,3 +30,9 @@
 无法进入设置时，按住 Shift 启动并确认回退，或使用 --rollback。中断的切换在下次启动时尝试恢复。只切换程序文件，保留已有配置和训练数据，不撤销数据迁移。保留已记录的本地版本，Shift 快捷回退仍指向上一次使用的版本。
 
 发布时使用 .\package.ps1 -Tag vX.Y.Z（替换为真实版本号），将 out 下的 NextTrainer.exe 和 NextTrainer-core.zip 一起发布到同名 GitHub Release。更新依赖 GitHub 提供的 sha256 摘要，更新范围包含内层桌面程序和核心环境，外层引导程序保持原样。运行 python test_versions.py 进行本地切换测试。
+
+### GitHub 增量发布
+
+保留旧版发布的原始 core.zip。构建新版后执行 `python delta.py path/to/old-core.zip out/NextTrainer-core.zip`，将生成的 NextTrainer-from-旧包SHA256.gz 与完整包一起上传到目标版本的 Release。可为多个来源版本分别生成。每次构建仅上传本次生成的增量包。旧版 Release 未提供反向增量时，未缓存的旧版仍需下载完整包。
+
+启动器通过 GitHub 的资产大小选择可用的最小包。增量按 ZIP 条目复用相同的压缩数据，先检查增量摘要，再核对重建后的完整包摘要。增量失败需用户同意才改用完整包。节省的是网络传输量，本地仍保留完整包以便离线切换。
