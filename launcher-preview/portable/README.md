@@ -44,3 +44,5 @@
 - 将每个正式版本的核心包和可选增量包放在分发根目录下对应的 vX.Y.Z 子目录，执行 `python release_index.py 分发根目录`。将生成的 releases.json 连同子目录分发，用户可在“切换版本 → 离线包”选择该文件。
 - 同一结构可托管在自己控制的 HTTPS 站点，启动前设置 NEXT_TRAINER_UPDATE_MIRROR 为该根目录 URL。配置后优先读取该站，访问失败再尝试 GitHub。未配置时使用 GitHub。清单和文件来自同一来源，摘要只验证完整性，务必核对发布者身份，避免使用未知镜像和离线包。
 - 本地回归使用 `python -m unittest test_packages test_versions test_sources`。
+
+便携包跳过第三方 Python 包的 tests 目录和旧版 CUDA 11.x 手动安装补丁 bitsandbytes_windows。Kohya 按引擎要求独立安装 bitsandbytes。核心 ZIP 保留默认压缩级别，方便增量更新复用原压缩数据。

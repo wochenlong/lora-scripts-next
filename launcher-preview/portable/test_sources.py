@@ -29,6 +29,11 @@ class DistributionTests(unittest.TestCase):
         out = Path(__file__).parent / "out"
         with zipfile.ZipFile(out / "app.zip") as core:
             kohya = [p for p in core.namelist() if p.startswith("vendor/sd-scripts/")]
+            self.assertFalse(any("/bitsandbytes_windows/" in name for name in kohya))
+            packages = ".python/Lib/site-packages/"
+            self.assertIn(packages + "numpy/testing/__init__.py", core.namelist())
+            for package in ("numpy", "pandas"):
+                self.assertFalse(any(name.startswith(packages + package + "/tests/") for name in core.namelist()))
             self.assertIn("vendor/sd-scripts/train_network.py", kohya)
             self.assertIn("vendor/sd-scripts/LICENSE.md", kohya)
             with zipfile.ZipFile(io.BytesIO(core.read("vendor/kohaku-moss/source.zip"))) as moss:

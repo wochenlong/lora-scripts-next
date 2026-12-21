@@ -53,6 +53,11 @@ def prepare():
     return runtime
 
 
+def include_runtime(rel):
+    # Preserve the stdlib, ensurepip, and public helpers such as numpy.testing.
+    return not (rel.parts[:2] == ("Lib", "site-packages") and "tests" in rel.parts[3:-1])
+
+
 def build():
     OUT.mkdir(exist_ok=True)
     runtime = prepare()
@@ -64,6 +69,9 @@ def build():
     with zipfile.ZipFile(OUT / "app.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.write(musubi_bundle(), "vendor/vendor-bundle.zip")
         for name in tracked:
+            # Manual CUDA 11.x overrides. The installer resolves bitsandbytes itself.
+            if name.startswith("vendor/sd-scripts/bitsandbytes_windows/"):
+                continue
             if name.startswith("vendor/sd-scripts/") and not runtime_file(name[len("vendor/sd-scripts/"):], "kohya"):
                 continue
             if name == "vendor/kohaku-moss/README.md":
@@ -72,6 +80,8 @@ def build():
         for path in runtime.rglob("*"):
             rel = path.relative_to(runtime)
             if not path.is_file() or "__pycache__" in rel.parts or path.suffix == ".pyc":
+                continue
+            if not include_runtime(rel):
                 continue
             if rel.parts[0] == "Scripts" and path.name != "uv.exe":
                 continue  # pip's generated shims hardcode the build machine path
