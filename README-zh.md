@@ -15,6 +15,8 @@
 </p>
 
 
+> **dev 桌面预览**　Windows 启动器支持在同一窗口训练、按模型安装引擎、切换版本和修复环境。新版独立 EXE 尚未发布。[查看桌面版指南](docs/windows-desktop.md) · [开发进展](docs/dev-progress.md)
+
 ## MOSS-Image 训练效果展示
 
 由 [KohakuBlueleaf](https://github.com/KohakuBlueleaf) 使用其训练器 [KohakuMossTrainer](https://github.com/KohakuBlueleaf/KohakuMossTrainer) 完成的 **100 步风格 LoRA 测试**。上排为基础模型，下排为加载 LoRA 后的效果。经作者同意引用，用于展示 MOSS-Image 的训练效果；本图结果由 KohakuMossTrainer 训练获得（当前源码已将其接入为可选训练引擎）。

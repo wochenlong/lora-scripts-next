@@ -5,7 +5,18 @@
 ---
 ## 未发布（dev）
 
-（下一个开发周期：AI Toolkit 模型格式与训练体验，详见 docs/roadmap.md）
+### Windows 桌面预览与训练工作区（[PR #527](https://github.com/wochenlong/lora-scripts-next/pull/527)）
+
+- 新增 WPF + WebView2 桌面启动器、日夜模式、新手引导和自由模式。独立版内置 Kohya、Musubi、KohakuMossTrainer 训练源码，依赖按需安装。[使用与发布状态](docs/windows-desktop.md)
+- 训练页简化分区导航和参数说明，支持悬停查看说明、收起参数预览、复制粘贴与导出配置，开始和停止训练共用一个按钮。
+- 新增版本列表、增量更新、离线包、Shift 回退与环境修复。后台任务运行期间延后维护，同一目录只启动一个窗口。
+- 支持扩展下载断点续传、慢速源回退和本地缓存。可配置可信 HTTPS 更新镜像。
+
+### 训练参数（[PR #525](https://github.com/wochenlong/lora-scripts-next/pull/525)）
+
+Kohya、Musubi 与 KohakuMossTrainer 支持设置余弦衰减的最低学习率比例，原默认调度器保持不变。[参数对照及示例](docs/cosine-learning-rate-floor.md)
+
+### 其他开发进展
 
 - **训练引擎下拉显示安装状态（#443）**：每个引擎带状态后缀（已就绪 / 未安装 / 需修复 / 安装中 / 已停用 / 未验证），模型不支持的引擎继续灰显并保留「该模型暂不支持」提示，另加一条可操作提示列出「当前模型支持但未安装/待修复」的引擎；引擎状态接口失败时静默降级为纯引擎名
 - **AI Toolkit 新增 SD 1.5 与 Ideogram 4 LoRA（#446）**：两个模型都直接读取 Comfy 格式单文件，无需用户转换 diffusers 目录

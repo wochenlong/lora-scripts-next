@@ -5,6 +5,8 @@
 ## Start Here / 从这里开始
 
 - [快速开始](getting-started.md) / [Quick start](getting-started.en.md): downloads, package selection, source setup, and branches.
+- [Windows 桌面启动器 / Desktop preview](windows-desktop.md) · [构建与离线分发](../launcher-preview/portable/README.md)
+
 - [Interface tour / 界面导览](interface-tour.md): training, datasets, tasks, and settings.
 - [Changelog / 更新日志](../CHANGELOG.md): release details, fixes, and new capabilities.
 

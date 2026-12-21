@@ -6,6 +6,8 @@
 
 The 3.1.0 source release is on `main`. The published portable release is still **v3.0.0** and does not include the 3.1.0 updates. Check [Releases](https://github.com/wochenlong/lora-scripts-next/releases) for 3.1.0 archive availability.
 
+The [Windows desktop preview](windows-desktop.md) is on dev. A standalone WPF executable has not yet been released. The instructions below cover the published portable archives.
+
 ## Windows Portable
 
 Requires Windows 10/11 64-bit and an NVIDIA GPU; RTX 20 series or newer is recommended. VRAM requirements depend on the model, training target, and configuration. Check the relevant [training guide](README.md#training--训练) first.

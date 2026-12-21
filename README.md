@@ -15,6 +15,8 @@
 </p>
 
 
+> **Windows desktop preview on dev** — Train in the launcher window, choose an engine by model, switch versions, and repair dependencies. The standalone WPF executable has not been released yet. [Desktop guide (Chinese)](docs/windows-desktop.md) · [Build instructions](launcher-preview/portable/README.md)
+
 ## MOSS-Image training showcase
 
 A **100-step style LoRA test** by [KohakuBlueleaf](https://github.com/KohakuBlueleaf), trained with their [KohakuMossTrainer](https://github.com/KohakuBlueleaf/KohakuMossTrainer). The top row shows the base model; the bottom row shows the LoRA results. Shared with the author's permission as a MOSS-Image training example; these results were produced with KohakuMossTrainer (also available as an optional engine in the current source version).
