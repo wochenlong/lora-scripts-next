@@ -26,7 +26,7 @@ partial class Preview {
         throw new DirectoryNotFoundException("请配置 NEXT_TRAINER_ROOT 指向训练器源码目录");
     }
     string failure="启动超时";
-    bool smoke,closed;
+    bool smoke,closed,setup;
     WebView2 view;
     Process server;
     static void Log(string text){
@@ -178,7 +178,7 @@ partial class Preview {
             await core.AddScriptToExecuteOnDocumentCreatedAsync("if(location.origin==='"+Origin.TrimEnd('/')+"' && window===top) window.__NEXT_TRAINER_DESKTOP__=true; if(window.__NEXT_TRAINER_DESKTOP__) localStorage.setItem('vuepress-color-scheme','"+(dark?"dark":"light")+"');");
             var nav=new TaskCompletionSource<bool>();
             core.NavigationCompleted+=(sender,e)=>nav.TrySetResult(e.IsSuccess);
-            core.Navigate(Origin+(smoke || !Portable?"training":""));
+            core.Navigate(Origin+(setup?"?setup=1":smoke || !Portable?"training":""));
             if(await Task.WhenAny(nav.Task,Task.Delay(30000))!=nav.Task||!await nav.Task)throw new IOException("训练页面载入失败");
             Fill(.95,1500);
             for(int i=0;;i++){
@@ -204,7 +204,16 @@ partial class Preview {
             view.VerticalAlignment=VerticalAlignment.Stretch;
             loading=false; view.Focus();
             Log("Workspace loaded "+core.Source);
-            if(smoke){
+            if(smoke && setup){
+                await Task.Delay(3600);
+                foreach(string choice in new[]{"moss","lokr","krea"}){
+                    if(choice=="lokr")await core.ExecuteScriptAsync("document.querySelectorAll('.network button')[1].click()");
+                    if(choice=="krea")await core.ExecuteScriptAsync("document.querySelectorAll('.choices button')[1].click()");
+                    await Task.Delay(1700);
+                    Log(await core.ExecuteScriptAsync("document.querySelector('.recommendation')?.innerText"));
+                    using(var file=File.Create(Path.Combine(Folder,choice+".png"))) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+                }
+            }else if(smoke){
                 await Task.Delay(1800);
                 for(int i=0;i<45;i++){
                     if(await core.ExecuteScriptAsync("!document.querySelector('.selector-guide-toggle') || document.body.innerText.includes('状态未知')")=="false")break;
@@ -225,6 +234,7 @@ partial class Preview {
     }
     [STAThread] static void Main(string[] args){
         var app=new Application();var w=new Preview();
+        w.setup=Array.IndexOf(args,"--setup")>=0;
         w.smoke=Array.IndexOf(args,"--smoke")>=0;
         w.Closed+=delegate{w.closed=true;if(w.view!=null)w.view.Dispose();};
         if(w.smoke)w.Loaded+=delegate{w.launch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};

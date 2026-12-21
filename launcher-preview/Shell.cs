@@ -61,9 +61,14 @@ partial class Preview : Window {
             center.Children.Add(Label("关闭窗口后，本地服务继续运行",14,dark?"#ADABB7":"#737378"));
 
             if(Portable){
+                var choose=Btn(Label("重新选择模型与引擎",13,dark?"#EEEEF3":"#414047"),delegate{
+                    settings=false;setup=true;loading=true;failed=false;Display();
+                },dark?"#34343C":"#EDEDF0");
+                choose.Margin=new Thickness(0,14,0,0);
+                center.Children.Add(choose);
                 var extras=Btn(Label("安装打标、图表和魔搭扩展",13,dark?"#EEEEF3":"#414047"),delegate{},dark?"#34343C":"#EDEDF0");
                 extras.Margin=new Thickness(0,16,0,0);
-                extras.Click+=async delegate{await InstallExtras(extras);};
+                extras.Click+=async delegate{center.IsEnabled=false;await InstallExtras(extras);center.IsEnabled=true;};
                 center.Children.Add(extras);
             }
             var back=Btn(Label("返回首页",14,dark?"#EEEEF3":"#414047"),delegate{settings=false;Display();},dark?"#34343C":"#EDEDF0");

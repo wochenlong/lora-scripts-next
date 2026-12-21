@@ -75,7 +75,8 @@ static class Bootstrap {
             }
             if (!unpack) {
                 var info=new ProcessStartInfo(Path.Combine(Home,"NextTrainerPreview.exe"),
-                    Array.IndexOf(args,"--smoke")>=0?"--smoke":"");
+                    (Array.IndexOf(args,"--smoke")>=0?"--smoke ":"") +
+                    (Array.IndexOf(args,"--setup")>=0?"--setup":""));
                 info.WorkingDirectory=Home;
                 Process.Start(info);
             }

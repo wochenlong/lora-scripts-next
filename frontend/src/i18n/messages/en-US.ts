@@ -1,4 +1,23 @@
 export default {
+  setup: {
+    title: "What would you like to train?",
+    style: "Characters & style",
+    general: "Realism",
+    anime: "Anime",
+    edit: "Image editing",
+    checking: "Checking engines",
+    preparing: "Preparing…",
+    enter: "Open training",
+    install: "Install and continue",
+    retry: "Check again",
+    skip: "Explore the workspace",
+    background: "Continue in background",
+    unavailable: "Engine unavailable. Retry or check Settings.",
+    wait: "Preparing your environment. Training will open when ready.",
+    reuse: "An existing environment is ready to use.",
+    experimental: "Recommended for MOSS LoKr. Experimental engine, weights not included.",
+    download: "Recommended for LoRA. Requires several GB of dependencies. Model weights are separate.",
+  },
   engineSettings: {
     unavailable: "Server engine settings are unavailable. Retry loading before saving.",
     saveFailed: "Engine settings could not be saved.",

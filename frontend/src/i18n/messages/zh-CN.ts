@@ -1,4 +1,23 @@
 export default {
+  setup: {
+    title: "你想训练什么？",
+    style: "角色与画风",
+    general: "通用写实",
+    anime: "二次元",
+    edit: "图像编辑",
+    checking: "正在检查引擎",
+    preparing: "准备中…",
+    enter: "进入训练",
+    install: "安装并继续",
+    retry: "重新检查",
+    skip: "先看看工作区",
+    background: "后台安装，先去首页",
+    unavailable: "暂时无法使用此引擎，请重试或进入设置检查。",
+    wait: "正在准备训练环境，完成后将进入训练页。",
+    reuse: "本机已有可用环境，无需重复安装。",
+    experimental: "推荐用于 MOSS LoKr。实验性引擎，需单独准备模型权重。",
+    download: "推荐用于当前模型的 LoRA 训练。需下载数 GB 依赖，模型权重另备。",
+  },
   engineSettings: {
     unavailable: "服务端引擎设置不可用，请重新加载后再保存。",
     saveFailed: "引擎设置保存失败。",

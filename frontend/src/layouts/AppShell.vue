@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 import { useI18n } from "vue-i18n"
+import DesktopSetup from "../components/DesktopSetup.vue"
+import { firstRunKey } from "../training/firstRun"
 import NavGlyph from "./NavGlyph.vue"
 import { Cpu, DataLine, FolderOpened, Menu as MenuIcon, QuestionFilled, Setting } from "@element-plus/icons-vue"
 import { storeToRefs } from "pinia"
@@ -25,6 +27,13 @@ const appStore = useAppStore()
 const tasksStore = useTasksStore()
 const downloadSourcesStore = useDownloadSourcesStore()
 const desktop = "__NEXT_TRAINER_DESKTOP__" in window
+const setupOpen = ref(false)
+watch(() => route.matched.length, (count) => {
+  if (!count || !desktop || route.path !== "/") return
+  setupOpen.value = !readRecentTrainingSelection()
+  try { setupOpen.value &&= localStorage.getItem(firstRunKey) !== "1" } catch { /* Session only */ }
+  if (route.query.setup === "1") setupOpen.value = true
+}, { immediate: true })
 const { version } = storeToRefs(appStore)
 const { showNavBadge, navBadgeCount, activeCount } = storeToRefs(tasksStore)
 const recentTraining = ref(readRecentTrainingSelection() || DEFAULT_SELECTION)
@@ -106,7 +115,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'desktop-shell': desktop }">
+  <DesktopSetup v-if="setupOpen" @done="setupOpen = false" />
+  <div v-else class="app-shell" :class="{ 'desktop-shell': desktop }">
     <header class="mobile-header">
       <button class="icon-button" :aria-label="t('nav.openNav')" @click="mobileOpen = !mobileOpen"><el-icon><MenuIcon /></el-icon></button>
       <RouterLink class="mobile-brand" to="/">{{ desktop ? t("nav.home") : t("app.brand") }}</RouterLink>
