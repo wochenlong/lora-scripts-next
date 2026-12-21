@@ -12,6 +12,7 @@ from pathlib import Path
 from mikazuki.download_sources import DownloadSources, apply_github_prefix
 from mikazuki.tasks import LANE_MAINTENANCE, TaskStatus, tm
 
+from . import bundled
 from .environment import install_commands, process_env
 from .extension_state import write_state
 from .manifest import UPSTREAM
@@ -41,7 +42,8 @@ def source_clone_commands(runtime, sources):
 def installation_plan(runtime, sources=None):
     sources = sources or DownloadSources()
     patch = [sys.executable, str(Path(__file__).with_name("patch_upstream.py")), str(runtime.source)]
-    return [*source_clone_commands(runtime, sources), patch, *install_commands(runtime, sources)]
+    source = [] if bundled.archive(runtime).is_file() and not (runtime.source / ".git").exists() else source_clone_commands(runtime, sources)
+    return [*source, patch, *install_commands(runtime, sources)]
 
 
 def start_install(runtime, sources=None, repair=False):

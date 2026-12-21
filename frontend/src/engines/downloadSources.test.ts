@@ -69,7 +69,7 @@ describe("downloadSources", () => {
     const prefs = applyPreset("china", defaultDownloadSources())
     expect(prefs).toEqual(chinaDownloadSources())
     expect(resolvePipIndexUrl(prefs)).toContain("tuna.tsinghua")
-    expect(resolvePytorchIndexUrl(prefs)).toContain("aliyun.com/pytorch-wheels")
+    expect(resolvePytorchIndexUrl(prefs)).toContain("nju.edu.cn/pytorch/whl")
     expect(resolveHfEndpoint(prefs)).toContain("hf-mirror.com")
     expect(resolveGithubPrefix(prefs)).toBe("https://ghfast.top/")
   })
@@ -90,7 +90,7 @@ describe("downloadSources", () => {
   it("builds install API payload from china preset", () => {
     expect(resolvedDownloadSourcesPayload(chinaDownloadSources())).toEqual({
       pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-      pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+      pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
       hf_endpoint: "https://hf-mirror.com",
       github_url_prefix: "https://ghfast.top/",
     })
@@ -155,14 +155,14 @@ describe("prefsFromServerSources", () => {
   it("maps the china preset fields back to choices", () => {
     const prefs = prefsFromServerSources({
       pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-      pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+      pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
       hf_endpoint: "https://hf-mirror.com",
       github_url_prefix: "https://ghfast.top/",
       proxy_url: null,
     })
     expect(prefs.preset).toBe("china")
     expect(prefs.pip.choice).toBe("tsinghua")
-    expect(prefs.pytorch.choice).toBe("aliyun")
+    expect(prefs.pytorch.choice).toBe("nju")
     expect(prefs.huggingface.choice).toBe("hf-mirror")
     expect(prefs.github.choice).toBe("ghfast")
     expect(prefs.proxy.url).toBe("")

@@ -21,7 +21,7 @@ const OK = { ok: true, status: 200, latency_ms: 88, url: "https://example.com", 
 
 const CHINA_SOURCES = {
   pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-  pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+  pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
   hf_endpoint: "https://hf-mirror.com",
   github_url_prefix: "https://ghfast.top/",
   proxy_url: null,
@@ -66,7 +66,7 @@ describe("DownloadSourcesPanel connectivity check", () => {
     expect(checkMock).toHaveBeenCalledWith(
       {
         pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-        pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+        pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
         hf_endpoint: "https://hf-mirror.com",
         github_url_prefix: "https://ghfast.top/",
       },
@@ -100,7 +100,7 @@ describe("DownloadSourcesPanel connectivity check", () => {
 
     expect(saveMock).toHaveBeenCalledWith({
       pip_index_url: "https://pypi.tuna.tsinghua.edu.cn/simple",
-      pytorch_index_url: "https://mirrors.aliyun.com/pytorch-wheels",
+      pytorch_index_url: "https://mirrors.nju.edu.cn/pytorch/whl",
       hf_endpoint: "https://hf-mirror.com",
       github_url_prefix: "https://ghfast.top/",
     })

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
+import { isMaintenanceTask } from "../utils/taskKind"
+import { Plus, Clock, CopyDocument, Tickets, Download, Files, FolderChecked, RefreshLeft, Upload } from "@element-plus/icons-vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 import { useI18n } from "vue-i18n"
 import { parse, stringify } from "smol-toml"
@@ -33,7 +35,8 @@ const errors = ref<Record<string, string>>({})
 const submitting = ref(false)
 const historyOpen = ref(false)
 const tasksStore = useTasksStore()
-const currentRunning = computed(() => tasksStore.runningTasks.at(-1))
+const currentRunning = computed(() => tasksStore.runningTasks.filter(task => !isMaintenanceTask(task)).at(-1))
+const canSubmit = computed(() => Boolean(schema.value) && !submitting.value && !tasksStore.terminatingId && !diagnostics.value.errors.length)
 let tasksTimer: number | undefined
 let loadGeneration = 0
 let disposed = false
@@ -73,7 +76,12 @@ const tocSections = computed(() => {
       if (isFieldActive(field, model.value)) selected.set(field.key, field)
     }
   }
-  return schema.value.sections.filter((section) => section.fields.some((field) => !field.hidden && selected.get(field.key) === field)).map((section) => ({ id: section.id, title: section.title }))
+  return schema.value.sections.flatMap((section) => {
+    const fields = section.fields.filter((field) => !field.hidden && selected.get(field.key) === field)
+    return fields.length ? [{
+      id: section.id, title: section.title, preview: fields.slice(0, 2).map((field) => field.key),
+    }] : []
+  })
 })
 const modelToolsSlot = computed(() => {
   const section = schema.value?.sections.find((item) => item.title === "训练用模型")
@@ -357,7 +365,7 @@ async function submit() {
     }
     started.value = await trainingApi.run(output.value)
     tasksStore.markAttention()
-    tasksStore.refresh({ silent: true })
+    await tasksStore.refresh({ silent: true })
     saveHistory()
     ElMessage.success(t(started.value.queued ? "training.submitConfirm.queued" : "training.submitConfirm.started", { id: started.value.task_id }))
     if (started.value.output_name_renamed) {
@@ -406,6 +414,26 @@ async function applyHistory(row: FormModel) {
   historyOpen.value = false
 }
 
+async function pasteToml() {
+  const generation = loadGeneration
+  try {
+    const { value } = await ElMessageBox.prompt(t("training.preview.pasteHint"), t("training.preview.paste"), {
+      inputType: "textarea",
+      confirmButtonText: t("training.preview.apply"),
+      cancelButtonText: t("training.importMsg.cancel"),
+      inputValidator: (text) => {
+        try {
+          if (Object.keys(parse(text)).length) return true
+        } catch { /* Keep the text available for correction. */ }
+        return t("training.preview.invalid")
+      },
+    })
+    if (generation === loadGeneration) await applyImportedConfig(parse(value) as FormModel)
+  } catch (reason) {
+    if (reason !== "cancel" && reason !== "close") ElMessage.error(reason instanceof Error ? reason.message : t("training.importMsg.fail"))
+  }
+}
+
 async function copyToml() {
   try {
     await copyText(outputText.value)
@@ -420,6 +448,7 @@ async function stopTraining() {
   if (!task) return
   try {
     await ElMessageBox.confirm(t("tasks.terminate.confirm", { id: task.id }), t("tasks.terminate.title"), { confirmButtonText: t("tasks.terminate.confirmButton"), cancelButtonText: t("tasks.terminate.cancel"), type: "warning" })
+    if (currentRunning.value?.id !== task.id || tasksStore.terminatingId) return
     await tasksStore.terminate(task.id)
     ElMessage.success(t("tasks.terminate.success"))
   } catch (reason) {
@@ -492,24 +521,73 @@ onBeforeUnmount(() => {
     </section>
     <aside class="control-panel" :class="{ collapsed: previewCollapsed }">
       <div class="panel-rail">
-        <button class="rail-handle" @click="previewCollapsed = false">
-          <span class="rail-arrow" aria-hidden="true">←</span>
+        <button type="button" class="rail-handle" :title="t('training.preview.expand')" :aria-label="t('training.preview.expand')" @click="previewCollapsed = false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M15 4v16" /></svg>
           <span v-if="diagnostics.errors.length || diagnostics.warnings.length" class="rail-alert" :class="{ error: diagnostics.errors.length > 0 }"></span>
-          <span class="rail-label">{{ t("training.preview.railTitle") }}</span>
-          <b>{{ t("training.preview.count", { n: Object.keys(output).length }) }}</b>
         </button>
-        <button class="primary-action rail-submit" :disabled="!schema || submitting || diagnostics.errors.length > 0" @click="submit">{{ submitting ? t("training.railSubmitting") : t("training.railStart") }}</button>
-        <button class="danger-action rail-stop" :disabled="!currentRunning || Boolean(tasksStore.terminatingId)" @click="stopTraining">{{ t("training.railStop") }}</button>
+        <button v-if="currentRunning" class="danger-action rail-stop" :disabled="submitting || !!tasksStore.terminatingId" @click="stopTraining">
+          {{ tasksStore.terminatingId ? t("tasks.detail.stopping") : t("training.railStop") }}
+        </button>
+        <button v-else class="primary-action rail-submit" :disabled="!canSubmit" @click="submit">
+          {{ submitting ? t("training.railSubmitting") : t("training.railStart") }}
+        </button>
       </div>
       <div class="panel-full">
         <div v-if="!bare" class="panel-copy"><span class="eyebrow">TRAINING CONTROL</span><h2>{{ title }}</h2><p>{{ t("training.panelHint") }}</p></div>
         <div v-if="diagnostics.errors.length || diagnostics.warnings.length" class="param-diagnostics"><p v-for="item in diagnostics.errors" :key="item" class="error">{{ item }}</p><p v-for="item in diagnostics.warnings" :key="item">{{ item }}</p></div>
         <div v-if="started" class="started-task"><strong>{{ t("training.startedTask") }}</strong><code>{{ started.task_id }}</code><a :href="trainLogHref" target="_blank" rel="noreferrer">{{ t("training.openLog") }}</a><RouterLink to="/tasks">{{ t("training.viewTasks") }}</RouterLink></div>
-        <section class="preview-panel" :class="{ collapsed: previewCollapsed }"><header><span>{{ t("training.preview.panelTitle") }}</span><b>{{ t("training.preview.count", { n: Object.keys(output).length }) }}</b><span class="preview-actions"><button class="preview-collapse" :title="previewCollapsed ? t('training.preview.expand') : t('training.preview.collapse')" :aria-label="previewCollapsed ? t('training.preview.expand') : t('training.preview.collapse')" @click="previewCollapsed = !previewCollapsed">{{ previewCollapsed ? "←" : "→" }}</button><button @click="copyToml">{{ t("training.preview.copy") }}</button></span></header><pre v-show="!previewCollapsed">{{ outputText }}</pre></section>
-        <div class="panel-actions"><button @click="openPresets">{{ t("training.toolbar.presets") }}</button><button @click="saveHistory">{{ t("training.toolbar.save") }}</button><button @click="openImport">{{ t("training.toolbar.import") }}</button><button @click="historyOpen = true">{{ t("training.toolbar.history") }}</button><button @click="exportConfig">{{ t("training.toolbar.export") }}</button><button @click="resetConfig">{{ t("training.toolbar.reset") }}</button></div>
-        <button class="secondary-action schema-validate" :disabled="!schema" @click="validate">{{ t("training.validate") }}</button>
-        <button class="secondary-action schema-validate" :disabled="!schema || datasetChecking" @click="checkDatasets">{{ datasetChecking ? t("datasetValidate.checking") : t("datasetValidate.button") }}</button>
-        <div class="submit-row"><button class="primary-action train-submit" :disabled="!schema || submitting || diagnostics.errors.length > 0" @click="submit">{{ submitting ? t("training.submitting") : t("training.start") }}</button><button class="danger-action stop-training" :disabled="!currentRunning || Boolean(tasksStore.terminatingId)" @click="stopTraining">{{ tasksStore.terminatingId ? t("tasks.detail.stopping") : t("training.stop") }}</button></div>
+        <section class="preview-panel">
+          <header>
+            <span>{{ t("training.preview.panelTitle") }}</span>
+            <span class="preview-actions">
+              <button type="button" :title="t('training.preview.copy')" :aria-label="t('training.preview.copy')" @click="copyToml">
+                <el-icon :size="16"><CopyDocument /></el-icon>
+              </button>
+              <button type="button" :title="t('training.preview.paste')" :aria-label="t('training.preview.paste')" @click="pasteToml">
+                <el-icon :size="16"><Tickets /></el-icon>
+              </button>
+              <button type="button" :title="t('training.toolbar.export')" :aria-label="t('training.toolbar.export')" @click="exportConfig">
+                <el-icon :size="16"><Download /></el-icon>
+              </button>
+              <button type="button" class="preview-collapse" :title="t('training.preview.collapse')" :aria-label="t('training.preview.collapse')" @click="previewCollapsed = true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M15 4v16" /></svg>
+              </button>
+            </span>
+          </header>
+          <pre>{{ outputText }}</pre>
+        </section>
+        <div class="panel-actions">
+          <button type="button" :title="t('training.toolbar.presets')" :aria-label="t('training.toolbar.presets')" @click="openPresets">
+            <el-icon :size="17"><Files /></el-icon>
+          </button>
+          <button type="button" :title="t('training.toolbar.save')" :aria-label="t('training.toolbar.save')" @click="saveHistory">
+            <el-icon :size="17"><FolderChecked /></el-icon>
+          </button>
+          <button type="button" :title="t('training.toolbar.import')" :aria-label="t('training.toolbar.import')" @click="openImport">
+            <el-icon :size="17"><Upload /></el-icon>
+          </button>
+          <button type="button" :title="t('training.toolbar.history')" :aria-label="t('training.toolbar.history')" @click="historyOpen = true">
+            <el-icon :size="17"><Clock /></el-icon>
+          </button>
+          <button type="button" :title="t('training.toolbar.reset')" :aria-label="t('training.toolbar.reset')" @click="resetConfig">
+            <el-icon :size="17"><RefreshLeft /></el-icon>
+          </button>
+        </div>
+        <div class="training-checks">
+          <button class="schema-validate" :title="t('training.validateHint')" :aria-description="t('training.validateHint')" :disabled="!schema" @click="validate">{{ t("training.validate") }}</button>
+          <button class="schema-validate" :title="t('datasetValidate.hint')" :aria-description="t('datasetValidate.hint')" :disabled="!schema || datasetChecking" @click="checkDatasets">{{ datasetChecking ? t("datasetValidate.checking") : t("datasetValidate.button") }}</button>
+        </div>
+        <div class="submit-row">
+          <button v-if="currentRunning" class="stop-training" :disabled="submitting || !!tasksStore.terminatingId" @click="stopTraining">
+            <i aria-hidden="true" />{{ tasksStore.terminatingId ? t("tasks.detail.stopping") : t("training.stop") }}
+          </button>
+          <button v-else class="train-submit" :disabled="!canSubmit" @click="submit">
+            <i aria-hidden="true" />{{ submitting ? t("training.submitting") : t("training.start") }}
+          </button>
+          <button v-if="currentRunning" class="queue-submit" :title="t('training.enqueue')" :aria-label="t('training.enqueue')" :disabled="!canSubmit" @click="submit">
+            <el-icon :size="18"><Plus /></el-icon>
+          </button>
+        </div>
       </div>
     </aside>
   </div>

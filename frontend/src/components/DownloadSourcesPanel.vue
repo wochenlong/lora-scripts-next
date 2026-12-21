@@ -46,7 +46,7 @@ onMounted(async () => {
 })
 
 const pipOptions: PipChoice[] = ["auto", "official", "tsinghua", "aliyun", "douban", "custom"]
-const pytorchOptions: PytorchChoice[] = ["auto", "official", "aliyun", "tsinghua", "bfsu", "custom"]
+const pytorchOptions: PytorchChoice[] = ["auto", "official", "nju", "sjtu", "aliyun", "tsinghua", "bfsu", "custom"]
 const hfOptions: HfChoice[] = ["auto", "official", "hf-mirror", "modelscope", "custom"]
 const githubOptions: GithubChoice[] = ["auto", "official", "ghfast", "ghproxy", "custom"]
 

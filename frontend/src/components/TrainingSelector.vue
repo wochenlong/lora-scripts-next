@@ -88,12 +88,6 @@ function applyScenarioTip(scenario: TrainingScenario) {
   guideOpen.value = false
 }
 
-function modelOptionLabel(item: TrainingModel): string {
-  const name = t(`training.selector.models.${item}`)
-  const tag = t(`training.selector.modelTags.${item}`)
-  return tag ? `${name} — ${tag}` : name
-}
-
 onMounted(async () => {
   try {
     const statuses = await enginesApi.list()
@@ -150,7 +144,7 @@ const engineHintText = computed(() => {
                 v-for="item in MODEL_PICKER_ORDER"
                 :key="item"
                 :value="item"
-                :label="modelOptionLabel(item)"
+                :label="t(`training.selector.models.${item}`)"
               >
                 <span class="model-option">
                   <span class="model-option-name">{{ t(`training.selector.models.${item}`) }}</span>
@@ -159,7 +153,7 @@ const engineHintText = computed(() => {
               </ElOption>
             </ElSelect>
           </label>
-          <p class="selector-model-hint" data-testid="model-use-hint">{{ t(`training.selector.modelHints.${model}`) }}</p>
+          <p v-show="guideOpen" class="selector-model-hint" data-testid="model-use-hint">{{ t(`training.selector.modelHints.${model}`) }}</p>
         </div>
         <div class="selector-engine" data-testid="engine-auto">
           <label class="selector-engine-field">
@@ -188,11 +182,10 @@ const engineHintText = computed(() => {
               </ElOption>
             </ElSelect>
           </label>
-          <p class="selector-engine-legend" data-testid="engine-legend">
-            <span><i class="engine-dot" data-status="ready" aria-hidden="true" />{{ t("training.selector.engineLegendReady") }}</span>
-            <span><i class="engine-dot" data-status="needs-install" aria-hidden="true" />{{ t("training.selector.engineLegendNeedsInstall") }}</span>
-          </p>
-          <p v-if="showEngineHint" class="selector-engine-hint" data-testid="engine-hint">{{ engineHintText }}</p>
+          <span v-if="guideOpen && readinessKnown" class="selector-engine-status" data-testid="engine-status">
+            {{ engineStatusText(engine) }}
+          </span>
+          <p v-if="showEngineHint" v-show="guideOpen || currentEngineMissing" class="selector-engine-hint" data-testid="engine-hint">{{ engineHintText }}</p>
         </div>
         <div class="selector-guide" data-testid="model-guide">
           <button
@@ -201,17 +194,22 @@ const engineHintText = computed(() => {
             data-testid="model-guide-toggle"
             :aria-expanded="guideOpen"
             @click="guideOpen = !guideOpen"
-          >{{ guideOpen ? t("training.selector.guideHide") : t("training.selector.guideLabel") }}</button>
+          >
+            {{ guideOpen ? t("training.selector.guideHide") : t("training.selector.guideLabel") }}
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
           <div v-if="guideOpen" class="selector-guide-panel" data-testid="model-guide-panel">
             <button
               v-for="item in TRAINING_SCENARIOS"
               :key="item.id"
               type="button"
               class="selector-guide-link"
+              :aria-pressed="item.model === model"
               @click="applyScenarioTip(item.id)"
             >
               <span>{{ t(`training.selector.scenarios.${item.id}`) }}</span>
-              <span class="selector-guide-arrow">→</span>
               <span>{{ t(`training.selector.models.${item.model}`) }}</span>
             </button>
           </div>
