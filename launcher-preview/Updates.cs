@@ -163,10 +163,6 @@ partial class Preview {
             foreach(var id in new[]{store.Active,store.Previous,next})
                 if(id!=null)File.WriteAllText(System.IO.Path.Combine(store.Root,id.Digest+".version"),id.ToString());
             store.Pending=next;store.Save();
-            if(OwnServer(System.IO.Path.Combine(Folder,"server.pid"))){
-                MessageBox.Show(this,"版本已准备好。为避免中断训练，退出本地服务或重启电脑后再打开启动器即可切换。","Next Trainer");
-                Display();return;
-            }
             Display();
             if(File.Exists(Boot) && MessageBox.Show(this,"版本已准备好，立即重启启动器？","Next Trainer",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
                 Process.Start(new ProcessStartInfo(Boot,"--wait "+Process.GetCurrentProcess().Id){UseShellExecute=false});
@@ -228,16 +224,30 @@ partial class Preview {
             var status=Label("",12,Muted);
             status.Margin=new Thickness(5,10,0,0);
             center.Children.Add(status);
+            status.Visibility=Visibility.Collapsed;
             extras.Click+=async delegate{
                 var content=extras.Content;
                 center.IsEnabled=false;
                 status.Text="";
                 await InstallExtras(extras);
                 status.Text=extras.Content as string;
+                status.Visibility=Visibility.Visible;
                 extras.Content=content;
                 center.IsEnabled=true;
             };
             panel.Children.Add(extras);
+            if(File.Exists(Boot)){
+                var repair=Option("\uE90F","修复环境","",delegate{});
+                repair.Click+=delegate{
+                    if(MessageBox.Show(this,"重新启动并校验核心文件和已安装的扩展？","Next Trainer",
+                        MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
+                    try{
+                        Process.Start(new ProcessStartInfo(Boot,"--wait "+Process.GetCurrentProcess().Id+" --repair"){UseShellExecute=false});
+                        Close();
+                    }catch(Exception e){Log(e.ToString());status.Text="无法启动修复";}
+                };
+                panel.Children.Add(repair);
+            }
             return;
         }
         var note=Label("",12,Muted);

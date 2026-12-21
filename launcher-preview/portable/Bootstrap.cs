@@ -120,6 +120,20 @@ static class Bootstrap {
             store.Active=Bundled;store.Save();File.Delete(pending);
             return;
         }
+        if(repair || rollback || store.Pending!=null || store.Applying!=null){
+            int pid;
+            string file=Path.Combine(Home,"server.pid");
+            if(File.Exists(file) && int.TryParse(File.ReadAllText(file),out pid)){
+                try{
+                    using(var service=Process.GetProcessById(pid)){
+                        if(String.Equals(service.MainModule.FileName,Path.Combine(Home,@".python\python.exe"),StringComparison.OrdinalIgnoreCase)){
+                            File.WriteAllText(Path.Combine(Home,".stop-"+pid),"");
+                            service.WaitForExit(7500);
+                        }
+                    }
+                }catch(ArgumentException){}catch(InvalidOperationException){}
+            }
+        }
         bool busy=Busy();
         if(store.Applying!=null){
             if(busy)throw new IOException("版本恢复需要先退出本地服务。");
@@ -131,7 +145,8 @@ static class Bootstrap {
             store.Pending=store.Previous;store.Save();
         }
         if(busy){
-            if(repair || rollback)throw new IOException("请关闭训练器并退出本地服务后再试。已安排的切换将在空闲时启动生效。");
+            if(repair || rollback || store.Pending!=null)
+                throw new IOException("训练器或后台任务正在运行，请在任务结束并关闭窗口后重试。已安排的版本切换会保留。");
             return;
         }
         if(store.Pending==null){
@@ -160,7 +175,7 @@ static class Bootstrap {
         bool unpack=Array.IndexOf(args,"--extract-only")>=0;
         try{
             int pid;
-            if(args.Length==2 && args[0]=="--wait" && int.TryParse(args[1],out pid)){
+            if(args.Length>=2 && args[0]=="--wait" && int.TryParse(args[1],out pid)){
                 try{using(var old=Process.GetProcessById(pid))
                     if(!old.WaitForExit(15000))throw new IOException("请退出旧窗口后重试。");
                 }catch(ArgumentException){}
@@ -172,7 +187,21 @@ static class Bootstrap {
                 try{if(!gate.WaitOne(0))throw new IOException("另一个安装进程正在运行。");}
                 catch(AbandonedMutexException){}
                 try{
-                    Prepare(Array.IndexOf(args,"--repair")>=0,rollback,unpack);
+                    bool repair=Array.IndexOf(args,"--repair")>=0;
+                    string retry=Path.Combine(Home,".repair-core");
+                    bool retryCore=File.Exists(retry);
+                    Prepare(repair || retryCore,rollback,unpack);
+                    if(retryCore)File.Delete(retry);
+                    if(repair && (File.Exists(Path.Combine(Home,".extras-enabled")) ||
+                        File.Exists(Path.Combine(Home,@".python\Lib\site-packages\next-extras.pth")))){
+                        var fix=new ProcessStartInfo(Path.Combine(Home,@".python\python.exe"),"-I packages.py"){
+                            WorkingDirectory=Home,UseShellExecute=false,CreateNoWindow=true};
+                        fix.EnvironmentVariables["PYTHONUTF8"]="1";
+                        using(var child=Process.Start(fix)){
+                            child.WaitForExit();
+                            if(child.ExitCode!=0)throw new IOException("扩展修复失败，请检查网络连接与可用空间后重试。");
+                        }
+                    }
                     if(!unpack){
                         var info=new ProcessStartInfo(Path.Combine(Home,"NextTrainerPreview.exe"),
                             (Array.IndexOf(args,"--smoke")>=0?"--smoke ":"")+

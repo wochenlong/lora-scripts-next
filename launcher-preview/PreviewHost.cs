@@ -65,8 +65,19 @@ partial class Preview {
         }
         return info;
     }
+    static void ReleaseServer(){
+        if(!Portable)return;
+        try{
+            var pid=Path.Combine(Folder,"server.pid");
+            if(OwnServer(pid))File.WriteAllText(Path.Combine(Folder,".stop-"+int.Parse(File.ReadAllText(pid))),"");
+        }catch(Exception e){Log(e.Message);}
+    }
     async Task InstallExtras(Button button){
         bool restart=File.Exists(Path.Combine(Folder,"server.pid")) && OwnServer(Path.Combine(Folder,"server.pid"));
+        if(restart){
+            MessageBox.Show(this,"请等待后台任务结束，再安装或修复扩展。","Next Trainer");
+            return;
+        }
         button.IsEnabled=gear.IsEnabled=theme.IsEnabled=false;
         button.Content="正在安装，请稍候…";
         try{
@@ -84,7 +95,7 @@ partial class Preview {
                 Log(await errors);
                 if(proc.ExitCode!=0)throw new IOException("请检查网络并重试，详情见 desktop.log");
             }
-            button.Content=restart?"扩展已安装，重启本地服务后生效":"扩展已安装";
+            button.Content="扩展已就绪";
         }catch(Exception ex){button.Content="重试安装";MessageBox.Show(ex.Message);}
         finally{button.IsEnabled=gear.IsEnabled=theme.IsEnabled=true;}
     }
@@ -96,11 +107,16 @@ partial class Preview {
                     var pidFile=Path.Combine(Folder,"server.pid");
                     if(!File.Exists(pidFile) || !OwnServer(pidFile))throw new IOException("端口已被其他训练器占用");
                 }
+                if(Portable){
+                    string id=int.Parse(File.ReadAllText(Path.Combine(Folder,"server.pid"))).ToString();
+                    File.Delete(Path.Combine(Folder,".stop-"+id));
+                }
                 return;
             }
             if(closed)return;
             if(server==null||server.HasExited){
                 var info=Python("gui.py --host 127.0.0.1 --port "+Port+" --port-conflict error --no-open-browser --skip-prepare-environment --skip-prepare-onnxruntime --disable-tensorboard --disable-train-monitor");
+                if(Portable)info.EnvironmentVariables["NEXT_TRAINER_DESKTOP_SERVICE"]="1";
                 server=Process.Start(info);
                 if(Portable)File.WriteAllText(Path.Combine(Folder,"server.pid"),server.Id.ToString());
                 Log("Local server PID "+server.Id+" in "+info.WorkingDirectory);
@@ -109,7 +125,10 @@ partial class Preview {
             while(!closed && time.Elapsed.TotalSeconds<150){
                 await Task.Delay(350);
                 if(await Ready(http))return;
-                if(server.HasExited)throw new IOException("训练服务启动失败，退出码 "+server.ExitCode);
+                if(server.HasExited){
+                    if(Portable)File.WriteAllText(Path.Combine(Folder,".repair-core"),"");
+                    throw new IOException(Portable?"服务启动失败，重开启动器将校验核心文件":"训练服务启动失败，退出码 "+server.ExitCode);
+                }
             }
             throw new TimeoutException("训练服务启动超时");
         }
@@ -247,7 +266,7 @@ partial class Preview {
         var app=new Application();var w=new Preview();
         w.setup=Array.IndexOf(args,"--setup")>=0;
         w.smoke=Array.IndexOf(args,"--smoke")>=0;
-        w.Closed+=delegate{w.closed=true;if(w.view!=null)w.view.Dispose();};
+        w.Closed+=delegate{w.closed=true;if(w.view!=null)w.view.Dispose();ReleaseServer();};
         if(w.smoke)w.Loaded+=delegate{w.launch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};
         app.Run(w);
     }

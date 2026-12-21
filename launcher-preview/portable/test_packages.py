@@ -55,3 +55,26 @@ class Tests(unittest.TestCase):
             list(packages.wheels({self.dest.name: self.sha}, self.dest.parent))
         self.assertTrue(get.call_args_list[1].args[0].startswith(packages.INDEXES[1]))
         self.assertEqual(self.dest.read_bytes(), b"abcdef")
+
+    def test_extension_repair(self):
+        root = self.dest.parent
+        (root / "extras.json").write_text("{}")
+        (root / ".python/Lib/site-packages").mkdir(parents=True)
+
+        def install(_, files, flag, target):
+            folder = Path(target)
+            folder.mkdir()
+            (folder / "module.py").write_bytes(b"good")
+
+        with patch.object(packages, "ROOT", root), patch.object(packages, "install", side_effect=install) as pip:
+            packages.extras()
+            module = next(root.glob("extras-*/module.py"))
+            packages.extras()
+            self.assertEqual(pip.call_count, 1)
+            module.unlink()
+            packages.extras()
+            self.assertEqual(module.read_bytes(), b"good")
+            module.write_bytes(b"oops")
+            packages.extras()
+            self.assertEqual(module.read_bytes(), b"good")
+            self.assertEqual(pip.call_count, 3)
