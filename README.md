@@ -118,3 +118,5 @@ The illustrations above are conceptual; their artwork is not a benchmark or a sa
 ---
 
 [Documentation](docs/README.md) · [Report an issue](https://github.com/wochenlong/lora-scripts-next/issues) · [Credits](docs/credits.md) · [Contributors](CONTRIBUTORS.md)
+
+Natural language captioning and shared LLM management support remote vision APIs, local Qwen3.5-2B and whole-caption translation. See the [usage guide](docs/natural-language-captioning-usage.md). Portable packages include the Chinese Tag dictionary.
