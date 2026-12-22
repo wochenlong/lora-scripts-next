@@ -140,15 +140,20 @@
 
 .field-label code {
   overflow: hidden;
-  color: var(--text);
+  color: var(--text-soft);
   font:
-    650 16px/1.4 Inter,
+    500 16px/1.4 Inter,
     "Segoe UI",
     "Microsoft YaHei",
     sans-serif;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
 }
+
+.field-help-target { cursor: help; }
+.field-label .field-help-target:is(:hover, :focus-visible) { color: var(--accent); }
+
+.schema-help-popover { max-width: min(340px, 80vw); overflow-wrap: anywhere; }
 
 .field-label b {
   padding: 2px 5px;
@@ -158,11 +163,6 @@
   font-size: 9px;
 }
 
-.field-description {
-  color: var(--text-soft);
-  font-size: 15px;
-  line-height: 1.55;
-}
 
 .schema-field .el-input-number {
   width: 100%;
@@ -508,11 +508,32 @@
   border-left: 3px solid #dc2626;
 }
 
-.schema-validate {
-  width: 100%;
-  margin-bottom: 9px;
+.training-checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.training-checks button,
+.queue-submit {
+  min-height: 37px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-label);
+  background: var(--surface);
+  font-size: 13px;
   cursor: pointer;
 }
+
+.training-checks button:hover:not(:disabled),
+.queue-submit:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.queue-submit { width: 42px; display: grid; place-items: center; }
 
 @media (max-width: 720px) {
   .filepicker-control {
@@ -526,28 +547,32 @@
 
 .panel-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 18px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 2px 0 12px;
 }
 
 .panel-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  padding: 0 8px;
-  color: var(--text-soft);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 11px;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 0;
+  color: color-mix(in srgb, var(--accent) 65%, #fa75a3);
+  background: transparent;
+  border: 0;
   cursor: pointer;
+  transition: background .16s, color .16s;
 }
 
-.panel-actions button:hover {
+.panel-actions button:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
   color: var(--accent-dark);
-  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-actions .el-icon { transition: transform .18s ease-out; }
+  .panel-actions button:is(:hover, :focus-visible) .el-icon { transform: translateY(-2px) scale(1.08); }
+  .panel-actions button:active .el-icon { transform: scale(.94); }
 }
 
 .param-diagnostics {
@@ -630,55 +655,54 @@
   font-weight: 700;
 }
 
-.train-submit {
-  width: 100%;
-  border: 0;
-  cursor: pointer;
-}
-
-.train-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .submit-row {
   display: flex;
   gap: 8px;
 }
 
-.submit-row .train-submit {
+.submit-row :is(.train-submit, .stop-training) {
   flex: 1;
-  min-height: 42px;
-  margin: 0;
-}
-
-.submit-row .stop-training {
-  flex: 1;
-  min-height: 42px;
-  margin: 0;
-}
-
-.submit-row .stop-training {
-  color: #fff;
-  background: #dc2626;
-  border-color: #dc2626 !important;
-  border-radius: 10px;
-  font-weight: 700;
-}
-
-.submit-row .stop-training:hover:not(:disabled) {
-  background: #b91c1c;
-  border-color: #b91c1c !important;
-}
-
-.stop-training {
-  padding: 0 14px;
-  border: 1px solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 43px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.stop-training:disabled {
-  opacity: 0.5;
+.submit-row .train-submit {
+  color: white;
+  background: linear-gradient(112deg, #af527e, #895595);
+}
+
+.submit-row .train-submit:hover:not(:disabled) { filter: brightness(1.06); }
+
+.submit-row .stop-training {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 20%, transparent);
+  color: var(--danger);
+}
+
+.submit-row .stop-training:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.submit-row i:not(.el-icon) {
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  border-radius: 2px;
+}
+
+.train-submit i { clip-path: polygon(5% 0, 100% 50%, 5% 100%); }
+
+.submit-row button:disabled,
+.training-checks button:disabled {
+  opacity: .55;
   cursor: not-allowed;
 }
 
@@ -741,9 +765,6 @@
   font-size: 16px;
 }
 
-.field-description {
-  font-size: 15px;
-}
 
 .schema-section > header span {
   font-size: 12px;
@@ -765,10 +786,6 @@
   font-size: 12px;
 }
 
-.field-description {
-  min-height: 0;
-  line-height: 1.5;
-}
 
 .param-diagnostics p {
   font-size: 12px;

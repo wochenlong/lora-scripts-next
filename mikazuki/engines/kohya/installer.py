@@ -4,7 +4,7 @@ import shutil
 import threading
 import uuid
 
-from mikazuki.download_sources import DownloadSources
+from mikazuki.download_sources import DownloadSources, install_process_env
 from mikazuki.tasks import tm, LANE_MAINTENANCE, TaskStatus
 from .environment import install_commands, process_env
 from .extension_state import write_state
@@ -35,9 +35,17 @@ def start_install(runtime, sources=None, repair=False):
         task_id = f"kohya-install-{uuid.uuid4()}"
         plan_path = runtime.project_root / "config" / "autosave" / f"{task_id}.json"
         plan_path.parent.mkdir(parents=True, exist_ok=True)
-        plan_path.write_text(json.dumps({"commands": installation_plan(runtime, sources), "repair": repair}), encoding="utf-8")
+        plan = {
+            "commands": installation_plan(runtime, sources), "repair": repair,
+            "auto_pip": not sources.pip_index_url, "auto_torch": not sources.pytorch_index_url,
+        }
+        plan_path.write_text(json.dumps(plan), encoding="utf-8")
         command = [sys.executable, str(Path(__file__).with_name("install_worker.py")), str(runtime.project_root), str(plan_path), task_id]
-        task = tm.create_task(command, process_env(), metadata={"backend": "kohya", "kind": "kohya_install", "job_label": "安装 kohya (sd-scripts)"}, task_id=task_id, lane=LANE_MAINTENANCE)
+        env = process_env()
+        for key, value in install_process_env(sources).items():
+            if key.lower() in {"http_proxy", "https_proxy", "all_proxy", "no_proxy", "hf_endpoint"}:
+                env[key] = value
+        task = tm.create_task(command, env, metadata={"backend": "kohya", "kind": "kohya_install", "job_label": "安装 kohya (sd-scripts)"}, task_id=task_id, lane=LANE_MAINTENANCE)
         write_state(runtime, "installing", {"task_id": task_id})
         # The existing Task owns one supervisor and its entire subprocess tree.
         task.execute()
