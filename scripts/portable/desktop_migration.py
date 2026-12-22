@@ -162,10 +162,18 @@ def enable(desktop):
         with tempfile.NamedTemporaryFile(dir=script.parent, delete=False) as tmp:
             tmp.write(prefix + original)
         os.replace(tmp.name, script)
+    # The rescue kit runs outside the package scripts. Keep its dispatcher
+    # available after the kit is removed without replacing any existing code.
+    helper = script.with_name("desktop_migration.py")
+    if not helper.exists():
+        if (trainer / ".git").exists():
+            raise RuntimeError("请先更新 Git 整合包")
+        with helper.open("xb") as output:
+            output.write(Path(__file__).read_bytes())
     (desktop / ".enabled").touch()
 
 
-def trial(desktop):
+def trial(desktop, *, legacy=False):
     log = desktop / DATA / "desktop.log"
     offset = log.stat().st_size if log.exists() else 0
     launch(desktop)
@@ -179,7 +187,9 @@ def trial(desktop):
                     break
     else:
         raise TimeoutError("未确认工作区启动，保留原入口")
-    if ask("请确认工作区和旧数据正常。以后默认进入桌面版？\n"
+    note = ("旧脚本随后可能提示 Git 更新失败。该提示仅针对旧版代码，不影响桌面迁移。\n"
+            if legacy else "")
+    if ask(note + "请确认工作区和旧数据正常。以后默认进入桌面版？\n"
            "关闭桌面后运行 NextTrainer-Desktop\\Use-Legacy.bat 可恢复旧入口。"):
         enable(desktop)
 
@@ -192,7 +202,7 @@ def main(root, action):
             return 1
         launch(desktop)
         return 0
-    if action != "offer" or not (root / "Next-Trainer/gui.py").is_file():
+    if action not in ("offer", "legacy-offer") or not (root / "Next-Trainer/gui.py").is_file():
         return 1
     if enabled:
         print("Desktop already enabled. Open the launcher to manage desktop updates.")
@@ -209,13 +219,24 @@ def main(root, action):
                "复制训练预设和自动保存文件，保留原配置。引擎环境需另装。\n"
                "请先停止训练并关闭旧工作区。选择否可继续旧版流程。"):
         return 1
-    trial(prepare(root))
+    trial(prepare(root), legacy=action == "legacy-offer")
     return 0
 
 
 if __name__ == "__main__":
     try:
-        sys.exit(main(Path(__file__).resolve().parents[3], sys.argv[1]))
+        location = Path(__file__).resolve()
+        if sys.argv[1] == "rescue":
+            root = location.parents[1]
+            if location.parent.name != "NextTrainer-Rescue" or not (root / "Next-Trainer/gui.py").is_file():
+                raise RuntimeError("请将 NextTrainer-Rescue 文件夹放在旧整合包根目录")
+            if (root / "Next-Trainer/.git").exists():
+                raise RuntimeError("Git 整合包请使用原检查更新入口")
+            helper = safe_source(root, "Next-Trainer/scripts/portable/desktop_migration.py")
+            if helper.exists() and helper.read_bytes() != location.read_bytes():
+                raise RuntimeError("已有其他版本迁移程序，保留原文件，请使用原更新入口")
+            sys.exit(main(root, "offer"))
+        sys.exit(main(location.parents[3], sys.argv[1]))
     except Exception as exc:
         print(f"Desktop migration failed / 桌面启动失败，保留旧入口：{exc}", file=sys.stderr)
         sys.exit(2)

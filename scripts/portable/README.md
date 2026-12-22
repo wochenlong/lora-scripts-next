@@ -22,9 +22,13 @@
 
 旧包若无 `scripts/portable/`，`run_gui.bat` 会回退到根目录 `run_gui_portable.bat`。
 
-## 更新脚本 v8 的桌面迁移
+## 更新脚本 v9 的桌面迁移
 
 [旧用户切换与回退说明](../../docs/windows-desktop.md)。由 desktop_migration.py 校验固定发行摘要，首次启用需确认工作区。默认入口由 NextTrainer-Desktop/.enabled 控制。Git 更新使用受版本管理的 launch_portable.bat，非 Git 旧包首次启用时先备份该脚本再插入分流逻辑。两种方式均保留旧版入口和数据。更换桌面目标版本时应同步核验官方 EXE 摘要，并复测旧入口、工作区就绪识别、缓存复用与回退。
+
+v7 非 Git 整合包从 tools 重新调用旧脚本时，SHIFT 会将调用方文件名变成 --no-bootstrap。新状态脚本只在该兼容路径补齐缺失清单并询问迁移，普通状态检查不执行迁移。此次补齐保留正在运行的 tools 批处理，因为 cmd 按字节偏移续读。下一次正常更新再刷新 tools。已发出的 v7 脚本仍可能打印原有 Git 错误。
+
+发布前可运行 python build-scripts/build_desktop_rescue.py NextTrainer-Rescue.zip，为无法运行旧 PowerShell 引导的非 Git 用户生成独立恢复包。输出路径必须不存在。恢复包包含入口批处理和迁移程序，不内置桌面 EXE。使用方式见[桌面说明](../../docs/windows-desktop.md)。
 
 ## 用户更新代码后
 

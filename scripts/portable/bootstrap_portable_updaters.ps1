@@ -1,7 +1,8 @@
 ﻿param(
     [Parameter(Mandatory = $true)]
     [string]$PortableRoot,
-    [switch]$SkipDownload
+    [switch]$SkipDownload,
+    [switch]$LegacyHandoff
 )
 
 $ErrorActionPreference = "Stop"
@@ -54,7 +55,8 @@ if (-not $SkipDownload) {
         $items = @(Get-PortableUpdaterManifest)
         # 2026 packages dispatch 检查更新.bat through tools instead of the root.
         foreach ($name in @('Update-Next-Trainer.bat', 'Update-Next-Trainer-Release.bat')) {
-            if (Test-Path -LiteralPath (Join-Path $PortableRoot "tools\$name")) {
+            # cmd resumes the old batch by byte offset after the handoff.
+            if (-not $LegacyHandoff -and (Test-Path -LiteralPath (Join-Path $PortableRoot "tools\$name"))) {
                 $items += @{ Src = "build-scripts/templates/$name"; Dest = "tools/$name" }
             }
         }

@@ -38,6 +38,21 @@ class MigrationTests(unittest.TestCase):
         (hub.parent / "token").write_bytes(b"fake")
         self.assertEqual(dict(migration.sources(self.root)), {"huggingface/hub": hub})
 
+    def test_rescue_dispatcher_survives_removing_kit(self):
+        self.desktop.mkdir()
+        migration.enable(self.desktop)
+        helper = self.script.with_name("desktop_migration.py")
+        self.assertEqual(helper.read_bytes(), Path(migration.__file__).read_bytes())
+        self.assertTrue((self.desktop / ".enabled").exists())
+
+    def test_legacy_handoff_requires_confirmation(self):
+        with patch.object(migration, "ask", return_value=False), patch.object(migration, "prepare") as install:
+            self.assertEqual(migration.main(self.root, "legacy-offer"), 1)
+            install.assert_not_called()
+        with patch.object(migration, "ask", return_value=True), patch.object(migration, "prepare", return_value=self.desktop), patch.object(migration, "trial") as trial:
+            self.assertEqual(migration.main(self.root, "legacy-offer"), 0)
+            trial.assert_called_once_with(self.desktop, legacy=True)
+
     def test_decline(self):
         with patch.object(migration, "ask", return_value=False):
             self.assertEqual(migration.main(self.root, "offer"), 1)

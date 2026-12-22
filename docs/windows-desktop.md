@@ -13,14 +13,18 @@
 | 传统整合包启动器 | 与 `启动.bat` 放在一起，打开浏览器 | 整合包更新脚本 |
 | WPF 独立预览版 | 播放键启动，在当前窗口打开工作区，同级生成 `NextTrainerData` | 齿轮 → 切换版本 |
 
-## 从旧整合包切换（更新脚本 v8）
+## 从旧整合包切换（更新脚本 v9）
 
 适用于 Windows x64、NTFS、带 python_embeded 和 Next-Trainer/scripts/portable/launch_portable.bat 的旧整合包。请先结束训练并关闭旧工作区。
 
-1. 双击「检查更新.bat」或运行 Update-Next-Trainer.bat。Git 版在快进成功后提供桌面选项。非 Git 版也可运行 Update-Next-Trainer-Release.bat。老脚本首次刷新后若未出现选项，再运行一次。看不到 v8 时不要手动覆盖根目录的 NextTrainer.exe。
+1. 双击「检查更新.bat」或运行 Update-Next-Trainer.bat。Git 版在快进成功后提供桌面选项。非 Git 版也可运行 Update-Next-Trainer-Release.bat。v7 旧包首次刷新到 v9 时会自动补齐迁移程序。不要覆盖根目录的 NextTrainer.exe。
 2. 同意后下载约 86 MB 的官方 v3.4.0 未签名预览版，校验通过后独立安装到 NextTrainer-Desktop。选择否可继续旧更新流程。
 3. 在新窗口点击播放，核对数据集、模型和训练预设。工作区加载后会再次询问，选择是才切换默认入口。启动器等待最多三分钟；超时后旧入口仍有效，可再次运行更新脚本。
 4. 后续从原来转发到 launch_portable.bat 的入口启动。不需要保留两个运行中的工作区。要回退，先关闭桌面版，再运行 NextTrainer-Desktop\Use-Legacy.bat，重新打开原入口。回退不会撤销已经保存的数据更改。
+
+若已看到新工作区，旧 v7 窗口随后仍可能显示“不是 Git 仓库”。请关闭工作区，从原来的启动入口再打开一次，以确认已切换。若未看到新工作区，请保留错误日志，不要据此认定迁移成功。
+
+**旧版更新器无法运行时**，例如提示找不到 Get-FileHash，非 Git 整合包可使用 NextTrainer-Rescue.zip。将其中的 NextTrainer-Rescue 文件夹放在旧包根目录，与 python_embeded、Next-Trainer 并列，双击文件夹里的 Upgrade.bat。此入口不依赖 PowerShell，仍需联网下载并校验桌面版。确认启用后可移除 NextTrainer-Rescue 文件夹。它不修复系统 PowerShell，也不会替换已有的其他版本迁移程序。
 
 **数据共享**　对实际检测到的 sd-models、datasets、train、output、tagger-models 和 huggingface/hub 创建目录联接。联接指向原文件，任一端修改或删除都会影响另一端。不要移动原目录或用递归清理工具处理联接。自定义外部路径、同名独立目录和冲突文件需要手动确认。
 
