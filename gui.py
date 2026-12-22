@@ -201,7 +201,14 @@ def launch():
                     if any(t["status"] in {"CREATED", "RUNNING", "QUEUED"} for t in tm.dump()):
                         return False
                     try:
-                        if any(child.name().lower() != "conhost.exe" for child in process.children()):
+                        from mikazuki.llm import runtime as llm_runtime
+                        from mikazuki.tagger.caption_job import caption_job_manager
+                        service = llm_runtime._local_vision_service
+                        if service is not None and caption_job_manager.is_busy():
+                            return False
+                        idle_pid = service.idle_runtime_pid() if service is not None else None
+                        if any(child.pid != idle_pid and child.name().lower() != "conhost.exe"
+                               for child in process.children()):
                             return False
                         request.unlink()
                     except (OSError, psutil.Error):

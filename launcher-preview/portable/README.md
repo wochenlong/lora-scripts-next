@@ -1,6 +1,6 @@
 # Windows x64 独立核心测试包
 
-在仓库中先按 frontend/AGENTS.md 运行 npm run check，确保 frontend/dist 与跟踪的构建文件一致。使用 Windows PowerShell、.NET Framework 4.8、Python 3.10 x64 与 Git，执行本目录的 .\package.ps1。首次构建下载 WebView2 SDK、NuGet Python 和锁定的 wheel。缓存位于 cache。产物 out/NextTrainer.exe 上限为 100,000,000 字节。不要发布缓存或测试目录。
+在仓库中先按 frontend/AGENTS.md 运行 npm run check，确保 frontend/dist 与跟踪的构建文件一致。使用 Windows PowerShell、.NET Framework 4.8、Python 3.10 x64 与 Git，执行本目录的 .\package.ps1。默认构建标记为 v3.5.0-dev，仅限本地测试。首次构建下载 WebView2 SDK、NuGet Python 和锁定的 wheel。缓存位于 cache。产物 out/NextTrainer.exe 上限为 100,000,000 字节。不要发布缓存或测试目录。
 
 ## 使用
 
@@ -25,9 +25,9 @@
 
 ## 切换版本
 
-在齿轮设置中选择“切换版本”。自动查询 GitHub 正式发布，列出带兼容桌面包及 SHA-256 摘要的版本。点选列表中的版本后，再点击底部按钮切换或下载并切换。断网可选本地版本。服务占用时等服务退出再启动，可在生效前取消。保留原 NextTrainer.exe 和 NextTrainerData，版本包缓存在 .versions，暂不自动清理。
+在齿轮设置中选择“切换版本”。自动查询 GitHub Releases（含标明的预览版），列出带兼容桌面包及 SHA-256 摘要的版本。点选列表中的版本后，再点击底部按钮切换或下载并切换。断网可选本地版本。服务占用时等服务退出再启动，可在生效前取消。保留原 NextTrainer.exe 和 NextTrainerData，版本包缓存在 .versions，暂不自动清理。
 
-无法进入设置时，按住 Shift 启动并确认回退，或使用 --rollback。中断的切换在下次启动时尝试恢复。只切换程序文件，保留已有配置和训练数据，不撤销数据迁移。保留已记录的本地版本，Shift 快捷回退通常指向上一次使用的版本。若当前版本缓存丢失或校验失败，Shift 回退和 --repair 会改用原始 EXE 的内置核心，保留现有配置，不按损坏包清理旧文件。请保留原始 EXE。
+无法进入设置时，按住 Shift 启动并确认回退，或使用 --rollback。中断的切换在下次启动时尝试恢复。只切换程序文件，保留已有配置和训练数据，不撤销数据迁移。保留已记录的本地版本，Shift 快捷回退通常指向上一次使用的版本。若当前版本缓存丢失或校验失败，Shift 回退和 --repair 会改用原始 EXE 的内置核心，保留现有配置。切换时启动器为新版本单独保存一份已校验的恢复副本，需要预留约一个核心 ZIP 的额外空间。回退时仅清理出现在可信旧包中、目标版本不再包含且内容未被修改的文件。若缓存和恢复副本都不可用，或旧版未创建副本，则保留无法确认归属的文件。请保留原始 EXE。
 
 同一安装目录重复启动时会尝试激活已有窗口。维护前请先关闭工作区。扩展下载持续低于 64 KiB/s 时会尝试其他源。若备用源无法使用，会回到仍能传输的源继续下载。
 

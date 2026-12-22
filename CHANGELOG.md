@@ -3,14 +3,14 @@
 本文件记录 **wochenlong/lora-scripts-next**（产品名 **Next Trainer**）面向镜像与 AutoDL 的发行说明；上游 kohya-ss/sd-scripts 的变更请见其仓库。
 
 ---
-## 未发布（dev）
-
-### Windows 桌面预览与训练工作区（[PR #527](https://github.com/wochenlong/lora-scripts-next/pull/527)）
+## [v3.4.0 桌面预览](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.4.0)与训练工作区（[PR #527](https://github.com/wochenlong/lora-scripts-next/pull/527)）
 
 - 新增 WPF + WebView2 桌面启动器、日夜模式、新手引导和自由模式。独立版内置 Kohya、Musubi、KohakuMossTrainer 训练源码，依赖按需安装。[使用与发布状态](docs/windows-desktop.md)
 - 训练页简化分区导航和参数说明，支持悬停查看说明、收起参数预览、复制粘贴与导出配置，开始和停止训练共用一个按钮。
 - 新增版本列表、增量更新、离线包、Shift 回退与环境修复。后台任务运行期间延后维护，同一目录只启动一个窗口。
 - 支持扩展下载断点续传、慢速源回退和本地缓存。可配置可信 HTTPS 更新镜像。
+
+## 其他 dev 更新
 
 ### 训练参数（[PR #525](https://github.com/wochenlong/lora-scripts-next/pull/525)）
 

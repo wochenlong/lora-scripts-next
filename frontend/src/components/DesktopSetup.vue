@@ -24,6 +24,7 @@ const current = ref<EngineStatus>()
 const checking = ref(false)
 const working = ref(false)
 const error = ref("")
+const written = ref<number>()
 const progress = ref<number>()
 const phase = ref("")
 const elapsed = ref(0)
@@ -42,6 +43,7 @@ let events: EventSource | undefined
 function closeEvents() {
   events?.close()
   events = undefined
+  written.value = undefined
   progress.value = undefined
   phase.value = ""
 }
@@ -56,7 +58,9 @@ function follow(url: string | undefined, token: number) {
       try {
         const update = JSON.parse(data)
         if (update.type === "progress") {
-          if (Number.isFinite(update.percent)) progress.value = Math.max(0, Math.min(100, update.percent))
+          written.value = Number.isFinite(update.written_mib) ? update.written_mib : undefined
+          progress.value = update.indeterminate || !Number.isFinite(update.percent)
+            ? undefined : Math.max(0, Math.min(100, update.percent))
           const text = String(update.phase || update.message || "")
           phase.value = /audit|检查|审计/i.test(text) ? "audit"
             : /git |clone|source/i.test(text) ? "source"
@@ -161,6 +165,7 @@ async function proceed() {
     const result = await enginesApi.install(status.id)
     if (token !== revision) return
     savePendingSetup(model.value, status.id)
+    void rememberSelection(model.value, status.id, "lora").catch(() => { /* Pending route still works offline. */ })
     follow(result.progressStream, token)
     monitor(result.status ?? { ...status, state: "installing" }, token, true, 4)
   } catch (reason) {
@@ -250,7 +255,7 @@ onBeforeUnmount(() => { revision++; clearTimeout(timer); closeEvents() })
           <strong>{{ name || t(checking ? "setup.checking" : "setup.unavailableShort") }}</strong>
         </div>
         <progress v-if="working" max="100" :value="progress" :aria-label="t('setup.preparing')" />
-        <p v-if="working && phase && !error">{{ t("setup." + phase) }}{{ progress == null ? "" : " · " + progress + "%" }} · {{ Math.floor(elapsed / 60) }}:{{ String(elapsed % 60).padStart(2, "0") }}</p>
+        <p v-if="working && phase && !error">{{ t("setup." + phase) }}{{ written == null ? "" : " · " + t("setup.written", { size: written }) }}{{ progress == null ? "" : " · " + progress + "%" }} · {{ Math.floor(elapsed / 60) }}:{{ String(elapsed % 60).padStart(2, "0") }}</p>
         <p v-else>{{ error || (checking ? "" : t(working ? "setup.wait" : ready ? "setup.reuse" : lokr ? "setup.experimental" : "setup.download")) }}</p>
         <button class="primary" :disabled="checking || working" @click="proceed">{{ t("setup." + label) }}</button>
       </div>

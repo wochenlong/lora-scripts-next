@@ -15,7 +15,7 @@
 </p>
 
 
-> **dev 桌面预览**　Windows 启动器支持在同一窗口训练、按模型安装引擎、切换版本和修复环境。新版独立 EXE 尚未发布。[查看桌面版指南](docs/windows-desktop.md) · [开发进展](docs/dev-progress.md)
+> **dev 桌面预览**　Windows 启动器支持在同一窗口训练、按模型安装引擎、切换版本和修复环境。[下载 v3.4.0 预览版（Windows x64）](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe) · [查看桌面版指南](docs/windows-desktop.md) · [开发进展](docs/dev-progress.md)
 
 ## MOSS-Image 训练效果展示
 
@@ -120,3 +120,5 @@ Kohya 还提供 Anima、SDXL、SD 1.5 的全量训练入口。MOSS-Image 默认�
 ---
 
 [使用文档](docs/README.md) · [问题反馈](https://github.com/wochenlong/lora-scripts-next/issues) · [开源致谢](docs/credits.md) · [贡献者](CONTRIBUTORS.md)
+
+自然语言打标与共享 LLM 管理支持远程视觉 API、本地 Qwen3.5-2B 和正文翻译，详见[使用说明](docs/natural-language-captioning-usage.md)。Tag 翻译默认随整合包附带中文词库。

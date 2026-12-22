@@ -6,6 +6,7 @@ const KIND_LABEL_KEYS: Record<string, string> = {
   moss_install: "tasks.kind.mossInstall",
   anima_fast_install: "tasks.kind.animaFastInstall",
   ai_toolkit_install: "tasks.kind.aiToolkitInstall",
+  dataset_caption: "tasks.kind.datasetCaption",
   assets_download: "tasks.kind.assetsDownload",
 }
 

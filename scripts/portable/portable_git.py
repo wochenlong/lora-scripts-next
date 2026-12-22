@@ -19,6 +19,7 @@ DATA_PROBES = (
 BOOTSTRAP_FILES = (
     ".gitignore",
     ".gitattributes",
+    "scripts/portable/desktop_migration.py",
     "scripts/portable/portable_git.py",
     "scripts/portable/update_from_release.ps1",
     "scripts/portable/bootstrap_portable_updaters.ps1",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -23,7 +24,7 @@ def _run_normalize(raw: str) -> str:
         f"Normalize-PortableRootPath '{raw}'"
     )
     completed = subprocess.run(
-        ["powershell", "-NoProfile", "-Command", cmd],
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd],
         check=True,
         capture_output=True,
         text=True,
@@ -69,6 +70,40 @@ def test_normalize_strips_trailing_backslash_and_stray_quote() -> None:
     root = r"D:\pkg\SD-Trainer-v2.8.3"
     assert _run_normalize(root + "\\") == root
     assert _run_normalize(root + '\\"') == root
+
+
+@requires_powershell
+@pytest.mark.parametrize("caller,git,expect_bridge", [
+    ("--no-bootstrap", False, True),
+    ("Update-Next-Trainer.bat", False, False),
+    ("--no-bootstrap", True, False),
+])
+def test_v7_handoff_is_limited_to_stale_tools_relaunch(tmp_path, caller, git, expect_bridge):
+    root = tmp_path / "旧整合包 QA"
+    trainer = root / "Next-Trainer"
+    scripts = trainer / "scripts/portable"
+    scripts.mkdir(parents=True)
+    (root / "tools").mkdir()
+    (root / "tools/Update-Next-Trainer.bat").write_bytes(b"@echo off\r\n")
+    if git:
+        (trainer / ".git").mkdir()
+    status = scripts / "show_portable_update_status.ps1"
+    shutil.copyfile(COMMON_PS1.with_name(status.name), status)
+    # Isolate network, and leave Python absent to exercise safe failure.
+    (scripts / COMMON_PS1.name).write_text(
+        "function Initialize-PortableUpdaterConsole {}\n"
+        "function Normalize-PortableRootPath($p) { return $p }\n"
+        "function Write-PortableUpdateStatusBanner {}\n", encoding="utf-8-sig")
+    (scripts / "bootstrap_portable_updaters.ps1").write_text(
+        "param($PortableRoot,[switch]$LegacyHandoff)\n"
+        "if ($LegacyHandoff) { [IO.File]::WriteAllText((Join-Path $PortableRoot 'visited'),'yes') }\n"
+        "exit 10\n", encoding="utf-8-sig")
+    result = subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(status),
+         "-PortableRoot", str(root), "-UpdaterLabel", "Git", "-UpdaterFile", str(root / caller)],
+        env={**os.environ, "PROJECT_DIR": str(trainer)}, capture_output=True, timeout=30)
+    assert (root / "visited").exists() == expect_bridge
+    assert result.returncode == (2 if expect_bridge else 0), result.stderr
 
 
 @requires_powershell

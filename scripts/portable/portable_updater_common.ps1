@@ -40,6 +40,7 @@ function Get-PortableUpdaterManifest {
     @(
         @{ Src = ".gitignore"; Dest = "Next-Trainer/.gitignore"; OnlyIfMissing = $true },
         @{ Src = ".gitattributes"; Dest = "Next-Trainer/.gitattributes"; OnlyIfMissing = $true },
+        @{ Src = "scripts/portable/desktop_migration.py"; Dest = "Next-Trainer/scripts/portable/desktop_migration.py" },
         @{ Src = "scripts/portable/portable_git.py"; Dest = "Next-Trainer/scripts/portable/portable_git.py" },
         @{ Src = "build-scripts/templates/Update-Next-Trainer.bat"; Dest = "Update-Next-Trainer.bat" },
         @{ Src = "build-scripts/templates/Update-Next-Trainer-Release.bat"; Dest = "Update-Next-Trainer-Release.bat" },
