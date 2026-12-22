@@ -97,6 +97,13 @@ class ManagedModelService:
         finally:
             self._operation_lock.release()
 
+    def idle_runtime_pid(self):
+        """Only the managed, idle child is reaped by the ASGI lifespan."""
+        if self._operation_lock.locked() or self.scheduler.is_busy():
+            return None
+        process = self._process
+        return process.pid if process is not None and process.returncode is None else None
+
     def _live(self):
         return self._process is not None and self._process.returncode is None
 
