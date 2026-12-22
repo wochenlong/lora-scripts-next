@@ -66,6 +66,14 @@ def build():
         "mikazuki", "config", "scripts", "vendor", "frontend/dist",
         "LICENSE", "NOTICE.md", "CONTRIBUTORS.md", "train_monitor"
     ], cwd=REPO).decode().strip("\0").split("\0")
+    # Vite writes content-hashed chunks under an ignored directory. A fresh
+    # index.html with unstaged chunks would otherwise ship a broken workspace.
+    dist = REPO / "frontend/dist"
+    expected = {name for name in tracked if name.startswith("frontend/dist/")}
+    actual = {path.relative_to(REPO).as_posix() for path in dist.rglob("*") if path.is_file()}
+    if "frontend/dist/index.html" not in actual or actual != expected:
+        raise RuntimeError("Frontend assets differ from the Git index. Run npm run check, review frontend/dist "
+                           "and stage the generated files with git add -f frontend/dist before packaging.")
     with zipfile.ZipFile(OUT / "app.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.write(musubi_bundle(), "vendor/vendor-bundle.zip")
         for name in tracked:
