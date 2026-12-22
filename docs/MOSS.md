@@ -21,6 +21,7 @@ MOSS-Image 是独立模型家族，不能套用 Anima / AI Toolkit 的模型、�
 - Windows 和 Linux 使用独立 Python 3.12 / venv，显式安装 `lycoris-lora>=4.1.2` 并锁定 `kohakuvault<1.0`；安装不会下载模型。
 - 安装、修复和卸载均从「设置 → 训练引擎」操作；有运行或排队任务时禁止修改该引擎环境。
 - 原生调用为 `kogine run scripts/train/moss.py --config <生成的配置>`，参数由训练表单映射到上游配置。
+- 首次训练请将图像和文本缓存设为 `online`，在本机按需生成。选择 `offline` 时，启动前会检查缓存目录、构建参数和张量记录。此检查不逐条验证样本。添加图片、修改标注或更换编码器后，请先用 `online` 补齐缓存。
 - 停止条件是 `max_train_steps`，`max_train_epochs` 只作备注。支持导出 `comfy`、`lycoris` 或 `both`（双格式 `.safetensors`）。预览、量化、多卡和显存方案仍受上游支持范围限制。
 - `minimal` 档禁用文本编码器 streaming、训练内存计划及数据批次的 pinned memory；Windows 下若本机 MSVC 编译 Triton 内核失败，LyCORIS 适配器会自动探测并降级回退 PyTorch 实现。
 - Comfy 编码器暂存目录为 `.cache/kohaku-moss/comfy-layout/`，与 MOSS (anima_lora) 隔离；旧 `.cache/moss/` 保留给原引擎，不自动删除或迁移。

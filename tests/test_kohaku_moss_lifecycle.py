@@ -109,6 +109,11 @@ def test_http_preflight_and_run_map_parameters_without_training(runtime, monkeyp
     app = FastAPI()
     app.include_router(api.router, prefix="/api")
     client = TestClient(app)
+    for endpoint in ("/api/engines/kohaku-moss/preflight", "/api/run"):
+        blocked = client.post(endpoint, json={**payload, "latent_cache": "offline"}).json()
+        assert blocked["status"] != "success", blocked
+        assert "latent_cache" in blocked["message"] and "online" in blocked["message"]
+        assert not captured
     preflight = client.post("/api/engines/kohaku-moss/preflight", json=payload).json()
     assert preflight["status"] == "success", preflight
     response = client.post("/api/run", json=payload).json()
