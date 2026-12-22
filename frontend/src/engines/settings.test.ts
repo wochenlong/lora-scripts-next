@@ -30,6 +30,9 @@ it("hydrates server authority, serializes patches, and merges against current pr
   const api = await setup()
   await api.loadEngineSettings()
   expect(api.readEnginePrefs().defaultEngine).toBe("musubi")
+  const legacy = { krea2: { engine: "musubi", target: "lora" } }
+  expect(api.normalizeEnginePrefs({ lastByModel: legacy }).lastModel).toBe("krea2")
+  expect(api.normalizeEnginePrefs({ lastByModel: { ...legacy, flux: legacy.krea2 } }).lastModel).toBeUndefined()
   await Promise.all([
     api.rememberSelection("anima", "anima-fast", "lora"),
     api.writeEnginePrefs({ defaultEngine: "kohya" }),
@@ -37,7 +40,7 @@ it("hydrates server authority, serializes patches, and merges against current pr
     api.saveEngineOrder(["kohya", "musubi"]),
   ])
   expect(requests.map((r) => r.revision)).toEqual([4, 5, 6, 7])
-  expect(api.readEnginePrefs()).toMatchObject({ defaultEngine: "kohya", lastByModel: {
+  expect(api.readEnginePrefs()).toMatchObject({ defaultEngine: "kohya", lastModel: "flux", lastByModel: {
     anima: { engine: "anima-fast", target: "lora" }, flux: { engine: "musubi", target: "lora" },
   } })
   expect(localStorage.getItem("nt.training.enginePrefs")).toBe('{"defaultEngine":"ai-toolkit"}')

@@ -112,11 +112,13 @@ def test_model_download_accepts_a_valid_gguf_payload(tmp_path):
     assert service.status()["state"] == "ready"
 
 
-def test_runtime_download_extracts_llama_server_from_windows_zip(tmp_path):
+def test_runtime_download_extracts_llama_server_from_windows_zip(tmp_path, monkeypatch):
+    monkeypatch.setattr("mikazuki.tag_translation.local_model_service.platform.system", lambda: "Windows")
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w") as output:
         output.writestr("llama-b11327/bin/llama-server.exe", b"x" * 2048)
     service = LocalModelService(tmp_path, Config())
+    service.runtime_executable = service.runtime_root / "llama-server.exe"
     service.session_factory = FakeSessionFactory(archive.getvalue())
     asyncio.run(service._download_runtime())
     assert service.runtime_executable.exists()

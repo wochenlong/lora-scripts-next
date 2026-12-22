@@ -44,6 +44,7 @@ class UpdateTests(unittest.TestCase):
             shutil.copyfile(out / "app.zip", test)
             with zipfile.ZipFile(test, "a") as z:
                 z.writestr("frontend/dist/assets/new.js", "new")
+                z.writestr("frontend/dist/assets/edited.js", "stock")
             sha = hashlib.sha256(test.read_bytes()).hexdigest().upper()
             test.rename(versions / (sha + ".zip"))
             candidate = "v99.0.0 " + sha
@@ -85,13 +86,24 @@ class UpdateTests(unittest.TestCase):
                 start()
                 self.assertEqual(lines()[0], candidate)
                 self.assertEqual(added.read_text(), "new")
-                if action == "--rollback":
+                recovery = versions / (sha + ".recovery")
+                self.assertTrue(recovery.exists())
+                edited = added.with_name("edited.js")
+                edited.write_text("local")
+                unrelated = added.with_name("user.js")
+                unrelated.write_text("personal")
+                if action == "--repair":
                     archive.write_bytes(b"corrupt")
                 else:
                     archive.unlink(missing_ok=True)
                 sample.write_bytes(b"damaged")
                 start(action)
                 self.assertEqual(lines(), [base, "", "", ""])
+                self.assertFalse(added.exists(), "obsolete asset survived recovery")
+                self.assertFalse(recovery.exists())
+                self.assertEqual(edited.read_text(), "local")
+                self.assertEqual(unrelated.read_text(), "personal")
+                edited.unlink()
                 self.assertEqual(sample.read_bytes(), original)
                 self.assertEqual(config.read_text(), "# user edits")
                 self.assertEqual(model.read_text(), "keep")

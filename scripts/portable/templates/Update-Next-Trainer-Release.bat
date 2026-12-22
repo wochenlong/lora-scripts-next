@@ -3,7 +3,10 @@ chcp 65001 >nul 2>&1
 setlocal EnableDelayedExpansion
 title Update Next-Trainer from Release
 set "PORTABLE_ROOT=%~dp0"
-for %%I in ("%~dp0.") do set "PORTABLE_ROOT_PS=%%~fI"
+if not exist "%PORTABLE_ROOT%Next-Trainer\" if exist "%~dp0..\Next-Trainer\" (
+    for %%I in ("%~dp0..") do set "PORTABLE_ROOT=%%~fI\"
+)
+for %%I in ("%PORTABLE_ROOT%.") do set "PORTABLE_ROOT_PS=%%~fI"
 set "PROJECT_DIR=%PORTABLE_ROOT%Next-Trainer"
 
 if /I not "%~1"=="--no-bootstrap" (
@@ -19,7 +22,11 @@ if /I not "%~1"=="--no-bootstrap" (
         )
     )
 )
-if /I "%~1"=="--no-bootstrap" shift
+if /I "%~1"=="--no-bootstrap" (
+    rem Older bootstrap manifests do not know about desktop_migration.py.
+    if not exist "%PROJECT_DIR%\scripts\portable\desktop_migration.py" call :bootstrap_updater_scripts
+    shift /1
+)
 
 echo ========================================
 echo   Next-Trainer Release Update

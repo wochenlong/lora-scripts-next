@@ -37,5 +37,8 @@ if exist "%SRC_UPDATE_REL%" (
 )
 
 echo.
+if defined UPDATE_BRANCH if defined PROJECT_DIR if exist "%~dp0desktop_migration.py" if exist "%PORTABLE_ROOT%python_embeded\python.exe" (
+    "%PORTABLE_ROOT%python_embeded\python.exe" -I "%~dp0desktop_migration.py" offer
+)
 echo  Done. Root launchers now match Next-Trainer\ (for old 7z without scripts\portable\).
 if /I not "%~1"=="--nopause" pause

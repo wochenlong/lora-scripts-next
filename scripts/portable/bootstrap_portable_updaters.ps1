@@ -1,7 +1,8 @@
 ﻿param(
     [Parameter(Mandatory = $true)]
     [string]$PortableRoot,
-    [switch]$SkipDownload
+    [switch]$SkipDownload,
+    [switch]$LegacyHandoff
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,8 +37,14 @@ if ($localUpdater -and $localUpdater -ne "unknown") {
 }
 
 function Get-FileSha256([string]$Path) {
-    if (-not (Test-Path $Path)) { return "" }
-    return (Get-FileHash -Path $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if (-not (Test-Path -LiteralPath $Path)) { return "" }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try {
+            return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace("-", "").ToLowerInvariant()
+        } finally { $stream.Dispose() }
+    } finally { $sha.Dispose() }
 }
 
 if (-not $SkipDownload) {
@@ -45,7 +52,15 @@ if (-not $SkipDownload) {
     $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("next-trainer-updater-bootstrap-" + [guid]::NewGuid().ToString("n"))
     New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
     try {
-        foreach ($item in (Get-PortableUpdaterManifest)) {
+        $items = @(Get-PortableUpdaterManifest)
+        # 2026 packages dispatch 检查更新.bat through tools instead of the root.
+        foreach ($name in @('Update-Next-Trainer.bat', 'Update-Next-Trainer-Release.bat')) {
+            # cmd resumes the old batch by byte offset after the handoff.
+            if (-not $LegacyHandoff -and (Test-Path -LiteralPath (Join-Path $PortableRoot "tools\$name"))) {
+                $items += @{ Src = "build-scripts/templates/$name"; Dest = "tools/$name" }
+            }
+        }
+        foreach ($item in $items) {
             $dest = Join-Path $PortableRoot ($item.Dest -replace '/', '\')
             if ($item.OnlyIfMissing -and (Test-Path -LiteralPath $dest)) { continue }
             $tempFile = Join-Path $tempRoot (($item.Src -replace '[/\\]', '_'))

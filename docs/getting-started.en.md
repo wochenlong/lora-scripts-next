@@ -6,7 +6,7 @@
 
 The 3.1.0 source release is on `main`. The published portable release is still **v3.0.0** and does not include the 3.1.0 updates. Check [Releases](https://github.com/wochenlong/lora-scripts-next/releases) for 3.1.0 archive availability.
 
-The [Windows desktop preview](windows-desktop.md) is on dev. A standalone WPF executable has not yet been released. The instructions below cover the published portable archives.
+The [Windows desktop preview](windows-desktop.md) is on dev. [Download the standalone WPF preview](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe). The instructions below cover the published portable archives.
 
 ## Windows Portable
 

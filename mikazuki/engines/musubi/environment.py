@@ -257,7 +257,27 @@ def _emit_progress(progress: ProgressFn | None, phase: str, message: str, percen
         pass
 
 
-def _run_streaming_once(command: list[str], cwd: Path, log: LogFn, env: dict[str, str] | None = None) -> None:
+def _report_writes(pid: int, stop: threading.Event, progress: ProgressFn, log: LogFn) -> None:
+    """uv writes unpacked files. These counts are not network bytes or a completion ratio."""
+    try:
+        import psutil
+        process = psutil.Process(pid)
+        ticks = 0
+        while not stop.wait(5):
+            mib = process.io_counters().write_bytes // (1024 * 1024)
+            message = f"Installer wrote {mib} MiB including extraction"
+            _emit_progress(progress, "dependencies", message, indeterminate=True, written_mib=mib)
+            if ticks % 6 == 0:
+                _append(log, "[install] " + message)
+            ticks += 1
+    except (ImportError, OSError, AttributeError):
+        return
+    except psutil.Error:
+        return  # Process exited or counters unavailable.
+
+
+def _run_streaming_once(command: list[str], cwd: Path, log: LogFn, env: dict[str, str] | None = None,
+                        progress: ProgressFn | None = None) -> None:
     _append(log, "[cmd] " + redact(" ".join(command)))
     merged_env = os.environ.copy()
     if env:
@@ -288,19 +308,30 @@ def _run_streaming_once(command: list[str], cwd: Path, log: LogFn, env: dict[str
         bufsize=1,
     )
     assert completed.stdout is not None
-    for line in iter(completed.stdout.readline, ""):
-        _append(log, line.rstrip("\r\n"))
-    returncode = completed.wait()
+    stop = threading.Event()
+    reporter = None
+    if progress:
+        reporter = threading.Thread(target=_report_writes, args=(completed.pid, stop, progress, log), daemon=True)
+        reporter.start()
+    try:
+        for line in iter(completed.stdout.readline, ""):
+            _append(log, line.rstrip("\r\n"))
+        returncode = completed.wait()
+    finally:
+        stop.set()
+        if reporter:
+            reporter.join()
     _append(log, f"[exit] returncode={returncode}")
     if returncode != 0:
         raise subprocess.CalledProcessError(returncode, command)
 
 
-def _run_streaming(command: list[str], cwd: Path, log: LogFn, env: dict[str, str] | None = None, retries: int = 0) -> None:
+def _run_streaming(command: list[str], cwd: Path, log: LogFn, env: dict[str, str] | None = None, retries: int = 0,
+                   progress: ProgressFn | None = None) -> None:
     attempt = 0
     while True:
         try:
-            _run_streaming_once(command, cwd, log, env)
+            _run_streaming_once(command, cwd, log, env, progress)
             return
         except subprocess.CalledProcessError:
             attempt += 1
@@ -435,7 +466,7 @@ def install_environment(
         _append(log, f"[skip] musubi venv exists: {plan.venv_python}")
 
     facts["phase"] = "dependencies"
-    _emit_progress(progress, "dependencies", "Installing musubi-tuner Python dependencies")
+    _emit_progress(progress, "dependencies", "Installing musubi-tuner Python dependencies", indeterminate=True)
     write_install_state(plan.layout, STATE_INSTALLING, facts, "installing musubi-tuner dependencies")
     from mikazuki.engines.install_routes import run_install
     sources = plan.download_sources
@@ -462,7 +493,7 @@ def install_environment(
             *MUSUBI_EXTRA_PIP_TARGETS,
         ],
         process_env,
-        lambda cmd: _run_streaming(cmd, plan.project_root, log, env=process_env, retries=retries),
+        lambda cmd: _run_streaming(cmd, plan.project_root, log, env=process_env, retries=retries, progress=progress),
         lambda line: _append(log, line), auto_pip=auto_pip, auto_torch=auto_torch,
     )
 
