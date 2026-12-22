@@ -268,6 +268,11 @@ export const enginesApi = {
       return { alreadyReady: result.already_ready, taskId: result.task_id, logStream: result.log_stream,
         progressStream: result.progress_stream, status: result.status ? fromDiffSynth(result.status) : undefined }
     }
+    if (id === "kohya") {
+      const result = await kohyaApi.reinstall()
+      return { alreadyReady: result.already_ready, taskId: result.task_id, logStream: result.log_stream,
+        progressStream: result.progress_stream, status: result.status ? fromKohya(result.status) : undefined }
+    }
     // Other engines: reinstall currently aliases force-repair.
     return this.repair(id)
   },

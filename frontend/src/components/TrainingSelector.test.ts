@@ -10,6 +10,7 @@ afterEach(() => { vi.restoreAllMocks() })
 
 function mountSelector(props: { model?: TrainingModel; engine?: TrainingEngine; target?: TrainingTarget } = {}) {
   return mount(TrainingSelector, {
+    attachTo: document.body,
     props: {
       model: props.model ?? "anima",
       engine: props.engine ?? "kohya",
@@ -25,14 +26,24 @@ function mountSelector(props: { model?: TrainingModel; engine?: TrainingEngine; 
         },
         ElOption: {
           props: ["value", "label"],
-          template: `<option :value="value"><slot>{{ label }}</slot></option>`,
+          template: `<option :value="value" :label="label"><slot>{{ label }}</slot></option>`,
         },
       },
     },
   })
 }
 
-it("keeps one model hint visible and hides use-case tips until asked", async () => {
+it("keeps recommendations in the dropdown and only the model name in the selection", async () => {
+  vi.spyOn(enginesApi, "list").mockResolvedValue([])
+  const wrapper = mountSelector()
+  await flushPromises()
+  const option = wrapper.get('option[value="anima"]')
+  expect(option.attributes("label")).toBe("Anima DiT")
+  expect(option.get(".model-option-tag").text()).toBe("二次元首选")
+  wrapper.unmount()
+})
+
+it("reveals model hints and use-case tips on demand", async () => {
   vi.spyOn(enginesApi, "list").mockResolvedValue([
     { id: "kohya", state: "ready", featureEnabled: true },
     { id: "anima-fast", state: "ready", featureEnabled: true },
@@ -40,6 +51,7 @@ it("keeps one model hint visible and hides use-case tips until asked", async () 
   const wrapper = mountSelector({ engine: "anima-fast" })
   await flushPromises()
 
+  expect(wrapper.get('[data-testid="model-use-hint"]').isVisible()).toBe(false)
   expect(wrapper.get('[data-testid="model-use-hint"]').text()).toContain("二次元")
   expect(wrapper.get('[data-testid="model-guide-toggle"]').text()).toBe("不会选？")
   expect(wrapper.findAll('[data-testid="model-guide-panel"]')).toHaveLength(0)
@@ -47,6 +59,7 @@ it("keeps one model hint visible and hides use-case tips until asked", async () 
   expect(wrapper.findAll('[data-testid="engine-select"]')).toHaveLength(1)
 
   await wrapper.get('[data-testid="model-guide-toggle"]').trigger("click")
+  expect(wrapper.get('[data-testid="model-use-hint"]').isVisible()).toBe(true)
   const panel = wrapper.get('[data-testid="model-guide-panel"]')
   expect(panel.text()).toContain("通用写实")
   await panel.findAll("button")[1].trigger("click")
@@ -88,9 +101,9 @@ it("lists only supported engines with green/red dots, and sinks unsupported outs
   expect(dots[0].attributes("data-status")).toBe("ready")
   expect(dots[1].attributes("data-status")).toBe("needs-install")
 
-  const legend = wrapper.get('[data-testid="engine-legend"]')
-  expect(legend.text()).toContain("已安装")
-  expect(legend.text()).toContain("未下载")
+  await wrapper.get('[data-testid="model-guide-toggle"]').trigger("click")
+  expect(wrapper.get('[data-testid="engine-status"]').text()).toBe("已就绪")
+  expect(wrapper.get('.selector-guide-link[aria-pressed="true"]').text()).toContain("Anima DiT")
   expect(wrapper.findAll('[data-testid="engine-unsupported"]')).toHaveLength(0)
   wrapper.unmount()
 })

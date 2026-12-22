@@ -63,6 +63,9 @@ export const kohyaApi = {
     apiData<KohyaInstallResult>("/api/engines/kohya/install", { method: "POST", body: installBody(downloadSources) }),
   repair: (downloadSources?: DownloadSourcesPayload) =>
     apiData<KohyaInstallResult>("/api/engines/kohya/repair", { method: "POST", body: installBody(downloadSources) }),
+  reinstall: () => apiData<KohyaInstallResult>("/api/engines/kohya/repair", {
+    method: "POST", body: JSON.stringify({ dry_run: false, action: "full_reinstall" }),
+  }),
   uninstall: () => apiData<{ status?: KohyaStatus }>("/api/engines/kohya/uninstall", { method: "POST", body: "{}" }),
   upgrade: (downloadSources?: DownloadSourcesPayload) =>
     apiData<KohyaUpgradeResult>("/api/engines/kohya/upgrade", { method: "POST", body: installBody(downloadSources) }),

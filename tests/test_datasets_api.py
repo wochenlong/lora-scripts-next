@@ -100,7 +100,12 @@ def test_list_datasets_excludes_symlinked_directories(datasets_root, tmp_path):
     make_dataset(datasets_root, "real")
     outside = tmp_path / "outside"
     outside.mkdir()
-    (datasets_root / "linked").symlink_to(outside, target_is_directory=True)
+    try:
+        (datasets_root / "linked").symlink_to(outside, target_is_directory=True)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 1314:
+            pytest.skip("Windows symlink privilege unavailable")
+        raise
 
     client = TestClient(app)
     data = client.get("/api/datasets").json()["data"]
@@ -206,7 +211,12 @@ def test_resolve_dataset_dir_rejects_symlink_escape(datasets_root, tmp_path):
     datasets_root.mkdir(parents=True)
     outside = tmp_path / "outside"
     outside.mkdir()
-    (datasets_root / "link").symlink_to(outside, target_is_directory=True)
+    try:
+        (datasets_root / "link").symlink_to(outside, target_is_directory=True)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 1314:
+            pytest.skip("Windows symlink privilege unavailable")
+        raise
 
     with pytest.raises(HTTPException) as exc_info:
         resolve_dataset_dir(datasets_root.resolve(), "link")
@@ -228,3 +238,27 @@ def test_list_datasets_embeds_cached_overview_without_blocking(datasets_root):
     cached = second_list[0]["overview"]
     assert cached["state"] == "ready"
     assert cached["file_count"] == 1
+
+
+@pytest.mark.parametrize("endpoint", ["/api/datasets", "/api/datasets/root"])
+def test_clean_install_can_create_without_saving_root(tmp_path, monkeypatch, endpoint):
+    monkeypatch.delitem(app_config._stored, "datasets_root", raising=False)
+    monkeypatch.setattr(root_module, "REPO_ROOT", tmp_path)
+    client = TestClient(app)
+    assert client.get(endpoint).json()["data"]["exists"] is True
+    assert client.post("/api/datasets", json={"name": "first"}).status_code == 200
+    assert (tmp_path / "datasets" / "first").is_dir()
+
+
+def test_list_does_not_recreate_missing_custom_root(datasets_root):
+    assert TestClient(app).get("/api/datasets").json()["data"]["exists"] is False
+    assert not datasets_root.exists()
+
+
+def test_default_root_file_keeps_settings_available(tmp_path, monkeypatch):
+    monkeypatch.delitem(app_config._stored, "datasets_root", raising=False)
+    monkeypatch.setattr(root_module, "REPO_ROOT", tmp_path)
+    path = tmp_path / "datasets"
+    path.write_text("keep")
+    assert TestClient(app).get("/api/datasets").json()["data"]["exists"] is False
+    assert path.read_text() == "keep"

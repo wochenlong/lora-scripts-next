@@ -31,13 +31,18 @@ async def preflight(config):
 async def install(payload, force_install=False):
     rt = runtime()
     sources = resolve_download_sources(payload) or DownloadSources()
+    full_reinstall = force_install and payload.get("action") == "full_reinstall"
     if payload.get("dry_run", True):
-        return APIResponseSuccess(data={"plan": installation_plan(rt, sources)})
+        plan = installation_plan(rt, sources)
+        if force_install and not full_reinstall:
+            from .install_worker import repair_commands
+            plan = await asyncio.to_thread(repair_commands, rt, plan)
+        return APIResponseSuccess(data={"plan": plan})
     current = await asyncio.to_thread(read_status, rt)
     if not force_install and current["state"] == "ready":
         return APIResponseSuccess(data={"already_ready": True, "status": current})
     try:
-        return APIResponseSuccess(data=start_install(rt, sources, repair=force_install))
+        return APIResponseSuccess(data=start_install(rt, sources, repair=force_install, full_reinstall=full_reinstall))
     except ValueError as exc:
         return APIResponseFail(message=str(exc))
 

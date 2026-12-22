@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue"
-import { ElMessage } from "element-plus"
+import { ElMessage, ElTooltip } from "element-plus"
 import { useI18n } from "vue-i18n"
 import { schemasApi, type PickerFile } from "../api/schemas"
 import { datasetsApi, type DatasetEntry } from "../api/datasets"
@@ -98,8 +98,13 @@ function datasetStat(entry: DatasetEntry) {
 <template>
   <component :is="$slots['before-control'] ? 'div' : 'label'" class="schema-field" :class="{ 'has-error': error, 'schema-field--compact': compact }">
     <span class="field-text">
-      <span class="field-label"><code>{{ field.key }}</code><b v-if="field.required">{{ t("schemaForm.required") }}</b></span>
-      <span v-if="field.description" class="field-description">{{ field.description }}</span>
+      <span class="field-label">
+        <ElTooltip v-if="field.description" :content="field.description" placement="top-start" :show-after="250" popper-class="schema-help-popover" :trigger="['hover', 'focus']">
+          <code class="field-help-target" tabindex="0" :aria-description="field.description">{{ field.key }}</code>
+        </ElTooltip>
+        <code v-else>{{ field.key }}</code>
+        <b v-if="field.required">{{ t("schemaForm.required") }}</b>
+      </span>
     </span>
     <slot name="before-control" />
     <span class="field-control-wrap">

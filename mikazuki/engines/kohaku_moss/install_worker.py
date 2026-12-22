@@ -10,7 +10,9 @@ from pathlib import Path
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from mikazuki.engines.install_routes import run_install
 from mikazuki.download_sources import DownloadSources
+from mikazuki.engines.kohaku_moss import bundled
 from mikazuki.engines.kohaku_moss.environment import audit_environment, install_env
 from mikazuki.engines.kohaku_moss.extension_state import write_state
 from mikazuki.engines.kohaku_moss.manifest import UPSTREAM
@@ -32,6 +34,9 @@ def execute_plan(runtime, plan, task_id):
                     if path.exists():
                         shutil.rmtree(path)
             commands = [list(command) for command in plan["commands"]]
+            if commands and commands[0][0] != "git" and bundled.archive(runtime).is_file():
+                progress(0, "source")
+                bundled.unpack(runtime)
             if runtime.source.exists() and commands and commands[0][:2] == ["git", "clone"]:
                 if (runtime.source / ".git").is_dir():
                     commands[0] = ["git", "-C", str(runtime.source), "fetch", "origin", UPSTREAM["commit"]]
@@ -45,7 +50,12 @@ def execute_plan(runtime, plan, task_id):
                 if resolved_cmd and resolved_cmd[0] == "uv":
                     from mikazuki.engines.portable_venv import find_uv_executable
                     resolved_cmd[0] = find_uv_executable()
-                subprocess.run(resolved_cmd, cwd=runtime.project_root, env=install_env(runtime, sources), check=True)
+                env = install_env(runtime, sources)
+                run_install(
+                    resolved_cmd, env, lambda cmd: subprocess.run(cmd, cwd=runtime.project_root, env=env, check=True),
+                    lambda line: print(line, flush=True),
+                    auto_pip=not sources.pip_index_url, auto_torch=not sources.pytorch_index_url,
+                )
             write_state(runtime, "auditing", facts)
             progress(92, "审计 KohakuMossTrainer、LyCORIS 与 CUDA")
             audit = audit_environment(runtime)

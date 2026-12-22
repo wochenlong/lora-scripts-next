@@ -2,6 +2,8 @@
 
 面向 **Next Trainer 便携整合包**（归档名 `Next-Trainer-v*.7z`）用户的进阶说明。快速上手：下载 → 双击 `启动.bat` → 浏览器开练。
 
+> 本页介绍传统整合包。带播放键、内嵌训练工作区的同名程序请看 [Windows 桌面版指南](windows-desktop.md)。两者请分目录使用。
+
 ## 启动器（NextTrainer.exe）
 
 整合包根目录同时提供一个 **`NextTrainer.exe`**（C# NativeAOT，约 5 MB，无 .NET 运行时依赖）：

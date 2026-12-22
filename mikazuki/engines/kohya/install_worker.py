@@ -1,15 +1,72 @@
 """Task-owned installer supervisor; cancellation kills all uv/audit children."""
+import errno
 import json
-from pathlib import Path
+import os
+import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from mikazuki.engines.kohya.environment import install_env, audit_environment, audit_python
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from mikazuki.engines.install_routes import run_install
+from mikazuki.networking import redact
+from mikazuki.engines.kohya.environment import install_env, audit_environment, audit_python, process_env
 from mikazuki.engines.kohya.extension_state import write_state, fingerprint_facts
 from mikazuki.engines.kohya.resource import environment_lock
-from mikazuki.engines.kohya.settings import Runtime
+from mikazuki.engines.kohya.settings import PYTHON_VERSION, Runtime
+
+
+def interpreter_ok(executable, *, venv):
+    if not executable.is_file():
+        return False
+    # A timeout or access error is not evidence of corruption. Let the
+    # supervisor report it instead of clearing an unverified environment.
+    probe = (
+        "import sys; "
+        f"sys.exit(not (sys.version_info[:2] == {tuple(map(int, PYTHON_VERSION.split('.')))} "
+        f"and (sys.prefix != sys.base_prefix) == {venv}))"
+    )
+    try:
+        result = subprocess.run([str(executable), "-I", "-c", probe], env=process_env(),
+                                capture_output=True, timeout=30)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 193 or exc.errno == errno.ENOEXEC:  # Invalid executable
+            return False
+        raise
+    return result.returncode == 0
+
+
+def repair_commands(rt, commands):
+    """Diagnose under the worker lock, before running any destructive uv step."""
+    install_python, create_venv, *dependencies = commands
+    if interpreter_ok(rt.python, venv=True):
+        from mikazuki.engines.kohya.environment import compute_drift
+        audit = audit_environment(rt)
+        if "versions" in audit and not compute_drift(audit["versions"]):
+            # CUDA/device failures alone cannot be fixed by reinstalling Python.
+            return []
+        print("[repair] 保留 Python 和虚拟环境，增量检查并补齐依赖", flush=True)
+        # uv normally trusts dist-info even if a package's module was deleted.
+        # Reinstall only the identified direct dependency, never the whole stack.
+        missing = re.search(r"ModuleNotFoundError: No module named '([\w]+)", "\n".join(audit.get("errors", [])))
+        if missing:
+            module = missing.group(1)
+            package = {"open_clip": "open-clip-torch", "lycoris": "lycoris-lora", "cv2": "opencv-python"}.get(module, module)
+            for index, command in enumerate(dependencies):
+                if any(re.split(r"[=<>!~\[]", arg, 1)[0] == package for arg in command):
+                    dependencies[index] = [*command, "--reinstall-package", package]
+                    break
+        return dependencies
+
+    relative = "python.exe" if os.name == "nt" else "bin/python3"
+    candidates = rt.python_install_dir.glob(f"cpython-{PYTHON_VERSION}.*/{relative}")
+    if any(interpreter_ok(path, venv=False) for path in candidates):
+        print("[repair] 保留独立 Python，仅重建损坏或缺失的虚拟环境", flush=True)
+        return [create_venv, *dependencies]
+    print("[repair] 未找到可用的独立 Python，恢复解释器后重建虚拟环境", flush=True)
+    return [[*install_python, "--reinstall"], create_venv, *dependencies]
 
 
 def main():
@@ -19,19 +76,27 @@ def main():
     target = plan.get('target', 'standalone')
     with environment_lock(rt.root):
         try:
-            if plan['repair'] and target == 'standalone':
-                for path in (rt.root / '.venv', rt.python_install_dir):
-                    if path.exists():
-                        shutil.rmtree(path)
             commands = plan['commands']
+            if plan['repair'] and target == 'standalone':
+                if plan.get('full_reinstall') is True:
+                    for path in (rt.root / '.venv', rt.python_install_dir):
+                        if path.exists():
+                            shutil.rmtree(path)
+                else:
+                    commands = repair_commands(rt, commands)
             for index, command in enumerate(commands):
-                print('[mikazuki-progress] ' + json.dumps({"percent": int(index * 90 / len(commands)), "message": " ".join(command)}, ensure_ascii=False), flush=True)
-                print('[install] ' + ' '.join(command), flush=True)
+                print('[mikazuki-progress] ' + json.dumps({"percent": int(index * 90 / len(commands)), "message": redact(" ".join(command))}, ensure_ascii=False), flush=True)
+                print('[install] ' + redact(' '.join(command)), flush=True)
                 resolved_cmd = list(command)
                 if resolved_cmd and resolved_cmd[0] == 'uv':
                     from mikazuki.engines.portable_venv import find_uv_executable
                     resolved_cmd[0] = find_uv_executable()
-                subprocess.run(resolved_cmd, env=install_env(rt), check=True)
+                env = install_env(rt)
+                run_install(
+                    resolved_cmd, env, lambda cmd: subprocess.run(cmd, env=env, check=True),
+                    lambda line: print(line, flush=True),
+                    auto_pip=plan.get("auto_pip", False), auto_torch=plan.get("auto_torch", False),
+                )
             # A main-env upgrade must not write the standalone state file; the
             # GUI-side in-memory marker handles the transition and the next
             # status read re-audits the main env.

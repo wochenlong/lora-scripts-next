@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { kindLabelKey, isMaintenanceTask } from "../utils/taskKind"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { ElMessage, ElMessageBox } from "element-plus"
@@ -297,23 +298,6 @@ watch(activeTab, (tab) => {
 const selected = computed(() => allGroups.value.find((group) => group.key === selectedId.value)?.representative)
 const selectedIsMaintenance = computed(() => (selected.value ? isMaintenanceTask(selected.value) : false))
 
-const KIND_LABEL_KEYS: Record<string, string> = {
-  musubi_install: "tasks.kind.musubiInstall",
-  moss_install: "tasks.kind.mossInstall",
-  anima_fast_install: "tasks.kind.animaFastInstall",
-  ai_toolkit_install: "tasks.kind.aiToolkitInstall",
-  assets_download: "tasks.kind.assetsDownload",
-}
-
-function kindLabelKey(task: TrainingTask): string {
-  const kind = task.metadata.kind
-  return typeof kind === "string" ? (KIND_LABEL_KEYS[kind] ?? "") : ""
-}
-
-/** Install/download tasks never produce training insights. */
-function isMaintenanceTask(task: TrainingTask): boolean {
-  return task.lane === "maintenance" || Boolean(kindLabelKey(task))
-}
 
 /**
  * Insights (previews/loss) are resolved by scanning output/logging dirs with an
@@ -349,7 +333,11 @@ async function copyOutputDir(task: TrainingTask) {
 }
 
 function taskDetail(task: TrainingTask) {
-  return String(task.metadata.config_path || task.metadata.command || t("tasks.noDetail"))
+  if (task.metadata.kind === "dataset_caption") return t("tasks.detail.captionProgress", {
+    current: task.metadata.caption_current || 0, total: task.metadata.caption_total || 0,
+    succeeded: task.metadata.caption_succeeded || 0, failed: task.metadata.caption_failed || 0,
+  })
+  return String(task.metadata.config_path || task.metadata.command || (kindLabelKey(task) ? taskName(task) : t("tasks.noDetail")))
 }
 
 const selectedError = computed(() => {
@@ -419,14 +407,15 @@ watch(() => selected.value?.status, (status, previous) => {
 })
 
 async function terminate(task: TrainingTask) {
+  const caption = task.metadata.kind === "dataset_caption"
   try {
-    await ElMessageBox.confirm(t("tasks.terminate.confirm", { id: task.id }), t("tasks.terminate.title"), {
-      confirmButtonText: t("tasks.terminate.confirmButton"),
+    await ElMessageBox.confirm(t(caption ? "tasks.detail.captionCancelConfirm" : "tasks.terminate.confirm", { id: task.id }), t(caption ? "tasks.detail.captionCancelTitle" : "tasks.terminate.title"), {
+      confirmButtonText: t(caption ? "tasks.detail.captionCancelTitle" : "tasks.terminate.confirmButton"),
       cancelButtonText: t("tasks.terminate.cancel"),
       type: "warning",
     })
     await store.terminate(task.id)
-    ElMessage.success(t("tasks.terminate.success"))
+    ElMessage.success(t(caption ? "tagger.msg.cancelRequested" : "tasks.terminate.success"))
   } catch (caught) {
     if (caught !== "cancel" && caught !== "close") {
       ElMessage.error(caught instanceof Error ? caught.message : t("tasks.terminate.fail"))
@@ -769,7 +758,7 @@ async function moveToFront(task: TrainingTask) {
 
 async function retry(task: TrainingTask) {
   try {
-    await ElMessageBox.confirm(t("tasks.retryTask.confirm", { id: task.id }), t("tasks.retryTask.title"), {
+    await ElMessageBox.confirm(task.metadata.kind === "dataset_caption" ? t("tasks.detail.captionRetryConfirm") : t("tasks.retryTask.confirm", { id: task.id }), t("tasks.retryTask.title"), {
       confirmButtonText: t("tasks.retryTask.confirmButton"),
       cancelButtonText: t("tasks.terminate.cancel"),
       type: "warning",
@@ -891,7 +880,7 @@ onBeforeUnmount(() => {
             <button v-else-if="isHeld(selected)" class="primary-action" :disabled="actionBusyId === selected.id" @click="resume(selected)">{{ actionBusyId === selected.id ? t("tasks.detail.starting") : t("tasks.detail.resume") }}</button>
             <button v-else-if="selected.status === 'QUEUED'" class="danger-action" :disabled="terminatingId === selected.id" @click="dequeue(selected)">{{ terminatingId === selected.id ? t("tasks.detail.stopping") : t("tasks.detail.dequeue") }}</button>
             <button v-if="selected.status === 'QUEUED'" class="secondary-action" :disabled="actionBusyId === selected.id" @click="moveToFront(selected)">{{ t("tasks.detail.moveToFront") }}</button>
-            <button v-if="isTerminal(selected) && !selectedIsMaintenance" class="secondary-action" :disabled="actionBusyId === selected.id" @click="retry(selected)">{{ actionBusyId === selected.id ? t("tasks.detail.retrying") : t("tasks.detail.retry") }}</button>
+            <button v-if="isTerminal(selected) && (!selectedIsMaintenance || (selected.metadata.kind === 'dataset_caption' && Number(selected.metadata.caption_failed) > 0))" class="secondary-action" :disabled="actionBusyId === selected.id" @click="retry(selected)">{{ actionBusyId === selected.id ? t("tasks.detail.retrying") : selected.metadata.kind === 'dataset_caption' ? t('tagger.caption.retryFailed') : t("tasks.detail.retry") }}</button>
             <button v-if="isTerminal(selected)" class="danger-action" :disabled="actionBusyId === selected.id" @click="removeTask(selected)">{{ t("tasks.detail.delete") }}</button>
           </div>
         </header>
@@ -917,6 +906,7 @@ onBeforeUnmount(() => {
           <pre v-if="selectedErrorLines.length" class="log-lines">{{ selectedErrorLines.join("\n") }}</pre>
         </section>
         <div class="task-detail-actions">
+          <RouterLink v-if="selected.metadata.kind === 'dataset_caption'" class="ghost-button" :to="{ path: '/dataset/tagger', query: { job_id: selected.id } }">{{ t('tasks.detail.captionReport') }}</RouterLink>
           <a class="ghost-button" :href="`/train-log?task_id=${encodeURIComponent(selected.id)}`" target="_blank" rel="noreferrer">{{ t("tasks.detail.viewLog") }}</a>
           <RouterLink v-if="selected.status !== 'QUEUED' && !selectedIsMaintenance" class="ghost-button" to="/tensorboard.html?from=tasks">{{ t("tasks.detail.tensorboard") }}</RouterLink>
           <button v-if="isTerminal(selected) && !selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="importToTraining(selected)">{{ t("tasks.detail.importTrain") }}</button>

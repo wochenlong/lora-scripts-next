@@ -131,6 +131,7 @@
 
 .content-hero img.about-logo {
   width: min(180px, 28vw);
+  height: auto;
 }
 
 .content-hero h1 {

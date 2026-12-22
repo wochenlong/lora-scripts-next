@@ -15,6 +15,8 @@
 </p>
 
 
+> **Windows desktop preview on dev** — Train in the launcher window, choose an engine by model, switch versions, and repair dependencies. [Download v3.4.0 preview for Windows x64](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe) · [Desktop guide (Chinese)](docs/windows-desktop.md) · [Build instructions](launcher-preview/portable/README.md)
+
 ## MOSS-Image training showcase
 
 A **100-step style LoRA test** by [KohakuBlueleaf](https://github.com/KohakuBlueleaf), trained with their [KohakuMossTrainer](https://github.com/KohakuBlueleaf/KohakuMossTrainer). The top row shows the base model; the bottom row shows the LoRA results. Shared with the author's permission as a MOSS-Image training example; these results were produced with KohakuMossTrainer (also available as an optional engine in the current source version).
@@ -118,3 +120,5 @@ The illustrations above are conceptual; their artwork is not a benchmark or a sa
 ---
 
 [Documentation](docs/README.md) · [Report an issue](https://github.com/wochenlong/lora-scripts-next/issues) · [Credits](docs/credits.md) · [Contributors](CONTRIBUTORS.md)
+
+Natural language captioning and shared LLM management support remote vision APIs, local Qwen3.5-2B and whole-caption translation. See the [usage guide](docs/natural-language-captioning-usage.md). Portable packages include the Chinese Tag dictionary.

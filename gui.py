@@ -180,7 +180,45 @@ def launch():
             )
         else:
             log.info("Train monitor disabled by startup settings or port conflict policy")
-        uvicorn.run("mikazuki.app:app", host=args.host, port=args.port, log_level="error", reload=args.dev)
+        if os.environ.get("NEXT_TRAINER_DESKTOP_SERVICE") == "1" and not args.dev:
+            from pathlib import Path
+            import psutil
+            from mikazuki.tasks import tm
+
+            request = Path(__file__).with_name(f".stop-{os.getpid()}")
+            process = psutil.Process()
+
+            class DesktopServer(uvicorn.Server):
+                async def on_tick(self, counter):
+                    if await super().on_tick(counter):
+                        return True
+                    if counter % 5 or not request.exists():
+                        return False
+                    # Run on the ASGI loop so new requests cannot start between
+                    # checking the queues and committing to graceful shutdown.
+                    if self.server_state.tasks or self.server_state.connections:
+                        return False
+                    if any(t["status"] in {"CREATED", "RUNNING", "QUEUED"} for t in tm.dump()):
+                        return False
+                    try:
+                        from mikazuki.llm import runtime as llm_runtime
+                        from mikazuki.tagger.caption_job import caption_job_manager
+                        service = llm_runtime._local_vision_service
+                        if service is not None and caption_job_manager.is_busy():
+                            return False
+                        idle_pid = service.idle_runtime_pid() if service is not None else None
+                        if any(child.pid != idle_pid and child.name().lower() != "conhost.exe"
+                               for child in process.children()):
+                            return False
+                        request.unlink()
+                    except (OSError, psutil.Error):
+                        return False
+                    return True
+
+            DesktopServer(uvicorn.Config("mikazuki.app:app", host=args.host, port=args.port,
+                                         log_level="error")).run()
+        else:
+            uvicorn.run("mikazuki.app:app", host=args.host, port=args.port, log_level="error", reload=args.dev)
     finally:
         stop_child_processes(child_processes)
 

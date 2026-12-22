@@ -91,7 +91,7 @@ class TrashEmptyRequest(BaseModel):
 
 
 def root_payload() -> dict:
-    root = get_datasets_root()
+    root = get_datasets_root(initialize_default=True)
     return {
         "root": normalize_path(root),
         "default": DEFAULT_DATASETS_ROOT,
@@ -117,7 +117,7 @@ async def update_root(req: RootUpdateRequest):
 
 @router.get("/datasets")
 async def list_all():
-    root = get_datasets_root()
+    root = get_datasets_root(initialize_default=True)
     in_use = datasets_in_use(root)
     datasets = []
     for item in list_datasets(root):

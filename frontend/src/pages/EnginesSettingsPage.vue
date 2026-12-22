@@ -246,7 +246,7 @@ async function install(engineId: TrainingEngine, mode: "install" | "repair" | "r
   try {
     const confirmKey =
       mode === "reinstall"
-        ? "settings.engines.confirm.reinstall"
+        ? (engineId === "kohya" ? "settings.engines.confirm.kohyaReinstall" : "settings.engines.confirm.reinstall")
         : mode === "repair"
           ? "settings.engines.confirm.repair"
           : mode === "upgrade"

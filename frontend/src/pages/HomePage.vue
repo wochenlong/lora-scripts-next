@@ -1,42 +1,22 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { onBeforeUnmount, onMounted, ref } from "vue"
+import { Right, TopRight } from "@element-plus/icons-vue"
 import { useI18n } from "vue-i18n"
-import qwenPoster from "../assets/qwen-image-21-poster-16-9.png"
 
 const { t } = useI18n()
 
-const portals = computed(() => [
-  { title: t("home.portals.training.title"), text: t("home.portals.training.text"), to: "/training", tone: "blue" },
-  { title: t("home.portals.dataset.title"), text: t("home.portals.dataset.text"), to: "/dataset", tone: "violet" },
-  { title: t("home.portals.tasks.title"), text: t("home.portals.tasks.text"), to: "/tasks", tone: "cyan" },
-] as const)
-
-const slides = computed(() => [
-  {
-    id: "qwen-image-21",
-    kind: "training-poster" as const,
-    src: qwenPoster,
-    href: "https://github.com/wochenlong/lora-scripts-next/blob/main/docs/diffsynth.md",
-    alt: "Qwen-Image-2.1 训练支持",
-  },
-  { id: "intro", kind: "intro" as const },
-  {
-    id: "modelscope",
-    kind: "promo" as const,
-    href: "https://www.modelscope.cn/models",
-    eyebrow: t("home.sponsor.modelscope.eyebrow"),
-    title: t("home.sponsor.modelscope.title"),
-    text: t("home.sponsor.modelscope.text"),
-    cta: t("home.sponsor.modelscope.cta"),
-  },
-])
+const slides = [
+  { id: "launcher", label: "Next Trainer", to: "/training" },
+  { id: "release", label: "Release Notes", to: "/settings/about#release-notes" },
+  { id: "modelscope", label: "ModelScope", href: "https://www.modelscope.cn/models" },
+] as const
 
 const active = ref(0)
 const paused = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 
 function go(index: number) {
-  const total = slides.value.length
+  const total = slides.length
   if (total <= 0) return
   active.value = ((index % total) + total) % total
 }
@@ -51,7 +31,7 @@ function prev() {
 
 function startAutoplay() {
   stopAutoplay()
-  if (slides.value.length < 2) return
+  if (slides.length < 2) return
   timer = setInterval(() => {
     if (!paused.value) next()
   }, 7000)
@@ -71,50 +51,74 @@ onBeforeUnmount(stopAutoplay)
 <template>
   <div class="home-page">
     <section
-      class="hero-carousel"
+      class="home-showcase"
       :aria-label="t('home.carouselAria')"
       @mouseenter="paused = true"
       @mouseleave="paused = false"
       @focusin="paused = true"
       @focusout="paused = false"
     >
-      <div class="hero-track" :style="{ transform: `translateX(-${active * 100}%)` }">
-        <article v-for="slide in slides" :key="slide.id" class="hero-slide" :data-kind="slide.kind">
-          <template v-if="slide.kind === 'intro'">
-            <div class="hero">
-              <div class="hero-copy">
-                <span class="eyebrow">FUTURE ✦ AGENT ✦ LOCAL</span>
-                <h1>{{ t("home.heroTitle") }}</h1>
-                <p>{{ t("home.heroSubtitle") }}</p>
-                <div class="hero-actions">
-                  <RouterLink class="primary-action" to="/training">{{ t("home.startTraining") }}</RouterLink>
-                  <RouterLink class="secondary-action" to="/help/guide.html">{{ t("home.readGuide") }}</RouterLink>
+      <div class="hero-carousel">
+        <div class="hero-track" :style="{ transform: `translateX(-${active * 100}%)` }">
+          <article
+            v-for="(slide, index) in slides"
+            :key="slide.id"
+            class="hero-slide"
+            :data-kind="slide.id"
+            :inert="active !== index"
+          >
+            <div class="hero-copy">
+              <span class="hero-label">{{ slide.label }}</span>
+              <h1>{{ t(`home.${slide.id}.title`) }}</h1>
+              <p>{{ t(`home.${slide.id}.text`) }}</p>
+              <RouterLink v-if="'to' in slide" class="hero-link" :to="slide.to">
+                {{ t(`home.${slide.id}.cta`) }} <Right aria-hidden="true" />
+              </RouterLink>
+              <a v-else class="hero-link" :href="slide.href" target="_blank" rel="noopener noreferrer">
+                {{ t("home.modelscope.cta") }} <TopRight aria-hidden="true" />
+              </a>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <div class="hero-orbit" />
+              <div v-if="slide.id === 'launcher'" class="mini-window">
+                <div class="mini-titlebar"><span>☼</span><span>− &nbsp; ×</span></div>
+                <svg width="38" height="36" viewBox="0 0 38 36">
+                  <defs>
+                    <linearGradient id="hero-n" x2="0.72" y2="1">
+                      <stop stop-color="#f77da3" />
+                      <stop offset="1" stop-color="#9969ae" />
+                    </linearGradient>
+                  </defs>
+                  <path fill="url(#hero-n)" d="M0 36V6Q0 0 6 0H10L29 23V0H38V30Q38 36 32 36H28L9 13V36Z" />
+                </svg>
+                <strong>Next Trainer</strong>
+                <span class="mini-play">▶</span>
+              </div>
+              <div v-else-if="slide.id === 'release'" class="release-stack">
+                <div class="release-sheet">
+                  <svg viewBox="0 0 64 64" fill="currentColor">
+                    <path d="M26 5Q29 26 48 29Q29 32 26 54Q23 32 4 29Q23 26 26 5M51 2Q52 12 62 13Q52 15 51 24Q49 15 40 13Q49 12 51 2" />
+                  </svg>
+                  <i /><i /><i />
                 </div>
               </div>
-              <div class="hero-visual">
-                <div class="visual-grid" />
-                <div class="orbit orbit-one" />
-                <div class="orbit orbit-two" />
-                <img src="/assets/home-logo.webp" alt="Next Trainer" />
-              </div>
+              <svg v-else class="model-stack" viewBox="0 0 280 270">
+                <defs>
+                  <linearGradient id="slab" x2="1" y2=".5">
+                    <stop stop-color="#bdacf8" /><stop offset="1" stop-color="#7589d7" />
+                  </linearGradient>
+                  <path id="layer" d="M26 130Q15 123 28 116L129 65Q140 59 151 65L252 116Q265 123 254 130L151 183Q140 189 129 183Z" />
+                </defs>
+                <g stroke="white" stroke-width="1.5">
+                  <use href="#layer" y="58" fill="url(#slab)" />
+                  <use href="#layer" y="30" fill="#d2cafa" fill-opacity=".85" />
+                  <use href="#layer" fill="#f5f6ff" fill-opacity=".85" />
+                </g>
+                <path d="M140 28V118M110 90L140 120L170 90" stroke="url(#slab)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              </svg>
             </div>
-          </template>
-          <template v-else-if="slide.kind === 'promo'">
-            <a class="hero-promo" :href="slide.href" target="_blank" rel="noopener noreferrer">
-              <div class="hero-promo-copy">
-                <span class="eyebrow">{{ slide.eyebrow }}</span>
-                <h2>{{ slide.title }}</h2>
-                <p>{{ slide.text }}</p>
-                <span class="hero-promo-cta">{{ slide.cta }} →</span>
-              </div>
-            </a>
-          </template>
-          <template v-else>
-            <a class="hero-poster" :href="slide.href" target="_blank" rel="noopener noreferrer">
-              <img :src="slide.src" :alt="slide.alt" />
-            </a>
-          </template>
-        </article>
+          </article>
+        </div>
       </div>
 
       <div v-if="slides.length > 1" class="hero-controls">
@@ -134,27 +138,13 @@ onBeforeUnmount(stopAutoplay)
         <button type="button" class="hero-nav" :aria-label="t('home.carouselNext')" @click="next">›</button>
       </div>
     </section>
-
-    <nav class="portal-strip" :aria-label="t('home.portalAria')" data-layout="compact-v3">
-      <RouterLink v-for="(portal, index) in portals" :key="portal.to" :to="portal.to" class="portal-chip" :data-tone="portal.tone">
-        <span class="portal-index">0{{ index + 1 }}</span>
-        <span class="portal-title">{{ portal.title }}</span>
-        <span class="portal-go">{{ t("home.enter") }} →</span>
+    <footer class="home-credits">
+      <RouterLink to="/settings/about#acknowledgements">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M12 20.5 4 13C-2 7 6 0 12 6.5 18 0 26 7 20 13Z" stroke-linejoin="round" />
+        </svg>
+        {{ t("home.viewCredits") }}
       </RouterLink>
-    </nav>
-    <section class="status-strip">
-      <span><i class="status-dot" /> {{ t("home.status.local") }}</span>
-      <span>{{ t("home.status.vue") }}</span>
-      <span>{{ t("home.status.models") }}</span>
-    </section>
-    <p class="home-portable-tip">{{ t("home.portableAnimaTip") }}</p>
-    <p class="home-credit">
-      <i18n-t keypath="home.credit" tag="span" scope="global">
-        <template #about><RouterLink to="/settings/about">{{ t("settings.nav.about") }}</RouterLink></template>
-        <template #notice>
-          <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/NOTICE.md" target="_blank" rel="noreferrer">NOTICE.md</a>
-        </template>
-      </i18n-t>
-    </p>
+    </footer>
   </div>
 </template>

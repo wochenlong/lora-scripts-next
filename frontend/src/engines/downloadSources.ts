@@ -7,7 +7,7 @@ export type SourcePreset = "auto" | "official" | "china" | "custom"
 
 /** "auto" defers to the engine installer defaults (e.g. HF → hf-mirror.com). */
 export type PipChoice = "auto" | "official" | "tsinghua" | "aliyun" | "douban" | "custom"
-export type PytorchChoice = "auto" | "official" | "aliyun" | "tsinghua" | "bfsu" | "custom"
+export type PytorchChoice = "auto" | "official" | "nju" | "sjtu" | "aliyun" | "tsinghua" | "bfsu" | "custom"
 export type HfChoice = "auto" | "official" | "hf-mirror" | "modelscope" | "custom"
 /** GitHub clone/download URL prefixes (same pattern as portable updater). */
 export type GithubChoice = "auto" | "official" | "ghfast" | "ghproxy" | "custom"
@@ -44,6 +44,8 @@ export const PIP_URLS: Record<Exclude<PipChoice, "custom" | "auto">, string> = {
  */
 export const PYTORCH_URLS: Record<Exclude<PytorchChoice, "custom" | "auto">, string> = {
   official: "https://download.pytorch.org/whl",
+  nju: "https://mirrors.nju.edu.cn/pytorch/whl",
+  sjtu: "https://mirror.sjtu.edu.cn/pytorch-wheels",
   aliyun: "https://mirrors.aliyun.com/pytorch-wheels",
   tsinghua: "https://mirrors.tuna.tsinghua.edu.cn/pytorch-wheels",
   bfsu: "https://mirrors.bfsu.edu.cn/pytorch-wheels",
@@ -79,7 +81,7 @@ export function chinaDownloadSources(): DownloadSourcesPrefs {
   return {
     preset: "china",
     pip: { choice: "tsinghua", customUrl: "" },
-    pytorch: { choice: "aliyun", customUrl: "" },
+    pytorch: { choice: "nju", customUrl: "" },
     huggingface: { choice: "hf-mirror", customUrl: "" },
     github: { choice: "ghfast", customUrl: "" },
     proxy: { url: "" },
@@ -107,7 +109,7 @@ export function readDownloadSources(): DownloadSourcesPrefs {
       pytorch: {
         choice: asChoice(
           parsed.pytorch?.choice,
-          ["auto", "official", "aliyun", "tsinghua", "bfsu", "custom"] as const,
+          ["auto", "official", "nju", "sjtu", "aliyun", "tsinghua", "bfsu", "custom"] as const,
           "auto",
         ),
         customUrl: typeof parsed.pytorch?.customUrl === "string" ? parsed.pytorch.customUrl : "",
