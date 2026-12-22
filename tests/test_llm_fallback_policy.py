@@ -114,3 +114,17 @@ def test_retry_cannot_send_local_job_to_reconfigured_remote(tmp_path):
                        "profile_id": "same", "paths": [str(image)], "language": "en"},
                       retry_failed=True)
     assert not manager.is_busy()
+
+
+def test_saved_local_caption_route_never_selects_ready_remote(tmp_path):
+    store = UnifiedConfigStore(tmp_path / "config.json")
+    store.save({"profiles": [
+        {"id": name, "endpoint": "http://127.0.0.1:1/v1/chat/completions",
+         "model": name, "source": source, "capabilities": ["vision"], "languages": ["en"]}
+        for name, source in (("remote", "remote"), ("local", "local-endpoint"))
+    ], "local_fallback_enabled": False, "routes": {"caption": "local"}})
+    for item in store.load()["profiles"]:
+        store.record_verification(item["id"], config_revision(item), "vision")
+    service = UnifiedLLMService(store)
+    assert [p.id for p in service.candidates("vision", language="en")] == ["local"]
+    assert service.resolve("vision", language="en").id == "local"
