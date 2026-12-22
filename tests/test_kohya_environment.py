@@ -176,3 +176,74 @@ def test_moss_stack_error_prefers_qwen35_capability_flag():
 
     assert moss_stack_error({"transformers": "4.51.3", "qwen35": True}) is None
     assert "transformers 5.x" in moss_stack_error({"transformers": "5.17.0", "qwen35": False})
+
+
+def test_repair_keeps_healthy_environment_and_only_installs_packages_for_drift(tmp_path, monkeypatch):
+    from mikazuki.engines.kohya import install_worker as worker
+    rt = worker.Runtime(tmp_path)
+    commands = [["python"], ["venv", "--clear"], ["pip"]]
+    monkeypatch.setattr(worker, "interpreter_ok", lambda path, venv: True)
+    versions = _satisfying_versions()
+    monkeypatch.setattr(worker, "audit_environment", lambda rt: {"versions": versions, "ok": True})
+    assert worker.repair_commands(rt, commands) == []
+    versions.pop("torch")
+    assert worker.repair_commands(rt, commands) == [["pip"]]
+    monkeypatch.setattr(worker, "audit_environment", lambda rt: {"ok": False, "errors": ["import failed"]})
+    assert worker.repair_commands(rt, commands) == [["pip"]]
+
+
+def test_repair_rebuilds_only_broken_layers(tmp_path, monkeypatch):
+    from mikazuki.engines.kohya import install_worker as worker
+    rt = worker.Runtime(tmp_path)
+    base = rt.python_install_dir / "cpython-3.10.11-test" / ("python.exe" if worker.os.name == "nt" else "bin/python3")
+    base.parent.mkdir(parents=True)
+    base.touch()
+    commands = [["python"], ["venv", "--clear"], ["pip"]]
+    monkeypatch.setattr(worker, "interpreter_ok", lambda path, venv: path == base and path.exists())
+    assert worker.repair_commands(rt, commands) == commands[1:]
+    base.unlink()
+    assert worker.repair_commands(rt, commands) == [["python", "--reinstall"], *commands[1:]]
+
+
+def test_worker_removes_both_layers_only_on_explicit_reinstall(tmp_path, monkeypatch):
+    import json
+    from mikazuki.engines.kohya import install_worker as worker
+    rt = worker.Runtime(tmp_path)
+    markers = [rt.root / ".venv" / "keep", rt.python_install_dir / "keep"]
+    for marker in markers:
+        marker.parent.mkdir(parents=True)
+        marker.touch()
+    plan = tmp_path / "plan.json"
+    monkeypatch.setattr(worker.sys, "argv", ["worker", str(tmp_path), str(plan), "test"])
+    monkeypatch.setattr(worker, "audit_environment", lambda rt: {"ok": True, "versions": _satisfying_versions()})
+    monkeypatch.setattr(worker, "interpreter_ok", lambda path, venv: True)
+    monkeypatch.setattr(worker, "write_state", lambda *args: None)
+    monkeypatch.setattr(worker, "fingerprint_facts", lambda rt: {})
+    monkeypatch.setattr(worker, "run_install", lambda *args, **kwargs: None)
+    for full in (False, True):
+        plan.write_text(json.dumps({"commands": [["python"], ["venv"]], "repair": True, "full_reinstall": full}))
+        worker.main()
+        assert all(marker.exists() != full for marker in markers)
+
+
+def test_repair_targets_missing_import_with_stale_metadata(tmp_path, monkeypatch):
+    from mikazuki.engines.kohya import install_worker as worker
+    monkeypatch.setattr(worker, "interpreter_ok", lambda path, venv: True)
+    monkeypatch.setattr(worker, "audit_environment", lambda rt: {
+        "ok": False, "errors": ["ModuleNotFoundError: No module named 'open_clip'"]})
+    commands = [["python"], ["venv"], ["pip", "torch==2.7.0"], ["pip", "open-clip-torch==2.20.0"]]
+    plan = worker.repair_commands(worker.Runtime(tmp_path), commands)
+    assert plan == [commands[2], [*commands[3], "--reinstall-package", "open-clip-torch"]]
+
+
+def test_repair_route_requires_explicit_reinstall_action(tmp_path, monkeypatch):
+    import asyncio
+    from mikazuki.engines.kohya import routes
+    from mikazuki.engines.kohya.settings import Runtime
+    monkeypatch.setattr(routes, "runtime", lambda: Runtime(tmp_path))
+    monkeypatch.setattr(routes, "read_status", lambda rt: {"state": "ready"})
+    calls = []
+    monkeypatch.setattr(routes, "start_install", lambda rt, sources, **kwargs: calls.append(kwargs) or {})
+    asyncio.run(routes.repair({"dry_run": False}))
+    asyncio.run(routes.repair({"dry_run": False, "action": "full_reinstall"}))
+    assert calls == [{"repair": True, "full_reinstall": False}, {"repair": True, "full_reinstall": True}]
