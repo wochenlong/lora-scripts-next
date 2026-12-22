@@ -1,5 +1,6 @@
 export default {
   setup: {
+    written: "本次安装进程已写入 {size} MiB（含解压）",
     reconnect: "正在重新连接安装服务…",
     python: "准备 Python 环境",
     packages: "安装训练依赖",

@@ -147,13 +147,15 @@ def validate_settings(value, *, strict=False, require_meta=True):
             raise UserDataError("tasks.auto_retry_max must be an integer between 0 and 9")
     if "engine_prefs" in value:
         prefs = value["engine_prefs"]
-        _keys(prefs, {"defaultEngine", "rememberLast", "lastByModel"}, "engine_prefs", strict)
+        _keys(prefs, {"defaultEngine", "rememberLast", "lastModel", "lastByModel"}, "engine_prefs", strict)
         if "defaultEngine" in prefs and (
             not isinstance(prefs["defaultEngine"], str) or prefs["defaultEngine"] not in ENGINES
         ):
             raise UserDataError("Unknown default engine")
         if "rememberLast" in prefs:
             _boolean(prefs["rememberLast"], "rememberLast")
+        if "lastModel" in prefs:
+            _string(prefs["lastModel"], "lastModel")
         if "lastByModel" in prefs:
             _object(prefs["lastByModel"], "lastByModel")
             for model, selection in prefs["lastByModel"].items():

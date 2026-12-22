@@ -1,4 +1,4 @@
-import { TRAINING_ENGINES, type TrainingEngine } from "../training/modules"
+import { normalizeModel, TRAINING_ENGINES, type TrainingEngine } from "../training/modules"
 import { engineSettingsState, patchEngineSettings } from "./settings"
 export { ENGINE_PREFS_CHANGED } from "./settings"
 
@@ -6,6 +6,7 @@ export interface EnginePrefs {
   defaultEngine?: TrainingEngine
   /** Remember last model/engine/target selection across visits. Default true. */
   rememberLast: boolean
+  lastModel?: string
   lastByModel?: Partial<Record<string, { engine: string; target: string }>>
 }
 
@@ -28,6 +29,8 @@ export function normalizeEnginePrefs(value: unknown): EnginePrefs {
   return {
     defaultEngine: TRAINING_ENGINES.includes(parsed.defaultEngine as TrainingEngine) ? parsed.defaultEngine : "kohya",
     rememberLast: parsed.rememberLast !== false,
+    lastModel: normalizeModel(parsed.lastModel) ?? (validSelections.length === 1 ? normalizeModel(validSelections[0]?.[0]) : undefined),
+
     lastByModel: Object.fromEntries(validSelections),
   }
 }
@@ -45,7 +48,7 @@ export function rememberSelection(model: string, engine: string, target: string)
   return patchEngineSettings(() => {
     const prefs = readEnginePrefs()
     if (!prefs.rememberLast) return {}
-    return { engine_prefs: { ...prefs, lastByModel: { ...prefs.lastByModel, [model]: { engine, target } } } }
+    return { engine_prefs: { ...prefs, lastModel: model, lastByModel: { ...prefs.lastByModel, [model]: { engine, target } } } }
   })
 }
 

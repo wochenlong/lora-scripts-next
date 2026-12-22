@@ -14,7 +14,7 @@ import TrainingPage from "./TrainingPage.vue"
 import TrainingSelector from "../components/TrainingSelector.vue"
 import WorkbenchHeader from "../components/WorkbenchHeader.vue"
 import { enginesApi } from "../api/engines"
-import { lastSelectionFor, rememberSelection } from "../engines/prefs"
+import { lastSelectionFor, readEnginePrefs, rememberSelection } from "../engines/prefs"
 import type { EngineRuntimeState } from "../engines/catalog"
 import {
   DEFAULT_SELECTION,
@@ -95,7 +95,9 @@ function initFromQuery() {
     enginePinned.value = true
     return
   }
-  const normalized = normalizeModel(query.model)
+  const prefs = readEnginePrefs()
+  const restore = prefs.rememberLast && !query.schema && !query.engine && !query.target && !query.model
+  const normalized = normalizeModel(restore ? prefs.lastModel : query.model)
   if (normalized) model.value = normalized
   if (isEngine(query.engine)) {
     engine.value = query.engine

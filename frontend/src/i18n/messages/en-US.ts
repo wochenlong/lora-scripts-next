@@ -1,5 +1,6 @@
 export default {
   setup: {
+    written: "Installer wrote {size} MiB including extraction",
     reconnect: "Reconnecting to the installer…",
     python: "Preparing Python",
     packages: "Installing dependencies",
