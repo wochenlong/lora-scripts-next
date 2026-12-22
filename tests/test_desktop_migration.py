@@ -24,6 +24,17 @@ class MigrationTests(unittest.TestCase):
     def tearDown(self):
         self.assertEqual((self.root / migration.EXE).read_bytes(), b"old console launcher")
 
+    def test_old_digest_is_never_accepted_for_new_download(self):
+        import hashlib
+        exe = self.root / migration.EXE
+        previous = hashlib.sha256(exe.read_bytes()).hexdigest()
+        with patch.object(migration, "PREVIOUS_SHA256", {previous}):
+            self.assertTrue(migration.verified(exe, installed=True))
+            self.assertFalse(migration.verified(exe))
+            bad = self.root / "unknown.exe"
+            bad.write_bytes(b"unknown")
+            self.assertFalse(migration.verified(bad, installed=True))
+
     def test_legacy_root_and_ambiguous_sources(self):
         source = self.root / "train"
         source.mkdir()

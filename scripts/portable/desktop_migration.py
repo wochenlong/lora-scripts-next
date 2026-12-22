@@ -13,6 +13,7 @@ import urllib.request
 TAG = "v3.4.0"
 URL = f"https://github.com/wochenlong/lora-scripts-next/releases/download/{TAG}/NextTrainer.exe"
 SHA256 = "dcbb49fa6b85e6bacd1b9d1cea21d9a1f5c23d239f21e7a80c4c0ecd42e13548"
+PREVIOUS_SHA256 = frozenset({"dcbb49fa6b85e6bacd1b9d1cea21d9a1f5c23d239f21e7a80c4c0ecd42e13548"})
 FOLDER = "NextTrainer-Desktop"
 EXE = "NextTrainer.exe"
 DATA = "NextTrainerData"
@@ -21,12 +22,13 @@ PRESETS = ("config/autosave", "config/presets", "toml/autosave")
 READY = "Workspace loaded http://127.0.0.1:28081/"
 
 
-def verified(path):
+def verified(path, *, installed=False):
     digest = hashlib.sha256()
     with path.open("rb") as source:
         for block in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(block)
-    return digest.hexdigest() == SHA256
+    value = digest.hexdigest()
+    return value == SHA256 or (installed and value in PREVIOUS_SHA256)
 
 
 def ask(text):
@@ -100,7 +102,7 @@ def import_data(root, data):
 def prepare(root):
     desktop = safe_source(root, FOLDER)
     if desktop.exists():
-        if not (desktop / ".prepared").is_file() or not verified(desktop / EXE):
+        if not (desktop / ".prepared").is_file() or not verified(desktop / EXE, installed=True):
             raise ValueError(f"已有目录未通过校验，不会覆盖：{desktop}")
         return desktop
     # Keep junctions out of temporary cleanup. Windows rename fails on collisions.
@@ -129,7 +131,7 @@ def prepare(root):
 
 
 def launch(desktop):
-    if not verified(desktop / EXE):
+    if not verified(desktop / EXE, installed=True):
         raise ValueError("桌面入口已变化，请重新校验")
     env = os.environ.copy()
     hub = desktop / DATA / "huggingface/hub"
