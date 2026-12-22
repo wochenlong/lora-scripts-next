@@ -13,6 +13,19 @@
 | 传统整合包启动器 | 与 `启动.bat` 放在一起，打开浏览器 | 整合包更新脚本 |
 | WPF 独立预览版 | 播放键启动，在当前窗口打开工作区，同级生成 `NextTrainerData` | 齿轮 → 切换版本 |
 
+## 从旧整合包切换（更新脚本 v8）
+
+适用于 Windows x64、NTFS、带 python_embeded 和 Next-Trainer/scripts/portable/launch_portable.bat 的旧整合包。请先结束训练并关闭旧工作区。
+
+1. 双击「检查更新.bat」或运行 Update-Next-Trainer.bat。Git 版在快进成功后提供桌面选项。非 Git 版也可运行 Update-Next-Trainer-Release.bat。老脚本首次刷新后若未出现选项，再运行一次。看不到 v8 时不要手动覆盖根目录的 NextTrainer.exe。
+2. 同意后下载约 86 MB 的官方 v3.4.0 未签名预览版，校验通过后独立安装到 NextTrainer-Desktop。选择否可继续旧更新流程。
+3. 在新窗口点击播放，核对数据集、模型和训练预设。工作区加载后会再次询问，选择是才切换默认入口。启动器等待最多三分钟；超时后旧入口仍有效，可再次运行更新脚本。
+4. 后续从原来转发到 launch_portable.bat 的入口启动。不需要保留两个运行中的工作区。要回退，先关闭桌面版，再运行 NextTrainer-Desktop\Use-Legacy.bat，重新打开原入口。回退不会撤销已经保存的数据更改。
+
+**数据共享**　对实际检测到的 sd-models、datasets、train、output、tagger-models 和 huggingface/hub 创建目录联接。联接指向原文件，任一端修改或删除都会影响另一端。不要移动原目录或用递归清理工具处理联接。自定义外部路径、同名独立目录和冲突文件需要手动确认。
+
+首次准备只复制 config/autosave、config/presets 和 toml/autosave 下缺失的 TOML、JSON。请核对预设内的绝对路径。不会自动迁移 API 密钥配置、引擎虚拟环境和历史任务。引擎由桌面版另行安装，后续桌面版本通过齿轮菜单管理。
+
 ## 第一次使用
 
 1. 准备 Windows x64、.NET Framework 4.8 和 WebView2 Evergreen Runtime。将独立版 EXE 放到可写的空目录，例如 `D:\NextTrainer`。预览构建尚未签名。

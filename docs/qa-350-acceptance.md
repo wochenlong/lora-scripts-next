@@ -1,6 +1,6 @@
 # Windows 桌面启动器与打标集成验收
 
-2026-12-22，Windows x64，qa/350-user-acceptance。暂缓合入。旧用户自动转入桌面版的目标未实现。未发布或推送。
+2026-12-22，Windows x64，qa/350-user-acceptance。暂缓合入。下文原始记录对应 419d4c41 和 42db1e97，旧用户迁移结论以本页追加复测为准。未发布或推送。
 
 ## 版本与证据
 
@@ -11,7 +11,21 @@
 - 截图保存在本工作树 .venv/ 下，下文文件名相对该目录，部分同名 txt 是窗口可访问性记录。原始日志 check.log、package.log、repack.log、portable-tests.log、mock.log 和 smoke.log 在仓库根目录。截图与本机日志不入库。
 - 核对 docs/windows-desktop.md、docs/caption-validation.md、便携版说明及 #529、#530 公开评论。评论要求复核引导、版本恢复、集成冲突。公开 reviews 接口两项均返回空数组，未获正式复审依据。查询期间也出现 CLI 401、API 限流。相关资料未明确“5.5”对应条目，待协作者确认，不计通过。
 
-## 高风险与复现
+## 追加复测 026ee36f 和 a8920c62
+
+**旧包迁移已在本地 QA 分支实现。** 原迁移阻塞项在下列隔离环境中复测通过。更新脚本 v8 尚未发布，线上用户不会自动收到。桌面目标固定为官方 [v3.4.0 预览](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.4.0)，校验 SHA256 DCBB49FA6B85E6BACD1B9D1CEA21D9A1F5C23D239F21E7A80C4C0ECD42E13548。该 EXE 与上面的 QA 集成 EXE 不同，不包含本次本地关闭修复。后续正式迁移需要重新核定目标发行版和校验值。
+
+| 验收路径 | 实操和结果 | 证据，均相对 .venv/ |
+| --- | --- | --- |
+| Release | 中文含空格的模拟非 Git 旧包，使用 QA 副本 Python，执行 update_from_release.ps1，不传 Tag。确认真实下载，点击播放、自由模式、数据集。看到旧目录 1_shapes，确认默认后原脚本转入桌面版。Use-Legacy.bat 回退后重新执行原脚本输出 old-launch-ok。 | migration-offer.jpg、migration-data.jpg、migration-confirm.jpg、legacy-redirect.jpg |
+| 普通检查更新 | tools 下 Git 批处理在非 Git 包也提供迁移，复用已校验安装。拒绝第二次确认，不产生 .enabled。 | tools-offer.jpg、toolsConfirm.jpg |
+| Git 版 | 用上述 v3.1.0 演进的副本，以本地 QA 分支为 origin。从 tools/Update-Next-Trainer.bat --no-bootstrap 实际快进到 026ee36f，下载官方 EXE，数据集界面识别旧目录，启用默认，旧 launch_portable.bat 拉起桌面窗口。随后快进 a8920c62 再次复用，五个哨兵均未变化。回退后 launch 返回 1 交还旧流程。 | update-ui.log、git-offer.jpg、gitData.jpg、gitConfirm.jpg、gitRedirect.jpg、git-final.log、git-repeat.jpg |
+| 引导脚本 | 新版引导脚本用隔离模拟下载源从 v7 标记更新根目录及 tools，退出 10 表示需要重启脚本。tools 入口哈希一致。Windows PowerShell 的 Get-FileHash 缺失问题已换用 .NET SHA256。 | qa-bootstrap.log |
+| 自动回归 | Python 3.10 跑 test_desktop_migration、test_portable_updater_paths、test_portable_packaging_scripts、test_portable_git_behavior，最终 75 项全过。包含模拟断网、校验不符、旧日志、目录冲突和联接。首次路径测试 PowerShell 执行策略报错，测试改用与实际脚本一致的单进程参数。线上 Release 预检曾失败，原样复测成功。 | final-migration-tests.log |
+
+**边界**　使用模拟旧包及真实 Git、脚本、官方 EXE 和 WebView2。旧根 EXE、模型是哨兵，未按真实旧控制台 U/R，未操作用户旧安装。首次 Git 流程遇到旧版 PowerShell 哈希命令失败后仍能快进，修复后分别验证新版引导和入口。未完整验证线上 v7 自更新到未发布的 v8。旧脚本可能需再次点击检查更新。非标准外部路径、双份目录和未带 launch_portable.bat 的更旧版本不能保证自动迁移。目录联接共享写入，回退仅撤销默认入口。最终版只共享 huggingface/hub，额外隔离令牌文件，通过专项回归，未用真实私有模型或账号验证。参见 [用户操作说明](windows-desktop.md)。
+
+## 原始高风险与复现
 
 1. **旧包迁移失败。** 在 .venv/upgrade/Next-Trainer 临时 Git 仓库检出 v3.1.0 f33357f9，根目录 NextTrainer.exe、启动.bat 和 config/autosave/qa.toml、train/qa/1.txt、sd-models/qa.safetensors 写入相同的 QA 文本哨兵。用本地 QA 分支作为 fetch 来源，执行 python -s scripts/portable/portable_git.py update --trainer-dir .venv/upgrade/Next-Trainer，再调用更新后的 scripts/portable/sync_portable_root_launchers.bat --nopause。快进至 42db1e97，刷新成功，五个哨兵 SHA256 相同且内容未变，没有 NextTrainerData。见 legacy-git.log。此测试覆盖更新核心和刷新步骤，未用旧二进制按 U 或联网拉取线上分支。旧启动器 launcher/Program.cs 的 U 调检查更新.bat 或 tools 下更新脚本，R 重新走 launch_portable.bat。单纯更新源码不会替换现有 EXE。
 2. **Release 路径也不迁移。** 分别从 v3.1.0 和 QA 提取 scripts/portable、gui.py、VERSION、run_gui.bat，在隔离目录运行根脚本刷新，再给 update_from_release.ps1 -DryRun -Tag v3.4.0 的 Invoke-RestMethod 注入仅含 NextTrainer.exe、NextTrainer-core.zip 的模拟清单。两版都要求 Next-Trainer-v*.7z 或 SD-Trainer-v*.7z。见 migration.log。不能据此断定线上所有发行包失败。公开桌面版说明要求新目录。旧数据保留不等于新工作区可直接读取。
@@ -31,6 +45,6 @@
 - .venv/vision/smoke.py 使用真实本地 CPU 推理，mock.py 对回环模拟 HTTP 服务发图返回 200，均预设了能力验证。未实测商业 API、错误密钥、完整连接测试、全程网络抓包或本地模式零外发。观察到回环监听不能证明全程没有外发。
 - 未做完整后端专项、训练提交与底模训练、真实旧配置跨产品迁移。自动检查不替代以上验收。
 
-## 建议
+## 原始建议（迁移入口已在后续本地提交实现）
 
-旧包的 Git 和 Release 两条路径都需要显式迁移入口。建议下载至独立目录，验证可信发行摘要后启动，先让用户确认旧数据位置和可复用内容。新窗口成功打开且配置复核后再切换默认入口，保留旧入口、配置及回退选项。旧控制台 EXE 与桌面 EXE 同名，避免直接覆盖。未实施迁移或改变发布策略。
+旧包的 Git 和 Release 两条路径都需要显式迁移入口。建议下载至独立目录，验证可信发行摘要后启动，先让用户确认旧数据位置和可复用内容。新窗口成功打开且配置复核后再切换默认入口，保留旧入口、配置及回退选项。旧控制台 EXE 与桌面 EXE 同名，避免直接覆盖。未改变线上发布策略。

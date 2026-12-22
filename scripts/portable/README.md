@@ -22,6 +22,10 @@
 
 旧包若无 `scripts/portable/`，`run_gui.bat` 会回退到根目录 `run_gui_portable.bat`。
 
+## 更新脚本 v8 的桌面迁移
+
+[旧用户切换与回退说明](../../docs/windows-desktop.md)。由 desktop_migration.py 校验固定发行摘要，首次启用需确认工作区。默认入口由 NextTrainer-Desktop/.enabled 控制。Git 更新使用受版本管理的 launch_portable.bat，非 Git 旧包首次启用时先备份该脚本再插入分流逻辑。两种方式均保留旧版入口和数据。更换桌面目标版本时应同步核验官方 EXE 摘要，并复测旧入口、工作区就绪识别、缓存复用与回退。
+
 ## 用户更新代码后
 
 | 方式 | 操作 |
