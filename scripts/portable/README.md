@@ -70,3 +70,13 @@ v7 非 Git 整合包从 tools 重新调用旧脚本时，SHIFT 会将调用方�
 ```
 
 WD14 / CL 系列放在 `tagger-models/wd14/<model-key>/`，主要用于 tag 打标。VLM / 自然语言描述模型预留 `tagger-models/vlm/<model-key>/`。旧的一层目录 `tagger-models/<model-key>/` 仍兼容；文件缺失时会继续使用 `huggingface/` 缓存或在线下载。
+
+
+### 正式版迁移摘要
+
+将同次打包的 NextTrainer.exe 和 NextTrainer-core.zip 放入与内置正式版本同名的目录。以下示例从仓库根执行。
+
+    python build-scripts/pin_desktop_release.py .venv/releases/v3.5.0
+    python build-scripts/build_desktop_rescue.py .venv/releases/v3.5.0/NextTrainer-Rescue.zip
+
+第一条命令会运行本地 EXE 的 --extract-only，在临时目录核对版本和核心摘要，再修改迁移脚本。只对自己构建的可信文件执行。检查变更，确认旧启动器摘要保留在 PREVIOUS_SHA256，新下载只接受当前摘要。第二条命令将更新后的脚本打入救援包。核对线上固定版本 URL 和实际下载摘要后再开放旧包更新入口。命令不会上传或发布。

@@ -1,6 +1,6 @@
 # Windows x64 独立核心测试包
 
-在仓库中先按 frontend/AGENTS.md 运行 npm run check，确保 frontend/dist 与跟踪的构建文件一致。使用 Windows PowerShell、.NET Framework 4.8、Python 3.10 x64 与 Git，执行本目录的 .\package.ps1。首次构建下载 WebView2 SDK、NuGet Python 和锁定的 wheel。缓存位于 cache。产物 out/NextTrainer.exe 上限为 100,000,000 字节。不要发布缓存或测试目录。
+在仓库中先按 frontend/AGENTS.md 运行 npm run check，确保 frontend/dist 与跟踪的构建文件一致。使用 Windows PowerShell、.NET Framework 4.8、Python 3.10 x64 与 Git，执行本目录的 .\package.ps1。默认构建标记为 v3.5.0-dev，仅限本地测试。首次构建下载 WebView2 SDK、NuGet Python 和锁定的 wheel。缓存位于 cache。产物 out/NextTrainer.exe 上限为 100,000,000 字节。不要发布缓存或测试目录。
 
 ## 使用
 

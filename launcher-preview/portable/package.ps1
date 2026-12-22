@@ -1,4 +1,4 @@
-param([switch]$SkipBuild, [ValidatePattern('^v?\d+\.\d+\.\d+(-dev)?$')][string]$Tag='v3.4.0')
+param([switch]$SkipBuild, [ValidatePattern('^v?\d+\.\d+\.\d+(-dev)?$')][string]$Tag='v3.5.0-dev')
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 if (!$SkipBuild) {
