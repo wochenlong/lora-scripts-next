@@ -31,8 +31,8 @@ if /I not "%~1"=="--no-bootstrap" (
 )
 if /I "%~1"=="--no-bootstrap" (
     rem Older bootstrap manifests do not know about desktop_migration.py.
-    if not exist "%PROJECT_DIR%\scripts\portable\desktop_migration.py" call :bootstrap_updater_scripts
-    shift
+    if not exist "%PROJECT_DIR%\.git" if not exist "%PROJECT_DIR%\scripts\portable\desktop_migration.py" call :bootstrap_updater_scripts
+    shift /1
 )
 
 echo ========================================

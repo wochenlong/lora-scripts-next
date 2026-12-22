@@ -16,7 +16,7 @@ SHA256 = "dcbb49fa6b85e6bacd1b9d1cea21d9a1f5c23d239f21e7a80c4c0ecd42e13548"
 FOLDER = "NextTrainer-Desktop"
 EXE = "NextTrainer.exe"
 DATA = "NextTrainerData"
-SHARED = ("sd-models", "datasets", "train", "output", "huggingface", "tagger-models")
+SHARED = ("sd-models", "datasets", "train", "output", "huggingface/hub", "tagger-models")
 PRESETS = ("config/autosave", "config/presets", "toml/autosave")
 READY = "Workspace loaded http://127.0.0.1:28081/"
 
@@ -57,7 +57,7 @@ def sources(root):
         # Legacy archives keep data at the root. Newer packages reverse the
         # direction of the junction. Never follow a link outside these two paths.
         choices = [trainer / name, root / name]
-        if name in ("huggingface", "tagger-models"):
+        if name in ("huggingface/hub", "tagger-models"):
             choices.reverse()
         paths = [p for p in choices if p.is_dir()]
         if not paths:
@@ -76,6 +76,7 @@ def import_data(root, data):
         dest = data / name
         if os.path.lexists(dest):
             raise FileExistsError(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
         _winapi.CreateJunction(str(src), str(dest))
         if not dest.samefile(src):
             raise RuntimeError(f"目录连接失败：{name}")
@@ -83,7 +84,9 @@ def import_data(root, data):
         source = safe_source(root, Path("Next-Trainer") / folder)
         if not source.is_dir():
             continue
-        for parent, _, names in os.walk(source):
+        for parent, dirs, names in os.walk(source):
+            # Python 3.10 follows NTFS junctions even with followlinks=False.
+            dirs[:] = [n for n in dirs if (Path(parent) / n).resolve() == Path(parent) / n]
             for name in names:
                 path = Path(parent) / name
                 if path.suffix.lower() not in {".toml", ".json"}:
@@ -128,7 +131,11 @@ def prepare(root):
 def launch(desktop):
     if not verified(desktop / EXE):
         raise ValueError("桌面入口已变化，请重新校验")
-    subprocess.Popen([str(desktop / EXE)], cwd=desktop, stdin=subprocess.DEVNULL,
+    env = os.environ.copy()
+    hub = desktop / DATA / "huggingface/hub"
+    if hub.is_dir():
+        env["HF_HUB_CACHE"] = str(hub)
+    subprocess.Popen([str(desktop / EXE)], cwd=desktop, env=env, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

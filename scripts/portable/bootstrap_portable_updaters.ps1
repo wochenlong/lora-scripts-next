@@ -36,8 +36,14 @@ if ($localUpdater -and $localUpdater -ne "unknown") {
 }
 
 function Get-FileSha256([string]$Path) {
-    if (-not (Test-Path $Path)) { return "" }
-    return (Get-FileHash -Path $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if (-not (Test-Path -LiteralPath $Path)) { return "" }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try {
+            return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace("-", "").ToLowerInvariant()
+        } finally { $stream.Dispose() }
+    } finally { $sha.Dispose() }
 }
 
 if (-not $SkipDownload) {

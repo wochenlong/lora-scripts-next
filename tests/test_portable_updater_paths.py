@@ -23,7 +23,7 @@ def _run_normalize(raw: str) -> str:
         f"Normalize-PortableRootPath '{raw}'"
     )
     completed = subprocess.run(
-        ["powershell", "-NoProfile", "-Command", cmd],
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd],
         check=True,
         capture_output=True,
         text=True,

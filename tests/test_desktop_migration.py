@@ -32,6 +32,12 @@ class MigrationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(migration.sources(self.root))
 
+    def test_hub_cache_excludes_credentials(self):
+        hub = self.root / "huggingface/hub"
+        hub.mkdir(parents=True)
+        (hub.parent / "token").write_bytes(b"fake")
+        self.assertEqual(dict(migration.sources(self.root)), {"huggingface/hub": hub})
+
     def test_decline(self):
         with patch.object(migration, "ask", return_value=False):
             self.assertEqual(migration.main(self.root, "offer"), 1)
