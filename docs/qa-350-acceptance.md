@@ -2,6 +2,22 @@
 
 2026-12-22，Windows x64，qa/350-user-acceptance。暂缓合入。下文原始记录对应 419d4c41 和 42db1e97，旧用户迁移结论以本页追加复测为准。未发布或推送。
 
+## Issue #531 独立反馈复测
+
+[验收反馈](https://github.com/wochenlong/lora-scripts-next/issues/531#issuecomment-7944756670) 的三项问题已在原 QA 代码复现。证据文件位于本工作树 .venv/。以下为本地修复构建的专项回归，尚待干净机器复验。
+
+| 问题 | 复现与验收 | 结果 |
+| --- | --- | --- |
+| 指定接口 A 后转发 B | 两个回环 HTTP 服务，A 回 401，B 回 200，合成白色图片。修复前两端都收到 image_url。修复后分别允许和禁止本地兜底，均只有 A 收到图片，调用返回失败。 | 9dff7a62 通过 |
+| 旧任务重试改走远程 | 只提交 profile_id，第一次失败后复用同 ID 改为远程并重新验证。原进程和重建管理器两种情况均拦截，远程没有收到图片。另测远程地址更改、快照缺失、原本地配置不变可重试。 | 9dff7a62 通过 |
+| 修复或回退残留资源 | 用实际 EXE 和构造的候选 ZIP 新增 new.js、edited.js。安装后修改 edited.js 并创建 user.js。损坏 ZIP 后 --repair，或删除 ZIP 后 --rollback。确认 new.js 被清理，用户修改、自建文件、配置、模型保留。 | 242c9252 通过 |
+
+Python 3.10 下运行 tests/test_caption*.py 和 tests/test_llm*.py，共 419 项通过，3 条依赖弃用警告。运行 launcher-preview/portable/package.ps1 后在该目录执行 python -m unittest test_versions test_packages test_sources，10 项通过。修复前见 531-before.log、531-versions-before.log，最终见 531-complete.log、531-final-build.log、531-versions-final.log。
+
+最终候选 launcher-preview/portable/out/NextTrainer.exe 为 86,466,560 字节，SHA256 F17C6A02D01387E162E0E93A453D1F94427326CB5BA07FCA17FC1A4A9368366F。包内 service.py 和 caption_job.py 已与本次修复源码比对。请复制到新目录测试，不覆盖原安装。
+
+边界：显式允许的本地兜底保留。自动路由与文本翻译策略未改。未调用商业 API。启动器切换版本需额外约一个 ZIP 的存储空间。若旧安装没有恢复副本，或两个副本都无法校验，不依据损坏清单删文件。公开版本及旧包迁移所指向的官方 EXE 未变更。
+
 ## 版本与证据
 
 从 26863d6d 集成 f807ecbd、0be3b7d3，对应本地提交 3d678d8d、419d4c41。共享 taskKind 增加 dataset_caption，任务页保留进度与操作，合并两套中英文文案。使用 npm exec --yes --package=node@22.17.1 -- npm ci 和同样前缀的 npm run check。86 个文件、694 项通过并重建 dist。Python 3.10.11，launcher-preview/portable/package.ps1，标签沿用默认 v3.4.0。两份 EXE 都是非发布构建，不要替换真实安装。
