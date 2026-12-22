@@ -113,6 +113,16 @@ if (-not (Test-Path (Join-Path $TrainerDir "gui.py"))) {
     throw "Next-Trainer not found under: $PortableRoot"
 }
 
+# Offer the desktop channel before resolving a legacy 7z. Never prompt probes or pinned updates.
+$migration = Join-Path $PSScriptRoot "desktop_migration.py"
+$embedded = Join-Path $PortableRoot "python_embeded\python.exe"
+if (-not $DryRun -and -not $Tag -and -not $AssetName -and
+    (Test-Path -LiteralPath $migration) -and (Test-Path -LiteralPath $embedded)) {
+    & $embedded -I $migration offer
+    if ($LASTEXITCODE -eq 0) { return }
+    if ($LASTEXITCODE -ne 1) { throw "Desktop migration failed. Existing startup preserved." }
+}
+
 $repo = "wochenlong/lora-scripts-next"
 $asset = Get-ReleaseAsset -Repository $repo -TagName $Tag -PreferredAssetName $AssetName
 $currentVersion = Read-LocalProductVersion $TrainerDir

@@ -9,6 +9,11 @@ title Next-Trainer
 ::   Next-Trainer\setup_environment.py
 
 set "PORTABLE_ROOT=%~dp0..\..\..\"
+if exist "%PORTABLE_ROOT%NextTrainer-Desktop\.enabled" if exist "%~dp0desktop_migration.py" (
+    "%PORTABLE_ROOT%python_embeded\python.exe" -I "%~dp0desktop_migration.py" launch
+    if not errorlevel 1 exit /b 0
+    echo Desktop unavailable. Starting legacy trainer.
+)
 set "BASE_DIR=%PORTABLE_ROOT%"
 set "HF_HOME=%PORTABLE_ROOT%huggingface"
 set "MIKAZUKI_TAGGER_MODELS_DIR=%PORTABLE_ROOT%tagger-models"
