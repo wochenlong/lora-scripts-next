@@ -23,10 +23,10 @@ static class Bootstrap {
             throw new IOException("目标文件不能是链接");
         return path;
     }
-    static ZipArchive Open(VersionStore store,ReleaseId id){
+    static ZipArchive Open(VersionStore store,ReleaseId id,bool recovery=false){
         Stream data=id.Digest==Bundled.Digest
             ? Assembly.GetExecutingAssembly().GetManifestResourceStream("app.zip")
-            : File.OpenRead(store.Archive(id));
+            : File.OpenRead(recovery?RecoveryPath(store,id):store.Archive(id));
         try{
             if(ReleaseId.Hash(data)!=id.Digest)throw new IOException("安装包校验失败："+id.Tag+"。可按住 Shift 重开启动器恢复。");
             data.Position=0;
@@ -50,7 +50,7 @@ static class Bootstrap {
             string path=Target(name);
             if(!roots.Contains(name.Split('/')[0]) || !seen.Add(path))
                 throw new IOException("需要新版启动器或更新包路径无效："+name);
-            // Recovery without a readable old ZIP leaves its added files in place.
+            // Never overwrite unrelated local files.
             if(before.GetEntry(name)==null && File.Exists(path) && !name.StartsWith("config/") && !Same(entry,path))
                 throw new IOException("更新包与本地文件冲突："+name);
         }
@@ -120,27 +120,57 @@ static class Bootstrap {
         catch(IOException){return null;}
         catch(InvalidDataException){return null;}
     }
+    // Keep a separate, digest-verified copy while this release owns files.
+    // A damaged cache cannot be trusted even as a list of deletion targets.
+    static string RecoveryPath(VersionStore store,ReleaseId id){
+        return Path.Combine(store.Root,id.Digest+".recovery");
+    }
+    static void SaveRecovery(VersionStore store,ReleaseId id){
+        if(id.Digest==Bundled.Digest)return;
+        string path=RecoveryPath(store,id),tmp=path+"."+Guid.NewGuid()+".tmp";
+        try{
+            File.Copy(store.Archive(id),tmp);
+            using(var data=File.OpenRead(tmp))
+                if(ReleaseId.Hash(data)!=id.Digest)throw new IOException("版本恢复副本校验失败");
+            if(File.Exists(path))File.Replace(tmp,path,null);
+            else File.Move(tmp,path);
+        }finally{if(File.Exists(tmp))File.Delete(tmp);}
+    }
+    static void DropRecovery(VersionStore store,ReleaseId id){
+        if(id==null || id.Digest==Bundled.Digest || id.Digest==store.Active.Digest)return;
+        try{File.Delete(RecoveryPath(store,id));}
+        catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    static ZipArchive Recovery(VersionStore store,ReleaseId id){
+        try{return Open(store,id,true);}
+        catch(IOException){return null;}
+        catch(InvalidDataException){return null;}
+    }
     static void RecoverBundled(VersionStore store,bool quiet){
         // Never use an unverified archive to decide which files to delete.
         using(var original=Open(store,Bundled)){
             var broken=store.Active;
-            store.Active=Bundled;store.Pending=null;store.Applying=Bundled;
+            // Retain the broken digest until the cleanup commits, even after interruption.
+            store.Pending=null;store.Applying=Bundled;
             if(store.Previous!=null && store.Previous.Digest==Bundled.Digest)store.Previous=null;
             store.Save();
             if(broken.Digest!=Bundled.Digest && File.Exists(store.Archive(broken))){
                 try{File.Move(store.Archive(broken),store.Archive(broken)+"."+Guid.NewGuid()+".bad");}
                 catch(IOException){}catch(UnauthorizedAccessException){}
             }
-            Install(original,null,true);
-            store.Applying=null;store.Save();
+            using(var prior=Recovery(store,broken))Install(original,prior,true);
+            store.Active=Bundled;store.Applying=null;store.Save();
+            DropRecovery(store,broken);
         }
         if(!quiet)MessageBox.Show("版本缓存不可用，已恢复内置版本 "+Bundled.Tag+"。","Next Trainer");
     }
     static void Restore(VersionStore store){
+        var interrupted=store.Applying;
         using(var stable=Open(store,store.Active))
-        using(var failed=TryOpen(store,store.Applying))
+        using(var failed=TryOpen(store,store.Applying)??Recovery(store,store.Applying))
             Install(stable,failed,true);
         store.Pending=null;store.Applying=null;store.Save();
+        DropRecovery(store,interrupted);
     }
     static void Prepare(bool repair,bool rollback,bool quiet){
         var marker=Path.Combine(Home,".core-version");
@@ -213,10 +243,12 @@ static class Bootstrap {
             using(var before=Open(store,current))
             using(var after=Open(store,next)){
                 ValidateChange(before,after);
+                SaveRecovery(store,next);
                 store.Applying=next;store.Pending=null;store.Save();
                 Install(after,before,true);
             }
             store.Previous=current;store.Active=next;store.Applying=null;store.Save();
+            DropRecovery(store,current);
         }catch(Exception ex){
             store=new VersionStore(Home);
             if(store.Applying!=null)Restore(store);
