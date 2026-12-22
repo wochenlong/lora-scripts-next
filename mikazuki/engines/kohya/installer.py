@@ -25,7 +25,7 @@ def installation_plan(runtime, sources):
     return install_commands(runtime, sources)
 
 
-def start_install(runtime, sources=None, repair=False):
+def start_install(runtime, sources=None, repair=False, *, full_reinstall=False):
     import sys
     from pathlib import Path
     from .resource import request_lock
@@ -36,7 +36,7 @@ def start_install(runtime, sources=None, repair=False):
         plan_path = runtime.project_root / "config" / "autosave" / f"{task_id}.json"
         plan_path.parent.mkdir(parents=True, exist_ok=True)
         plan = {
-            "commands": installation_plan(runtime, sources), "repair": repair,
+            "commands": installation_plan(runtime, sources), "repair": repair, "full_reinstall": full_reinstall,
             "auto_pip": not sources.pip_index_url, "auto_torch": not sources.pytorch_index_url,
         }
         plan_path.write_text(json.dumps(plan), encoding="utf-8")

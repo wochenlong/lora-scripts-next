@@ -18,9 +18,17 @@ def resolve_root(raw: str) -> Path:
     return path.resolve()
 
 
-def get_datasets_root() -> Path:
+def get_datasets_root(*, initialize_default=False) -> Path:
     raw = app_config[CONFIG_KEY] or DEFAULT_DATASETS_ROOT
-    return resolve_root(raw)
+    root = resolve_root(raw)
+    if initialize_default and raw == DEFAULT_DATASETS_ROOT and root == REPO_ROOT / "datasets":
+        try:
+            if not root.exists():
+                root.mkdir(exist_ok=True)
+        except OSError:
+            # Keep the root settings dialog available if the installation is read-only.
+            pass
+    return root
 
 
 def set_datasets_root(raw: str) -> Path:

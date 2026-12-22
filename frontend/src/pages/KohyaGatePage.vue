@@ -90,7 +90,7 @@ async function runAction(kind: "install" | "repair" | "reinstall") {
   try {
     const confirmKey =
       kind === "reinstall"
-        ? "settings.engines.confirm.reinstall"
+        ? "settings.engines.confirm.kohyaReinstall"
         : kind === "repair"
           ? "settings.engines.confirm.repair"
           : "settings.engines.confirm.install.kohya"
