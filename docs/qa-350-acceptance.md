@@ -80,3 +80,17 @@ Python 3.10 下运行 tests/test_caption*.py 和 tests/test_llm*.py，共 419 �
 1. 高风险。旧整合包迁移仍指向已发布 3.4.0。正式包和 core 必须对应相同版本，确定最终 EXE 摘要后再更新迁移器和救援包，在隔离旧包验证升级、回退与数据保留。不可将开发包摘要当作正式摘要。打包默认版本仍为 v3.4.0，构建时须显式传 Tag。
 2. 高风险。按 #531 在干净普通用户环境从零安装，跑同一批图文的最小训练，验证步数、输出和训练期间写保护。对本地模式进行网络隔离和出站观测。商业 API 未测。
 3. 中风险。断网恢复和完整引擎修复、WD Tag 真推理仍需补测。5.5 含义待确认。当前不建议作为正式版发布。
+
+
+## 3.5.0-dev 第二轮（2e45f516、b1e491be、6207e5bd）
+
+以下结果更新前面的未测清单。使用本机隔离目录，未使用私人数据或商业密钥。复核日志相对本工作树 .venv。新版打包 EXE SHA256 683E49786BF5A0CC3C45EF983333BFD40A1BAF8F1292D6992D53A288C2384A50，核心 A329112354F913A4719B58E2ED44FA5A66CAE5CD56373243D3F23E3FF68D36B3。32 个指定文件与工作树一致，含全部前端资源。
+
+- 本地路由修复。配置一个已验证远程接口和一个已验证本地接口，默认打标选本地，关闭兜底，请求省略 profile_id。旧代码返回 remote，证据 savedlocal-before.log。现仅返回 local。新版包启动本地 Qwen，使用回环模拟第二个接口，推理时设置不可用代理，Python socket 审计并每 250 ms 采样 Python、llama-server 连接。成功描述红方块和蓝圆，仅观察到 127.0.0.1。见 vision/networkfinal2.py、networkfinal2.log。范围限推理窗口，未覆盖启动、下载和所有原生短连接，非全系统抓包。商业接口按要求跳过。
+- WD14。执行打包版扩展安装 packages.py，24 项依赖完成后启用。使用 Hugging Face 仓库 SmilingWolf/wd-v1-4-convnextv2-tagger-v2 的 bf364499ea843a403cc2770072f31f5cfb2ffa58，校验 ONNX SHA256 和 CSV blob。开启 HF 离线模式，包内 Python 禁用用户包，CPU 实际推理返回 9079 个候选分数，最高三项为 no_humans、white_background、simple_background。见 wd35.log、extras35.log、wdinfer2.log。额外界面复测被 foreground window did not report a process id 阻塞，未完成界面批量操作。
+- GPU 训练冒烟。tiny35.py 用 Musubi ImageDirectoryDatasource 读取同图及本地生成的英文句子，随机初始化小型条件 UNet，以标注字节作条件，用 Musubi LoRAModule 在 4 层执行 3 步 CUDA 训练。回读 tiny35/qa-only.safetensors（22056 字节），确认上投影权重非零。仅验证读写与计算，不能用于生产底模。见 tiny35.log。正式底模和从干净 Windows 通过 GUI 提交训练、训练中写保护仍需实测。
+- 专项检查。35-llm.log 420 通过，upgrade35d.log 51 通过，35dataset.log 95 通过、1 跳过（含模拟训练占用写保护用例），35-new-serial.log 10 通过。
+
+- 引擎恢复。repair35.py 在独立 extensions/qa35 中用打包版 Python 和 Musubi 安装函数，指定不可达索引并启用 UV_OFFLINE，确认安装失败。恢复联网和可用源后实际下载 2.6 GiB torch 并安装。人为将测试 pyvenv.cfg 的 home 改为不存在的目录，执行 repair_layout_venv 返回 relocated，重新安装审计。两次通过，Python 3.12.16、torch 2.11.0+cu128、CUDA 与 TensorBoard 可用。见 repair35.log。另用 break35.py 在回环下载 16 MiB 测试 wheel 时于 4 MiB 断流，uv 自动重新下载并安装，核对最终大小。未对系统网络作改动，未验证 GUI 按钮路径。
+- 旧包迁移。使用最终核心在隔离目录临时编译带 v3.5.0 标识的演练 EXE，无 Git 标签。pin_desktop_release.py 对迁移脚本副本校验内置版本与核心摘要后绑定 EXE。用本地文件源进入 prepare，解压至中文空格路径并核对旧数据 samefile，救援包内迁移脚本一致。证据 finalrehearsal/test.py、finalrehearsal.log。已安装旧版允许已知旧摘要，新下载只接受当前固定摘要。未发布，演练产物不可分发。正式 EXE 确定后按 scripts/portable/README.md 绑定并检查线上下载，当前源码迁移仍指向 3.4.0。
+- 结论。暂缓正式发布。需独立干净 Windows 环境验收正式底模训练与打标界面，复核已发布升级源后再向旧用户开放。5.5 仍待确认。未合入、推送或修改原 PR。
