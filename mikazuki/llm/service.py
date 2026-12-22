@@ -78,8 +78,8 @@ class UnifiedLLMService:
             if capability not in selected["capabilities"]:
                 from .contracts import LLMRouteError
                 raise LLMRouteError("selected profile does not have required capability", "llm_capability_vision_required" if capability == "vision" else "llm_capability_text_required")
-            if capability == "vision" and selected.get("source") != "remote":
-                # Explicit local inference is independent of automatic fallback.
+            if capability == "vision":
+                # An explicit image destination is a boundary, not a ranking hint.
                 return choose_profile([selected], capability, language=language, allow_local_fallback=True)
         return choose_profile(
             config.get("profiles", []),
@@ -95,10 +95,17 @@ class UnifiedLLMService:
         return config_revision(profile, prompt_revision)
 
     def candidates(self, capability, *, language=None, profile_id=None, allow_local_fallback=None):
-        # Validate an explicit id/capability before choosing other ready remotes.
+        # Automatic routes and translation retain their existing fallback policy.
         resolved = self.resolve(capability, language=language, profile_id=profile_id, allow_local_fallback=allow_local_fallback)
-        if capability == "vision" and profile_id and not resolved.is_remote:
-            return [resolved]
+        if capability == "vision" and profile_id:
+            if not resolved.is_remote or allow_local_fallback is not True:
+                return [resolved]
+            # Explicit fallback permits local inference only. Do not reload
+            # the chosen remote from a potentially changed configuration.
+            local = [item for item in self.config(masked=False)["profiles"]
+                     if item.get("source") in {"managed-local", "local-endpoint"}]
+            return candidate_profiles([resolved, *local], capability, language=language,
+                                      allow_local_fallback=True)
         config = self.config(masked=False)
         return candidate_profiles(config["profiles"], capability, language=language,
             preferred_id=profile_id or config.get("routes", {}).get("caption" if capability == "vision" else "translation"),

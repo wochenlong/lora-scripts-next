@@ -397,8 +397,22 @@ class CaptionJobManager:
                 request = snapshot_prompt(request, config)
                 if hasattr(job_service, "resolve"):
                     from mikazuki.llm.config import config_revision
+                    previous = request.get("model_snapshot") or {}
+                    check_route = retry_failed and isinstance(job_service, UnifiedLLMService)
+                    if check_route:
+                        # A legacy job may only have profile_id. Never authorize a
+                        # new destination from the current config on a retry.
+                        if not previous.get("id") or not previous.get("revision"):
+                            raise RuntimeError("视觉模型配置已变化，请重新选择模型并试标")
+                        request["profile_id"] = previous["id"]
                     selected = job_service.resolve("vision", language=request["language"], profile_id=request.get("profile_id"), allow_local_fallback=bool(request.get("allow_local_fallback", False)))
-                    request["model_snapshot"] = {"id": selected.id, "model": selected.model, "source": selected.source, "capabilities": list(selected.capabilities), "revision": config_revision(selected)}
+                    revision = config_revision(selected)
+                    if check_route and (
+                        previous.get("source") != selected.source
+                        or previous["revision"] != revision
+                    ):
+                        raise RuntimeError("视觉模型配置已变化，请重新选择模型并试标")
+                    request["model_snapshot"] = {"id": selected.id, "model": selected.model, "source": selected.source, "capabilities": list(selected.capabilities), "revision": revision}
             else:
                 request.setdefault("interrogator_model", "wd14-convnextv2-v2")
                 request["model_snapshot"] = {"id": request["interrogator_model"], "model": request["interrogator_model"], "source": "local", "capabilities": ["tag"]}
