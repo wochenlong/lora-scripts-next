@@ -666,13 +666,9 @@
 @media (max-width: 820px) {
   .tasks-board { height: auto; min-height: 100dvh; }
   .tasks-columns { display: block; }
-  .tasks-list-panel { border-right: none; border-bottom: 1px solid var(--border); }
-  .task-history { flex: none; display: flex; overflow-x: auto; gap: 6px; }
-  .task-row { flex: 0 0 max(160px, calc(50% - 3px)); }
-
+  .tasks-list-panel { gap: 6px; border-bottom: 1px solid var(--border); }
+  .task-history { flex: none; max-height: clamp(90px, 20dvh, 160px); overflow-x: hidden; overflow-y: auto; }
   .task-detail { padding: 18px 16px; overflow: visible; }
-  .tasks-list-panel { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
-  .tasks-list-panel > * { grid-column: 1 / -1; }
   .tasks-list-panel .system-resources-bar { justify-content: center; gap: 24px; }
 
   .task-detail-header { gap: 8px; }
