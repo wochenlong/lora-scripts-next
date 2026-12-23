@@ -110,7 +110,7 @@ describe("natural-language TaggerPage", () => {
     expect(wrapper.find('[data-testid="llm-model-management"]').exists()).toBe(true)
     expect((wrapper.get(".tagger-run > .primary-action").element as HTMLButtonElement).disabled).toBe(true)
     await selectImage(wrapper, "D:/sample/a.png")
-    const preview = wrapper.findAll('.tagger-actions button').find(button => button.text().includes('测试当前图片'))!
+    const preview = wrapper.findAll('.tagger-actions button').find(button => button.text().includes('试标'))!
     expect((preview.element as HTMLButtonElement).disabled).toBe(true)
     await wrapper.get('[data-testid="llm-model-management"]').trigger("click")
     expect(wrapper.findComponent(LlmSettingsDialog).props("modelValue")).toBe(true)
@@ -168,7 +168,7 @@ describe("natural-language TaggerPage", () => {
     await selectImage(page, "D:/sample/a.png")
     expect(page.get('.caption-preset-incompatible').text()).toContain('预设语言')
     expect((page.get('.tagger-run > .primary-action').element as HTMLButtonElement).disabled).toBe(true)
-    const preview = page.findAll('.tagger-actions button').find(button => button.text().includes('测试当前图片'))!
+    const preview = page.findAll('.tagger-actions button').find(button => button.text().includes('试标'))!
     expect((preview.element as HTMLButtonElement).disabled).toBe(true)
     await preview.trigger('click')
     expect(taggerApi.captionPreview).not.toHaveBeenCalled()
@@ -193,7 +193,7 @@ describe("natural-language TaggerPage", () => {
     expect(saved).toMatchObject({ language: 'en', output_format: 'plain_text', name: 'My brief preset' })
     await page.get('input[placeholder="/data/datasets/images"]').setValue('D:/sample')
     await selectImage(page, "D:/sample/a.png")
-    await page.findAll('.tagger-actions button').find(button => button.text().includes('测试当前图片'))!.trigger('click')
+    await page.findAll('.tagger-actions button').find(button => button.text().includes('试标'))!.trigger('click')
     await flushPromises()
     await page.get('.tagger-run > .primary-action').trigger('click')
     await flushPromises()
@@ -219,7 +219,7 @@ describe("natural-language TaggerPage", () => {
     await wrapper.get('input[placeholder="/data/datasets/images"]').setValue("D:\\samples")
     await selectImage(wrapper, "D:/samples/a.png")
     vi.mocked(taggerApi.captionPreview).mockResolvedValueOnce({ caption: "cat, window", tags: ["cat", "window"], language: "native" })
-    await wrapper.findAll(".tagger-actions button").find(button => button.text().includes("测试当前图片"))!.trigger("click")
+    await wrapper.findAll(".tagger-actions button").find(button => button.text().includes("试标"))!.trigger("click")
     await flushPromises()
     expect(wrapper.get(".caption-preview").text()).toContain("cat, window")
     await wrapper.get(".tagger-run > .primary-action").trigger("click")
@@ -383,7 +383,7 @@ describe("natural-language TaggerPage", () => {
       return { caption: "一只猫。", language: "zh-CN", profile_id: runtime, profile_revision: "rev" }
     })
     await selectImage(page, "D:/sample/a.png")
-    const button = page.findAll(".tagger-actions button").find(item => item.text().includes("测试当前图片"))!
+    const button = page.findAll(".tagger-actions button").find(item => item.text().includes("试标"))!
     await button.trigger("click")
     const idle = await taggerApi.status()
     vi.mocked(taggerApi.status).mockResolvedValueOnce({ ...idle, phase: "captioning", message: "正在预览当前图片", download: { ...idle.download, percent: 89, filename: "previous-model.onnx" } })
@@ -403,6 +403,7 @@ describe("natural-language TaggerPage", () => {
 
   it("previews dropped images locally until the user starts a test", async () => {
     const page = await naturalPage()
+    expect(page.find(".tagger-trial .tagger-actions").exists()).toBe(false)
     const file = new File(["png"], "sample.png", { type: "image/png" })
     await page.get(".trial-drop").trigger("drop", { dataTransfer: { files: [file] } })
     expect(page.get(".trial-drop img").attributes("alt")).toBe("sample.png")
@@ -498,7 +499,7 @@ describe("natural-language TaggerPage", () => {
     })
     const page = await naturalPage()
     await selectImage(page, "D:/sample/a.png")
-    const button = page.findAll(".tagger-actions button").find(item => item.text().includes("测试当前图片"))!
+    const button = page.findAll(".tagger-actions button").find(item => item.text().includes("试标"))!
     await button.trigger("click")
     expect((button.element as HTMLButtonElement).disabled).toBe(true)
     await button.trigger("click")

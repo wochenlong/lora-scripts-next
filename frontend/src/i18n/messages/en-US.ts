@@ -1639,6 +1639,7 @@ export default {
   tagger: {
     workspace: {
       history: "History", editPrompt: "Edit prompt", testing: "Testing…",
+      brief: "Brief", detailed: "Detailed",
       previewHint: "Drop an image or click to upload", invalidImage: "Choose one PNG, JPG, WebP or BMP image up to 20 MiB.",
       method: "Caption format", source: "Model source", close: "Close parameters",
       settings: "Parameters", downloaded: "Downloaded", toDownload: "Not downloaded", unknown: "Unknown",
@@ -1697,7 +1698,7 @@ export default {
       previewPath: "Preview image path",
       previewPathRequired: "Enter a single image path first",
       previewResult: "Preview result",
-      preview: "Test current image",
+      preview: "Try image",
       privacy: "Remote requests send a compressed image data URL only. The local path is never sent; local vision is used only as an explicit fallback.",
       localOnly: "Only the selected local model will process your images.",
       remoteFirst: "Preview and batch captioning send images and prompts to the configured remote API.",
@@ -1739,7 +1740,7 @@ export default {
       legacyImported: "Legacy prompt presets imported",
       refreshPresets: "Refresh presets (keep current draft)",
       submitted: "Caption job submitted",
-      manageProfiles: "LLM model management",
+      manageProfiles: "Configure model",
       enableLocalFallback: "Allow local vision fallback when remote is unavailable",
       localRuntimeTitle: "Optional local vision · Qwen3.5-2B",
       localRuntimeHint: "Qwen3.5-2B shares one model and service for translation and natural-language captioning. Control local fallback in advanced settings.",

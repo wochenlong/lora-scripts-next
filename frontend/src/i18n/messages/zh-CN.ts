@@ -1639,6 +1639,7 @@ export default {
   tagger: {
     workspace: {
       history: "历史", editPrompt: "编辑提示词", testing: "正在试标…",
+      brief: "简短", detailed: "详细",
       previewHint: "拖入图片，或点击上传", invalidImage: "请选择一张不超过 20 MiB 的 PNG、JPG、WebP 或 BMP 图片",
       method: "打标方式", source: "模型来源", close: "关闭参数面板",
       settings: "参数设置", downloaded: "已下载", toDownload: "待下载", unknown: "状态未知",
@@ -1697,7 +1698,7 @@ export default {
       previewPath: "预览图片路径",
       previewPathRequired: "请先填写单张图片路径",
       previewResult: "预览结果",
-      preview: "测试当前图片",
+      preview: "试标",
       privacy: "远程请求只发送压缩后的图片 data URL，不发送本地路径；远程不可用时才使用已启用的本地视觉模型。",
       localOnly: "仅使用所选本地模型，图片不会发送至远程 API。",
       remoteFirst: "试标和批量打标会将图片及提示词发送至已配置的远程 API。",
@@ -1739,7 +1740,7 @@ export default {
       legacyImported: "旧提示词预设已导入",
       refreshPresets: "刷新预设（保留当前草稿）",
       submitted: "自然语言打标任务已提交",
-      manageProfiles: "LLM模型管理",
+      manageProfiles: "配置模型",
       enableLocalFallback: "远程不可用时允许本地视觉模型兜底",
       localRuntimeTitle: "可选本地视觉模型 · Qwen3.5-2B",
       localRuntimeHint: "Qwen3.5-2B 与翻译、自然语言打标共用同一份模型和服务。本地兜底由高级设置统一控制。",

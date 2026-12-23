@@ -67,7 +67,7 @@ type PromptState = Pick<CaptionJobRequest, "prompt" | "language" | "max_caption_
 const modelDrafts = new Map<string, { tag: TaggerRequest; caption: CaptionJobRequest; presetId: string; presetName: string; systemPrompt: string; committed: PromptState }>()
 const store = useTaggerStore()
 const { status, error, submitting, busy } = storeToRefs(store)
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const llmProfiles = useLlmProfiles("vision", computed(() => captionForm.language))
 const captionJob = useTaggerJob()
@@ -117,6 +117,13 @@ const legacyImported = ref(false)
 const legacyPresetCount = computed(() => legacyImported.value ? 0 : llmProfiles.config.value.prompt_presets.length)
 const defaultPrompt = captionForm.prompt
 const builtinPresets = captionBuiltins
+const quickPresets = computed(() => {
+  const languages = new Intl.DisplayNames([locale.value], { type: "language" })
+  return builtinPresets.map(({ id, language }) => ({
+    id,
+    name: [languages.of(language), t(id.endsWith("-brief") ? "tagger.workspace.brief" : "tagger.workspace.detailed")].join(" · "),
+  }))
+})
 const captionDetail = computed(() => {
   const builtin = builtinPresets.find(preset => preset.template === captionForm.prompt && preset.system_prompt === selectedSystemPrompt.value && preset.language === captionForm.language)
   return builtin ? (builtin.id.endsWith("-brief") ? "brief" : "detailed") : "custom"
@@ -561,21 +568,21 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
                 <ElOptionGroup v-for="group in modelGroups" :key="group.name" :label="group.name"><ElOption v-for="model in group.models" :key="model.id" :label="model.model" :value="model.id"><span>{{ model.model }}</span><small class="tagger-option-state">{{ availabilityLabel(model) }}</small></ElOption></ElOptionGroup>
               </ElSelect>
             </label>
-            <span v-if="selectedModel" class="tagger-model-state" :class="{ ready: mode === 'tag' ? selectedModel.downloaded : selectedModel.ready }">{{ availabilityLabel(selectedModel) }}</span>
+            <span v-if="mode === 'tag' && selectedModel" class="tagger-model-state" :class="{ ready: selectedModel.downloaded }">{{ availabilityLabel(selectedModel) }}</span>
             <span v-if="catalogLoading" role="status">{{ t("tagger.models.loading") }}</span>
             <button v-if="captionError" class="secondary-action" :disabled="catalogLoading" @click="initialiseCatalog">{{ t("datasetManage.retry") }}</button>
             <span v-if="status.phase === 'downloading'">{{ t("tagger.downloadMeter") }} {{ downloadPercent }}% · {{ status.download.filename }}</span>
             <button v-if="mode === 'tag'" type="button" class="inline-config-button" data-testid="prefetch-model" :disabled="controlsLocked || submitting || !selectedModel || selectedModel.runtime !== 'local' || selectedModel.downloaded" :title="selectedModel?.downloaded ? t('tagger.msg.alreadyDownloaded') : undefined" @click="invoke('prefetch')">{{ t("tagger.prefetch") }}</button>
-            <button v-else type="button" class="inline-config-button" data-testid="llm-model-management" @click="profileEditorOpen = true">{{ t("tagger.caption.manageProfiles") }}</button>
+            <button v-else type="button" class="inline-config-button" data-testid="llm-model-management" :title="selectedModel ? availabilityLabel(selectedModel) : undefined" @click="profileEditorOpen = true">{{ t("tagger.caption.manageProfiles") }}</button>
           </div>
           <p v-if="mode === 'tag'" class="tagger-model-hint">{{ modelManual ? t("tagger.workspace.modelManual") : t("tagger.workspace.modelHint") }}</p>
-          <p v-if="mode === 'natural'" class="caption-route-hint" :class="{ remote: runtime === 'api' }">{{ t(runtime === "api" ? "tagger.caption.remoteFirst" : "tagger.caption.localOnly") }}</p>
+          <p v-if="mode === 'natural' && runtime === 'api'" class="caption-route-hint remote">{{ t("tagger.caption.remoteFirst") }}</p>
           <div v-if="mode === 'natural'" class="tagger-choice-row">
             <label for="caption-quick-preset">{{ t("tagger.caption.preset") }}</label>
             <div class="tagger-preset-row">
               <select id="caption-quick-preset" class="tagger-conflict-select" :value="presetId" :disabled="controlsLocked" @change="changeQuickPreset">
                 <option value="">{{ t("tagger.caption.customPrompt") }}</option>
-                <optgroup :label="t('tagger.caption.builtins')"><option v-for="preset in builtinPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option></optgroup>
+                <optgroup :label="t('tagger.caption.builtins')"><option v-for="preset in quickPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option></optgroup>
                 <optgroup v-if="captionPresets.length" :label="t('tagger.caption.userPresets')"><option v-for="preset in captionPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option></optgroup>
               </select>
               <button class="inline-config-button" :disabled="controlsLocked" @click="parameterTab = 'advanced'; parametersOpen = true">{{ t("tagger.workspace.editPrompt") }}</button>
@@ -603,7 +610,7 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
             <div v-if="previewResult" class="caption-preview wide-field"><strong>{{ t("tagger.caption.previewResult") }}</strong><p>{{ previewResult }}</p></div>
             <p v-else-if="previewBusy" class="tagger-preview-empty">{{ t("tagger.workspace.testing") }}</p>
           </div>
-          <div class="tagger-actions"><button class="secondary-action" :disabled="captionSubmitting || previewBusy || captionBusy || busy || catalogLoading || !modelReady || !previewFile" @click="previewCaption">{{ t("tagger.caption.preview") }}</button></div>
+          <div v-if="previewFile" class="tagger-actions"><button class="secondary-action" :disabled="captionSubmitting || previewBusy || captionBusy || busy || catalogLoading || !modelReady || !previewFile" @click="previewCaption">{{ t("tagger.caption.preview") }}</button></div>
         </section>
         <div class="tagger-feedback tagger-actions">
           <div class="tagger-run-status" aria-live="polite">
