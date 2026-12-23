@@ -40,8 +40,10 @@ const lastLoss = computed(() => {
   const points = metrics.value["loss/current"] ?? metrics.value["loss/average"]
   return points?.[points.length - 1]
 })
+const listTools = ref<HTMLElement>()
 const actionMenu = ref<HTMLDetailsElement>()
 function dismissMenu(event: Event) {
+  if (!listTools.value?.contains(event.target as Node)) moreOpen.value = false
   const menu = actionMenu.value
   if (menu && !menu.contains(event.target as Node)) menu.open = false
 }
@@ -832,6 +834,36 @@ onBeforeUnmount(() => {
           <h1>{{ t("tasks.title") }}</h1>
           <button :aria-label="t('tasks.search')" :title="t('tasks.search')" :aria-expanded="filtersOpen" :class="{ active: search || filterModel || filterDay }" @click="filtersOpen = !filtersOpen"><el-icon><Search /></el-icon></button>
           <button :aria-label="t('tasks.refresh')" :title="t('tasks.refresh')" :disabled="loading" @click="store.refresh()"><el-icon><Refresh /></el-icon></button>
+          <div ref="listTools" class="tasks-list-tools" data-testid="tasks-list-tools" @keydown.esc="moreOpen = false">
+            <button
+              type="button"
+              class="tasks-more-button"
+              :aria-label="t('tasks.moreActions')"
+              :title="t('tasks.moreActions')"
+              data-testid="tasks-more-toggle"
+              :aria-expanded="moreOpen"
+              @click="moreOpen = !moreOpen"
+            >···</button>
+            <div v-if="moreOpen" class="tasks-more-menu" data-testid="tasks-more-menu">
+              <button type="button" class="tasks-more-item" @click="openTrainMonitor">{{ t("tasks.trainMonitor") }}</button>
+              <button type="button" class="tasks-more-item" data-testid="tasks-load-archive" @click="runListTool('archive')">{{ t("tasks.archives.loadButton") }}</button>
+              <button type="button" class="tasks-more-item" data-testid="tasks-batch-enqueue" @click="runListTool('batch')">{{ t("tasks.batchEnqueue.button") }}</button>
+              <button
+                type="button"
+                class="tasks-more-item"
+                data-testid="tasks-auto-retry"
+                :data-armed="autoRetryMax > 0 || undefined"
+                @click="runListTool('autoRetry')"
+              >{{ autoRetryMax > 0 ? t("tasks.autoRetry.menuArmed", { n: autoRetryMax }) : t("tasks.autoRetry.menuOff") }}</button>
+              <button
+                v-if="activeTab === 'recent' && recentList.length"
+                type="button"
+                class="tasks-more-item"
+                data-testid="tasks-purge"
+                @click="runListTool('purge')"
+              >{{ t("tasks.purge.button") }}</button>
+            </div>
+          </div>
         </header>
         <div class="tasks-tabs" role="group" :aria-label="t('tasks.filterAria')">
           <button :class="{ active: activeTab === 'running' }" @click="activeTab = 'running'">{{ t("tasks.tabs.running") }}<b>{{ runningList.length }}</b></button>
@@ -863,34 +895,6 @@ onBeforeUnmount(() => {
         </article>
         </div>
         <SystemResourcesBar />
-        <div class="tasks-list-tools" data-testid="tasks-list-tools">
-          <button
-            type="button"
-            class="ghost-button tasks-more-button"
-            data-testid="tasks-more-toggle"
-            :aria-expanded="moreOpen"
-            @click="moreOpen = !moreOpen"
-          >{{ t("tasks.moreActions") }}</button>
-          <div v-if="moreOpen" class="tasks-more-menu" data-testid="tasks-more-menu">
-            <button type="button" class="tasks-more-item" @click="openTrainMonitor">{{ t("tasks.trainMonitor") }}</button>
-            <button type="button" class="tasks-more-item" data-testid="tasks-load-archive" @click="runListTool('archive')">{{ t("tasks.archives.loadButton") }}</button>
-            <button type="button" class="tasks-more-item" data-testid="tasks-batch-enqueue" @click="runListTool('batch')">{{ t("tasks.batchEnqueue.button") }}</button>
-            <button
-              type="button"
-              class="tasks-more-item"
-              data-testid="tasks-auto-retry"
-              :data-armed="autoRetryMax > 0 || undefined"
-              @click="runListTool('autoRetry')"
-            >{{ autoRetryMax > 0 ? t("tasks.autoRetry.menuArmed", { n: autoRetryMax }) : t("tasks.autoRetry.menuOff") }}</button>
-            <button
-              v-if="activeTab === 'recent' && recentList.length"
-              type="button"
-              class="tasks-more-item"
-              data-testid="tasks-purge"
-              @click="runListTool('purge')"
-            >{{ t("tasks.purge.button") }}</button>
-          </div>
-        </div>
       </aside>
 
       <section v-if="selected" :key="selected.id" class="task-detail" :data-status="selected.status.toLowerCase()">
@@ -950,7 +954,7 @@ onBeforeUnmount(() => {
             <strong>{{ t("tasks.detail.lossTitle") }}</strong>
             <LossChart :series="lossSeries" />
           </section>
-        <TaskLogPanel :task-id="selected.id" :status="selected.status" compact />
+        <TaskLogPanel :task-id="selected.id" :status="selected.status" :failure-lines="selectedErrorLines" compact />
         <el-dialog v-model="detailsOpen" :title="t('tasks.details')" width="min(660px, 92vw)" align-center>
         <dl class="task-meta-grid">
           <div><dt>{{ t("tasks.detail.taskId") }}</dt><dd><code>{{ selected.id }}</code></dd></div>

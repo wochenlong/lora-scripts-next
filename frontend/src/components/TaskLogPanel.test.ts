@@ -76,4 +76,28 @@ describe("TaskLogPanel", () => {
       expect(wrapper.get(".log-lines").text()).toBe("ERROR: sample")
     } finally { wrapper.unmount() }
   })
+
+  it("exports retained lines directly from the collapsed panel", async () => {
+    const lines = Array.from({ length: 300 }, (_, index) => String(index))
+    logTail.mockImplementation(async (_, limit) => ({
+      task_id: "task-1", lines: lines.slice(-Number(limit)), total: lines.length, done: true,
+    }))
+    const create = vi.fn(() => "blob:test")
+    vi.stubGlobal("URL", { createObjectURL: create, revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+    const wrapper = mountPanel("FINISHED")
+    try {
+      await flushPromises()
+      await wrapper.get(".log-export").trigger("click")
+      await flushPromises()
+      expect(wrapper.find(".log-body").exists()).toBe(false)
+      expect(logTail).toHaveBeenLastCalledWith("task-1", 15000)
+      expect(click).toHaveBeenCalledOnce()
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ size: new Blob(["\uFEFF", lines.join("\r\n"), "\r\n"]).size }))
+    } finally {
+      wrapper.unmount()
+      click.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
 })

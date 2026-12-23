@@ -1231,7 +1231,8 @@ async def train_log_tail(task_id: str, limit: int = 240):
     if task_id not in tm.tasks:
         raise HTTPException(status_code=404, detail="Unknown task_id")
 
-    limit = max(1, min(limit, 2000))
+    # snapshot_from is already bounded by the log hub ring buffer.
+    limit = max(1, limit)
     lines, total, done = train_log_hub.snapshot_from(task_id, 0)
     return APIResponseSuccess(data={
         "task_id": task_id,
