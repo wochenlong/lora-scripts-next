@@ -493,6 +493,12 @@ export default {
     },
   },
   tasks: {
+    failureTail: "View last log lines",
+    progressLabel: "Training progress",
+    waitProgress: "Waiting for progress",
+    sampling: "Generating samples",
+    oom: "GPU out of memory",
+    oomHint: "Reduce the batch size or training resolution and try again.",
     search: "Search tasks",
     details: "Task details",
     latest: "Latest 5",

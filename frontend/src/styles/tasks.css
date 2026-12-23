@@ -1,5 +1,6 @@
 /* tasks — split from layout.css / features.css (issue #235) */
 
+.task-empty .system-resources-bar { margin-top: 24px; gap: 20px; }
 .task-empty {
   display: grid;
   place-items: center;
@@ -153,7 +154,7 @@
   gap: 10px;
   flex-wrap: wrap;
 }
-.task-detail-title, .task-detail-buttons, .task-facts {
+.task-detail-title, .task-detail-buttons {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -163,9 +164,9 @@
 .task-detail-title h2 { font-size: 16px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 .task-detail-buttons { margin-left: auto; gap: 6px; }
 .task-detail-buttons button { padding: 0 13px; min-height: 34px; font-size: 13px; cursor: pointer; }
-.task-facts { margin: 0; color: var(--text-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
-.task-facts span + span { padding-left: 12px; border-left: 1px solid var(--border); }
-.task-facts b { color: var(--text); font-weight: 550; }
+
+
+
 .task-menu { position: relative; }
 .task-menu summary {
   list-style: none;
@@ -211,7 +212,7 @@
   cursor: pointer;
 }
 .task-gallery header button:hover, .log-header button:hover { color: var(--text-title); }
-.task-gallery strong, .task-loss-panel strong { font-weight: 500; font-size: 13px; color: var(--text-soft); }
+.task-gallery strong { font-weight: 500; font-size: 13px; color: var(--text-soft); }
 .task-gallery, .task-loss-panel, .task-log-panel { font-size: 14px; margin: 0 0 24px; }
 .task-samples {
   display: grid;
@@ -233,10 +234,29 @@
 }
 .task-samples img:hover { outline: 2px solid var(--accent); }
 .task-samples span { font-size: 12px; overflow-wrap: anywhere; }
-.task-loss-panel strong { display: block; margin-bottom: 8px; }
+.task-loss-panel, .task-log-panel { margin-bottom: 0; border-top: 1px solid var(--border-muted); }
+.task-loss-panel .curve-toggle {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  align-items: center;
+  padding: 14px 0;
+  background: none;
+  border: 0;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.curve-toggle b { margin-left: auto; padding-right: 9px; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.curve-toggle svg { width: 14px; height: 14px; }
+.curve-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.curve-toggle:hover { color: var(--text-title); }
 .task-failure { padding: 12px; margin-bottom: 18px; background: var(--danger-soft); border-radius: 8px; overflow-wrap: anywhere; }
-.task-failure header { color: var(--danger); font-weight: 600; }
-.log-header { margin-bottom: 10px; cursor: pointer; }
+.task-failure summary { margin: 6px 0; cursor: pointer; }
+.task-failure p { margin: 5px 0; max-height: 7em; overflow: auto; }
+.task-failure strong { color: var(--danger); font-weight: 600; }
+.log-header { padding: 8px 0; cursor: pointer; }
 .log-header button { display: inline-flex; align-items: center; gap: 6px; }
 .log-header svg { width: 14px; height: 14px; }
 .log-header .log-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
@@ -267,24 +287,23 @@
 .system-resource-label {
   color: var(--text-soft);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
 }
 
 .system-resource-track {
   display: block;
   width: 100%;
-  height: 4px;
+  height: 3px;
   overflow: hidden;
   background: var(--surface-inset);
-  border: 1px solid var(--border);
   border-radius: 99px;
 }
 
 .system-resource-track i {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--text-faint);
   border-radius: inherit;
 }
 
@@ -544,37 +563,38 @@
 }
 
 .task-progress {
-  margin-bottom: 18px;
+  margin: 0 0 30px;
+  font-variant-numeric: tabular-nums;
 }
-
 .task-progress-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
-  margin-bottom: 6px;
+  gap: 6px 12px;
   color: var(--text-soft);
-  font-size: 12px;
+  font-size: 14px;
 }
-
-.task-progress-meta b {
-  margin-left: auto;
-  color: var(--text);
-}
-
-.task-progress-track {
-  height: 4px;
-  overflow: hidden;
-  background: var(--surface-inset);
-  border-radius: 99px;
-}
-
-.task-progress-track i {
+.task-progress-meta strong { font-size: 30px; font-weight: 600; letter-spacing: -.04em; color: var(--text-title); }
+.task-elapsed { margin-left: auto; font-size: 13px; }
+.task-progress progress {
   display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: inherit;
-  transition: width 0.4s ease;
+  width: 100%;
+  height: 7px;
+  margin-top: 10px;
+  border: 0;
+  overflow: hidden;
+  border-radius: 99px;
+  accent-color: var(--accent);
 }
+.task-progress progress[value] { appearance: none; background: var(--surface-inset); }
+.task-progress progress::-webkit-progress-bar { background: var(--surface-inset); }
+.task-progress progress::-webkit-progress-value {
+  border-radius: 99px;
+  background: var(--accent);
+  transition: width .35s ease;
+}
+.task-detail[data-status="failed"] progress::-webkit-progress-value { background: var(--danger); }
+.task-detail[data-status="terminated"] progress::-webkit-progress-value { background: var(--text-faint); }
 
 .loss-chart svg {
   display: block;
@@ -649,9 +669,7 @@
   .tasks-list-panel > * { grid-column: 1 / -1; }
   .tasks-list-panel .system-resources-bar { justify-content: center; gap: 24px; }
 
-
-  .task-facts { order: 3; width: 100%; }
   .task-detail-header { gap: 8px; }
-  .task-facts { gap: 6px; }
+
   .task-detail-title { max-width: calc(100% - 46px); }
 }

@@ -3,7 +3,7 @@ import { kindLabelKey, isMaintenanceTask } from "../utils/taskKind"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { ElMessage, ElMessageBox } from "element-plus"
-import { Refresh, Search } from "@element-plus/icons-vue"
+import { ArrowRight, Refresh, Search } from "@element-plus/icons-vue"
 import { stringify } from "smol-toml"
 import { storeToRefs } from "pinia"
 import { useI18n } from "vue-i18n"
@@ -11,6 +11,7 @@ import { useTasksStore } from "../stores/tasks"
 import { tasksApi, type BatchEnqueueItem, type TaskMetrics, type TaskPreviewImage, type TaskProgress, type TaskStatus, type TrainingTask } from "../api/tasks"
 import { moduleForTrainType, type TrainingModel } from "../training/modules"
 import { copyText } from "../utils/clipboard"
+import { trainingProgress } from "../utils/trainingProgress"
 import LossChart from "../components/LossChart.vue"
 import SystemResourcesBar from "../components/SystemResourcesBar.vue"
 import TaskLogPanel from "../components/TaskLogPanel.vue"
@@ -304,6 +305,10 @@ watch(activeTab, (tab) => {
   }
 })
 const selected = computed(() => allGroups.value.find((group) => group.key === selectedId.value)?.representative)
+const chartOpen = ref<boolean>()
+const showCurve = computed(() => chartOpen.value ?? !shownImages.value.length)
+const training = computed(() => trainingProgress(selected.value?.status ?? "CREATED", progress.value,
+  selected.value?.metadata.total_steps, lastLoss.value?.step))
 const selectedIsMaintenance = computed(() => (selected.value ? isMaintenanceTask(selected.value) : false))
 
 
@@ -368,6 +373,10 @@ function metaString(task: TrainingTask, key: string): string {
   return typeof value === "string" && value ? value : ""
 }
 
+const outOfMemory = computed(() => selected.value?.status === "FAILED" &&
+  [selectedError.value, ...selectedErrorLines.value].some(line =>
+    /cuda(?: error:)? out of memory|cuda\.outofmemoryerror|hip out of memory|显存不足/i.test(line)))
+
 const now = ref(Date.now())
 const selectedCreatedAt = computed(() => {
   const value = selected.value?.metadata.created_at
@@ -381,8 +390,8 @@ function formatTimestamp(ts: number): string {
   return new Date(ts * 1000).toLocaleString()
 }
 const elapsedLabel = computed(() => {
-  const created = selectedCreatedAt.value
-  if (!created) return ""
+  const created = Number(selected.value?.metadata.started_at) || selectedCreatedAt.value
+  if (!created || (selected.value && isTerminal(selected.value) && !selectedFinishedAt.value)) return ""
   const end = selectedFinishedAt.value ? selectedFinishedAt.value * 1000 : now.value
   const seconds = Math.max(0, Math.floor((end - created * 1000) / 1000))
   const hours = Math.floor(seconds / 3600)
@@ -398,10 +407,15 @@ function select(group: TaskGroup) {
 }
 
 watch(visibleList, (list) => {
+  if (activeTab.value === "running" && !list.length && !search.value && selected.value && isTerminal(selected.value)) {
+    activeTab.value = "recent"
+    return
+  }
   if (!list.some((group) => group.key === selectedId.value)) selectedId.value = list[0]?.key ?? ""
 }, { immediate: true })
 
 watch(() => selected.value?.id, (id) => {
+  chartOpen.value = undefined
   detailsOpen.value = false
   showAllImages.value = false
   lightboxImage.value = null
@@ -806,7 +820,7 @@ onMounted(async () => {
     store.refresh({ silent: true })
     insightTick += 1
     const task = selected.value
-    if (task && task.status === "RUNNING" && insightsEligible(task) && insightTick % 4 === 0) loadInsights(task.id)
+    if (task && task.status === "RUNNING" && insightsEligible(task) && insightTick % 2 === 0) loadInsights(task.id)
   }, 2000)
 })
 
@@ -826,6 +840,7 @@ onBeforeUnmount(() => {
       <strong>{{ t("tasks.emptyTitle") }}</strong>
       <span>{{ t("tasks.emptyDesc") }}</span>
       <button type="button" class="ghost-button" data-testid="tasks-load-archive" @click="openArchiveDialog()">{{ t("tasks.archives.loadButton") }}</button>
+      <SystemResourcesBar />
     </div>
 
     <div v-else class="tasks-columns">
@@ -900,11 +915,6 @@ onBeforeUnmount(() => {
       <section v-if="selected" :key="selected.id" class="task-detail" :data-status="selected.status.toLowerCase()">
         <header class="task-detail-header">
           <div class="task-detail-title"><h2>{{ taskName(selected) }}</h2><span class="task-status">{{ statusLabel(selected) }}</span></div>
-          <div class="task-facts">
-            <span v-if="selectedCreatedAt" :title="t('tasks.detail.elapsed')">{{ elapsedLabel }}</span>
-            <span v-if="lastLoss && !progress.total_steps">{{ t("tasks.detail.stepLabel", { n: lastLoss.step }) }}</span>
-            <span v-if="lastLoss">Loss <b>{{ lastLoss.value.toPrecision(4) }}</b></span>
-          </div>
           <div class="task-detail-buttons">
             <button v-if="selected.status === 'RUNNING'" class="danger-action" :disabled="terminatingId === selected.id" @click="terminate(selected)">{{ terminatingId === selected.id ? t("tasks.detail.stopping") : t("tasks.detail.stop") }}</button>
             <button v-else-if="isHeld(selected)" class="primary-action" :disabled="actionBusyId === selected.id" @click="resume(selected)">{{ actionBusyId === selected.id ? t("tasks.detail.starting") : t("tasks.detail.resume") }}</button>
@@ -928,35 +938,50 @@ onBeforeUnmount(() => {
             </details>
           </div>
         </header>
-        <p v-if="progress.phase === 'sampling'">正在生成预览图片…</p>
-        <div v-if="progress.total_steps" class="task-progress">
-          <div class="task-progress-meta"><span>{{ t("tasks.detail.stepProgress", { step: progress.step, total: progress.total_steps }) }}</span><span v-if="progress.total_epochs">{{ t("tasks.detail.epochProgress", { epoch: progress.epoch, total: progress.total_epochs }) }}</span><b>{{ progress.percent }}%</b></div>
-          <div class="task-progress-track"><i :style="{ width: `${progress.percent}%` }"></i></div>
-        </div>
-          <section v-if="!selectedIsMaintenance && shownImages.length" class="task-gallery">
-            <header><strong>{{ t("tasks.detail.previewTitle") }}</strong>
-              <button v-if="previews.length > 5" @click="showAllImages = !showAllImages">{{ showAllImages ? t('tasks.latest') : t('tasks.allImages', { n: previews.length }) }}</button>
-            </header>
-            <div class="task-samples">
-              <button v-for="image in shownImages" :key="image.name" type="button" :title="image.name" @click="lightboxImage = image">
-                <img :src="image.thumb_url || image.url" :alt="image.name" loading="lazy">
-                <span>{{ imageLabel(image) }}</span>
-              </button>
-            </div>
-          </section>
-          <p v-else-if="!selectedIsMaintenance && previewEnabled && selected.status === 'RUNNING'" class="log-hint">{{ t("tasks.detail.previewEmpty") }}</p>
-        <section v-if="selectedError" class="task-failure">
-          <header>{{ t("tasks.detail.errorTitle") }}</header>
-          <p class="task-failure-message">{{ selectedError }}</p>
-          <pre v-if="selectedErrorLines.length" class="log-lines">{{ selectedErrorLines.join("\n") }}</pre>
+        <section v-if="!selectedIsMaintenance && insightsEligible(selected)" class="task-progress">
+          <div class="task-progress-meta">
+            <strong v-if="training.percent != null">{{ training.percent }}%</strong>
+            <span v-if="training.step != null && training.total">{{ t("tasks.detail.stepProgress", { step: training.step, total: training.total }) }}</span>
+            <span v-else-if="training.step != null">{{ t("tasks.detail.stepLabel", { n: training.step }) }}</span>
+            <span v-else-if="selected.status === 'RUNNING'">{{ t("tasks.waitProgress") }}</span>
+            <span v-if="progress.phase === 'sampling'">{{ t("tasks.sampling") }}</span>
+            <span v-if="elapsedLabel" class="task-elapsed">{{ t("tasks.detail.elapsed") }} {{ elapsedLabel }}</span>
+          </div>
+          <progress v-if="training.percent != null" max="100" :value="training.percent" :aria-label="t('tasks.progressLabel')"></progress>
+          <progress v-else-if="selected.status === 'RUNNING'" :aria-label="t('tasks.progressLabel')"></progress>
         </section>
-          <section v-if="!selectedIsMaintenance && hasLoss" class="task-loss-panel">
-            <strong>{{ t("tasks.detail.lossTitle") }}</strong>
-            <LossChart :series="lossSeries" />
-          </section>
-        <TaskLogPanel :task-id="selected.id" :status="selected.status" :failure-lines="selectedErrorLines" compact />
+        <section v-if="selected.status === 'FAILED' || selectedError" class="task-failure" role="alert">
+          <strong>{{ outOfMemory ? t("tasks.oom") : t("tasks.detail.errorTitle") }}</strong>
+          <p v-if="outOfMemory">{{ t("tasks.oomHint") }}</p>
+          <p v-else-if="selectedError">{{ selectedError }}</p>
+          <details v-if="selectedErrorLines.length">
+            <summary>{{ t("tasks.failureTail") }}</summary>
+            <pre class="log-lines">{{ selectedErrorLines.join("\n") }}</pre>
+          </details>
+        </section>
+        <section v-if="!selectedIsMaintenance && shownImages.length" class="task-gallery">
+          <header><strong>{{ t("tasks.detail.previewTitle") }}</strong>
+            <button v-if="previews.length > 5" @click="showAllImages = !showAllImages">{{ showAllImages ? t('tasks.latest') : t('tasks.allImages', { n: previews.length }) }}</button>
+          </header>
+          <div class="task-samples">
+            <button v-for="image in shownImages" :key="image.name" type="button" :title="image.name" @click="lightboxImage = image">
+              <img :src="image.thumb_url || image.url" :alt="image.name" loading="lazy">
+              <span>{{ imageLabel(image) }}</span>
+            </button>
+          </div>
+        </section>
+        <p v-else-if="!selectedIsMaintenance && previewEnabled && selected.status === 'RUNNING'" class="log-hint">{{ t("tasks.detail.previewEmpty") }}</p>
+        <section v-if="!selectedIsMaintenance && hasLoss" class="task-loss-panel">
+          <button type="button" class="curve-toggle" :aria-expanded="showCurve" @click="chartOpen = !showCurve">
+            <ArrowRight aria-hidden="true" />{{ t("tasks.detail.lossTitle") }}
+            <b v-if="lastLoss">{{ lastLoss.value.toPrecision(4) }}</b>
+          </button>
+          <LossChart v-if="showCurve" :series="lossSeries" />
+        </section>
+        <TaskLogPanel :task-id="selected.id" :status="selected.status" :failure-lines="selectedErrorLines" />
         <el-dialog v-model="detailsOpen" :title="t('tasks.details')" width="min(660px, 92vw)" align-center>
         <dl class="task-meta-grid">
+          <div v-if="progress.total_epochs && progress.epoch != null"><dt>{{ t("tasks.progressLabel") }}</dt><dd>{{ t("tasks.detail.epochProgress", { epoch: progress.epoch, total: progress.total_epochs }) }}</dd></div>
           <div><dt>{{ t("tasks.detail.taskId") }}</dt><dd><code>{{ selected.id }}</code></dd></div>
           <div><dt>{{ t("tasks.detail.config") }}</dt><dd :title="taskDetail(selected)">{{ taskDetail(selected) }}</dd></div>
           <div><dt>{{ t("tasks.detail.returncode") }}</dt><dd>{{ selected.returncode ?? "-" }}</dd></div>

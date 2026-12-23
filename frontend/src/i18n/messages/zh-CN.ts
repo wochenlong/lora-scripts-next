@@ -493,6 +493,12 @@ export default {
     },
   },
   tasks: {
+    failureTail: "查看失败前的日志",
+    progressLabel: "训练进度",
+    waitProgress: "等待引擎报告进度",
+    sampling: "正在生成样图",
+    oom: "显存不足",
+    oomHint: "请减小批次大小或降低训练分辨率后重试。",
     search: "搜索任务",
     details: "任务详情",
     latest: "最近 5 张",
@@ -713,7 +719,7 @@ export default {
       lossEmpty: "暂无 Loss",
       epochLabel: "第 {n} 轮",
       stepLabel: "第 {n} 步",
-      stepProgress: "步进 {step}/{total}",
+      stepProgress: "{step} / {total} 步",
       epochProgress: "轮次 {epoch}/{total}",
     },
     log: {
