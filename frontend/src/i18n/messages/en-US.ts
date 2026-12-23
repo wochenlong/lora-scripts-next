@@ -1695,9 +1695,9 @@ export default {
     excludeTagsLabel: "Exclude Tags",
     endpointLabel: "Download Mirror",
     endpointPlaceholder: "Leave empty to use the default Hugging Face",
-    conflictLabel: "Existing Caption",
+    conflictLabel: "Existing captions",
     conflict: {
-      ignore: "Ignore",
+      ignore: "Skip",
       copy: "Overwrite",
       prepend: "Prepend",
       append: "Append",
@@ -1777,7 +1777,7 @@ export default {
     taggingMeter: "Image Tagging",
     cancel: "Cancel Task",
     start: "Start Tagging",
-    prefetch: "Pre-download Tag Model",
+    prefetch: "Download",
     reset: "Reset Status",
     msg: {
       pathRequired: "Please enter the image folder path first",

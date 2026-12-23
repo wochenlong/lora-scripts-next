@@ -1695,9 +1695,9 @@ export default {
     excludeTagsLabel: "排除标签",
     endpointLabel: "下载加速源",
     endpointPlaceholder: "留空使用默认 Hugging Face",
-    conflictLabel: "已有 Caption",
+    conflictLabel: "已有标注",
     conflict: {
-      ignore: "忽略",
+      ignore: "跳过",
       copy: "覆盖",
       prepend: "前置",
       append: "追加",
@@ -1777,7 +1777,7 @@ export default {
     taggingMeter: "图片打标",
     cancel: "中止任务",
     start: "启动打标",
-    prefetch: "预下载 Tag 模型",
+    prefetch: "下载",
     reset: "重置状态",
     msg: {
       pathRequired: "请先填写图片文件夹路径",

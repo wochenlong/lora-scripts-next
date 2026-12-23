@@ -218,13 +218,13 @@ describe("natural-language TaggerPage", () => {
     expect(configuration).toMatchObject({ language: saved.language, prompt_id: saved.id, prompt: saved.template, system_prompt: saved.system_prompt, max_caption_length: saved.max_length })
     expect(taggerApi.captionStart).toHaveBeenCalledWith(configuration)
   })
-  it("shows active Tag downloads beside the selected model", async () => {
+  it("shows Tag download progress only in the progress meter", async () => {
     const idle = await taggerApi.status()
     vi.mocked(taggerApi.status).mockResolvedValueOnce({ ...idle, phase: "downloading", model: "wd14-convnextv2-v2", download: { ...idle.download, percent: 52, filename: "model.onnx" } })
     wrapper = mount(TaggerPage, { global: { plugins: [createPinia(), i18n], stubs: { PathPickerDialog: true, ManagedDatasetPicker: true, LlmSettingsDialog: true } } })
     await flushPromises()
-    expect(wrapper.get(".tagger-model-row").text()).toContain("52%")
-    expect(wrapper.get(".tagger-model-row").text()).toContain("model.onnx")
+    expect(wrapper.get(".tagger-model-row").text()).not.toContain("52%")
+    expect(wrapper.find('[data-testid="prefetch-model"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="tagger-download-progress"]').text()).toContain("52%")
     expect(wrapper.get('[data-testid="tagger-download-progress"]').text()).toContain("model.onnx")
     expect(wrapper.findComponent({ name: "ElSelect" }).exists()).toBe(true)

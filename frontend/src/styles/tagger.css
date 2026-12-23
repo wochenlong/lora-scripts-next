@@ -278,10 +278,9 @@
 .tagger-model-row { display: flex; align-items: end; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .tagger-model-field { min-width: min(180px, 100%); flex: 1; }
 .tagger-model-state { font-size: 12px; color: var(--text-faint); line-height: 38px; }
-.tagger-model-state.ready { color: var(--success); }
 .tagger-option-state { margin-left: 16px; color: var(--text-soft); }
 .tagger-preset-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.tagger-task-hint, .tagger-model-hint, .tagger-configuration .caption-route-hint, .tagger-configuration .caption-preset-incompatible {
+.tagger-configuration .caption-route-hint, .tagger-configuration .caption-preset-incompatible {
   margin: -11px 0 0;
   color: var(--text-faint);
   font-size: 12px;
@@ -341,7 +340,7 @@
 .caption-preview p { margin: 2px 0 0; max-height: 140px; overflow: auto; white-space: pre-wrap; line-height: 1.6; }
 .tagger-trial .tagger-actions { justify-content: end; margin: 0; }
 .tagger-actions .secondary-action { background: var(--surface); }
-.tagger-run .tagger-start { grid-area: start; justify-self: end; min-height: 40px; padding: 0 26px; min-width: 140px; cursor: pointer; }
+.tagger-run .tagger-start { grid-area: start; justify-self: end; min-height: 40px; padding: 0 26px; min-width: 120px; border: 0; cursor: pointer; }
 .tagger-feedback { grid-area: feedback; min-width: 0; display: flex; gap: 8px; flex-wrap: wrap; }
 .tagger-run-status { flex: 1; min-width: 0; color: var(--text-soft); font-size: 13px; overflow-wrap: anywhere; }
 .tagger-run-status p { margin: 4px 0; }

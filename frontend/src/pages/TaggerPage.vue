@@ -597,7 +597,7 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
           <div class="tagger-segments" role="group" :aria-label="t('tagger.workspace.method')"><button :class="{ selected: mode === 'tag' }" :aria-pressed="mode === 'tag'" :disabled="controlsLocked" @click="selectMethod('tag')">Tag</button><button :class="{ selected: mode === 'natural' }" :aria-pressed="mode === 'natural'" :disabled="controlsLocked" @click="selectMethod('natural')">{{ t("tagger.workspace.caption") }}</button></div>
         </div>
         <div class="tagger-header-actions">
-          <button class="tagger-tool" :aria-label="t('tagger.caption.history')" :aria-expanded="historyOpen" aria-controls="caption-history" @click="historyOpen = true"><Clock />{{ t("tagger.workspace.history") }}</button>
+          <button class="tagger-tool" :title="t('tagger.caption.history')" :aria-label="t('tagger.caption.history')" :aria-expanded="historyOpen" aria-controls="caption-history" @click="historyOpen = true"><Clock />{{ t("tagger.workspace.history") }}</button>
           <button class="tagger-settings-button tagger-settings-label" data-testid="parameter-toggle" :aria-label="t('tagger.workspace.parameters')" :title="t('tagger.workspace.parameters')" :aria-expanded="parametersOpen" aria-controls="tagger-parameters" @click="parametersOpen = !parametersOpen"><Setting />{{ t("tagger.workspace.settings") }}</button>
         </div>
       </header>
@@ -613,7 +613,7 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
           <div v-if="mode === 'tag'" class="tagger-choice-row" data-testid="tagger-task">
             <span>{{ t("tagger.workspace.task") }}</span>
             <div class="tagger-segments" role="group" :aria-label="t('tagger.workspace.task')">
-              <button v-for="task in TAGGER_TASKS" :key="task" type="button" :class="{ selected: taggerTask === task }" :aria-pressed="taggerTask === task" :disabled="controlsLocked" :data-testid="`tagger-task-${task}`" @click="applyTaggerTask(task)">{{ t(`tagger.workspace.tasks.${task}`) }}</button>
+              <button v-for="task in TAGGER_TASKS" :key="task" type="button" :class="{ selected: taggerTask === task }" :aria-pressed="taggerTask === task" :title="t('tagger.workspace.taskHints.' + task)" :disabled="controlsLocked" :data-testid="`tagger-task-${task}`" @click="applyTaggerTask(task)">{{ t(`tagger.workspace.tasks.${task}`) }}</button>
             </div>
           </div>
           <div v-else class="tagger-choice-row" data-testid="caption-task">
@@ -622,21 +622,20 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
               <button v-for="task in TAGGER_TASKS" :key="task" type="button" :class="{ selected: captionTask === task }" :aria-pressed="captionTask === task" :disabled="controlsLocked" @click="chooseCaptionTask(task)">{{ t("tagger.workspace.tasks." + task) }}</button>
             </div>
           </div>
-          <p v-if="mode === 'tag'" class="tagger-task-hint" data-testid="tagger-task-hint">{{ t(`tagger.workspace.taskHints.${taggerTask}`) }}</p>
           <div class="tagger-model-row" :class="{ 'tagger-model-row-secondary': mode === 'tag' }">
-            <label class="tagger-model-field"><span>{{ t("tagger.modelLabel") }}</span>
+            <label class="tagger-model-field" :title="mode === 'tag' ? t(modelManual ? 'tagger.workspace.modelManual' : 'tagger.workspace.modelHint') : undefined"><span>{{ t("tagger.modelLabel") }}</span>
               <ElSelect :model-value="selectedModelId" filterable :disabled="controlsLocked" :aria-label="t('tagger.modelLabel')" data-testid="model-select" @update:model-value="selectModel">
                 <ElOptionGroup v-for="group in modelGroups" :key="group.name" :label="group.name"><ElOption v-for="model in group.models" :key="model.id" :label="model.model" :value="model.id"><span>{{ model.model }}</span><small class="tagger-option-state">{{ availabilityLabel(model) }}</small></ElOption></ElOptionGroup>
               </ElSelect>
             </label>
-            <span v-if="mode === 'tag' && selectedModel" class="tagger-model-state" :class="{ ready: selectedModel.downloaded }">{{ availabilityLabel(selectedModel) }}</span>
             <span v-if="catalogLoading" role="status">{{ t("tagger.models.loading") }}</span>
             <button v-if="captionError" class="secondary-action" :disabled="catalogLoading" @click="initialiseCatalog">{{ t("datasetManage.retry") }}</button>
-            <span v-if="status.phase === 'downloading'">{{ t("tagger.downloadMeter") }} {{ downloadPercent }}% · {{ status.download.filename }}</span>
-            <button v-if="mode === 'tag'" type="button" class="inline-config-button" data-testid="prefetch-model" :disabled="controlsLocked || submitting || !selectedModel || selectedModel.runtime !== 'local' || selectedModel.downloaded" :title="selectedModel?.downloaded ? t('tagger.msg.alreadyDownloaded') : undefined" @click="invoke('prefetch')">{{ t("tagger.prefetch") }}</button>
+            <template v-if="mode === 'tag'">
+              <span v-if="selectedModel?.downloaded" class="tagger-model-state">{{ t("tagger.workspace.downloaded") }}</span>
+              <button v-else-if="selectedModel?.runtime === 'local' && status.phase !== 'downloading'" type="button" class="inline-config-button" data-testid="prefetch-model" :disabled="controlsLocked || submitting" @click="invoke('prefetch')">{{ t("tagger.prefetch") }}</button>
+            </template>
             <button v-else type="button" class="inline-config-button" data-testid="llm-model-management" :title="selectedModel ? availabilityLabel(selectedModel) : undefined" @click="profileEditorOpen = true">{{ t("tagger.caption.manageProfiles") }}</button>
           </div>
-          <p v-if="mode === 'tag'" class="tagger-model-hint">{{ modelManual ? t("tagger.workspace.modelManual") : t("tagger.workspace.modelHint") }}</p>
           <p v-if="mode === 'natural' && runtime === 'api'" class="caption-route-hint remote">{{ t("tagger.caption.remoteFirst") }}</p>
           <div v-if="mode === 'natural'" class="tagger-choice-row">
             <label for="caption-quick-preset">{{ t("tagger.batch.output") }}</label>
@@ -682,7 +681,7 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
         </section>
         <div class="tagger-feedback tagger-actions">
           <div class="tagger-run-status" aria-live="polite">
-            <template v-if="showBatch"><p v-if="captionError" role="alert">{{ captionError }}</p><p v-if="captionStatus.phase === 'error'" role="alert">{{ captionStatus.message }}</p></template>
+            <template v-if="showBatch && status.phase !== 'downloading'"><p v-if="captionError" role="alert">{{ captionError }}</p><p v-if="captionStatus.phase === 'error'" role="alert">{{ captionStatus.message }}</p></template>
             <template v-else-if="busy && !captionBusy"><p>{{ status.message || t("tagger.idle") }}</p><p v-if="error" role="alert">{{ error }}</p><div v-if="status.phase === 'downloading'" class="meter" data-testid="tagger-download-progress"><header><span>{{ t("tagger.downloadMeter") }}</span><b>{{ downloadPercent }}%</b></header><div><i :style="{ width: downloadPercent + '%' }" /></div><small>{{ status.download.filename }}</small></div></template>
             <template v-else-if="captionBusy || previewBusy || captionStatus.failed || captionError || (captionStatus.phase === 'error')"><p>{{ captionStatus.message || t(mode === 'tag' ? "tagger.idle" : "tagger.caption.idle") }}</p><p v-if="captionError" role="alert">{{ captionError }}</p><CaptionJobProgress v-if="captionBusy || captionStatus.total || captionStatus.failed" :status="captionStatus" /><p v-if="captionStatus.failed">{{ t("tagger.caption.failed", { n: captionStatus.failed }) }}</p></template>
             <p v-else-if="error" role="alert">{{ error }}</p>
