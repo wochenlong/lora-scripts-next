@@ -253,7 +253,6 @@ export default {
     schemaLoadFail: "Failed to load schema",
     retry: "Retry",
     startedTask: "Task started — use Tasks in the sidebar to monitor",
-    openLog: "Open Training Log",
     viewTasks: "View task list",
     validate: "Check settings",
     validateHint: "Check required fields and settings. Also runs automatically before training.",
@@ -494,6 +493,12 @@ export default {
     },
   },
   tasks: {
+    search: "Search tasks",
+    details: "Task details",
+    latest: "Latest 5",
+    allImages: "All {n} images",
+    searchLog: "Search logs",
+    openLog: "Open logs",
     presets: {
       title: "Save as User Preset",
       saveButton: "Save as Preset",

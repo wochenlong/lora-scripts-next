@@ -253,7 +253,6 @@ export default {
     schemaLoadFail: "Schema 加载失败",
     retry: "重试",
     startedTask: "任务已启动 — 也可点左侧「任务」盯盘",
-    openLog: "打开训练日志",
     viewTasks: "查看任务列表",
     validate: "参数校验",
     validateHint: "检查必填项和参数设置。开始训练前会自动执行。",
@@ -494,6 +493,12 @@ export default {
     },
   },
   tasks: {
+    search: "搜索任务",
+    details: "任务详情",
+    latest: "最近 5 张",
+    allImages: "全部 {n} 张",
+    searchLog: "搜索日志",
+    openLog: "查看完整日志",
     presets: {
       title: "保存为用户预设",
       saveButton: "保存为预设",

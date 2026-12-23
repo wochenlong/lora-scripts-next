@@ -61,4 +61,19 @@ describe("TaskLogPanel", () => {
     expect(wrapper.find(".log-hint").text()).toContain("当前服务会话")
     expect(wrapper.find(".log-alert").exists()).toBe(false)
   })
+
+  it("shows the tail in overview and searches the full log without case sensitivity", async () => {
+    const lines = ["old", "step 1", "step 2", "step 3", "warning", "ERROR: sample"]
+    logTail.mockResolvedValue({ task_id: "task-1", lines, total: 6, done: true })
+    const wrapper = mountPanel("FINISHED")
+    try {
+      await wrapper.setProps({ compact: true })
+      await flushPromises()
+      expect(wrapper.get(".log-tail").text()).not.toContain("old")
+      await wrapper.get(".log-header").trigger("click")
+      await flushPromises()
+      await wrapper.get("input").setValue("error")
+      expect(wrapper.get(".log-lines").text()).toBe("ERROR: sample")
+    } finally { wrapper.unmount() }
+  })
 })

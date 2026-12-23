@@ -240,3 +240,31 @@ it("batch dialog filters dropped files to .toml and renders partial failures", a
     expect(wrapper.text()).toContain("无法识别训练类型")
   } finally { wrapper.unmount() }
 })
+
+it("puts the five newest previews first even when metrics fail", async () => {
+  const images = [3, 1, 6, 2, 5, 4].map(mtime => ({
+    name: String(mtime), step: mtime, mtime, url: "/image/" + mtime,
+  }))
+  vi.spyOn(globalThis, "fetch").mockImplementation(async input => {
+    const url = String(input)
+    if (url.endsWith("/metrics")) throw new Error("missing metrics")
+    const data = url === "/api/tasks"
+      ? { tasks: [{ id: "test", status: "FINISHED", metadata: { output_name: "flowers" } }] }
+      : url.endsWith("/previews") ? { images } : {}
+    return new Response(JSON.stringify({ status: "success", data }))
+  })
+  const wrapper = mount(TasksPage, {
+    global: { plugins: [createPinia(), i18n], stubs: {
+      "el-dialog": true, "el-icon": true, "el-input-number": true, "el-select": true,
+      "el-option": true, RouterLink: true, SystemResourcesBar: true, TaskLogPanel: true,
+    } },
+  })
+  try {
+    await flushPromises()
+    expect(wrapper.findAll(".task-samples img").map(img => img.attributes("alt"))).toEqual(["6", "5", "4", "3", "2"])
+    await wrapper.get(".task-gallery header button").trigger("click")
+    expect(wrapper.findAll(".task-samples img")).toHaveLength(6)
+    await wrapper.get(".task-search").setValue("other")
+    expect(wrapper.find(".task-gallery").exists()).toBe(false)
+  } finally { wrapper.unmount() }
+})
