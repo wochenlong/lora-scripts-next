@@ -1640,6 +1640,7 @@ export default {
     workspace: {
       history: "历史", editPrompt: "编辑提示词", testing: "正在试标…",
       brief: "简短", detailed: "详细",
+      retryPreview: "重新试标", copyResult: "复制结果", copied: "已复制", copyFailed: "复制失败，请手动选择文字复制",
       previewHint: "拖入图片，或点击上传", invalidImage: "请选择一张不超过 20 MiB 的 PNG、JPG、WebP 或 BMP 图片",
       method: "打标方式", source: "模型来源", close: "关闭参数面板",
       settings: "参数设置", downloaded: "已下载", toDownload: "待下载", unknown: "状态未知",

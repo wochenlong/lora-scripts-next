@@ -222,6 +222,15 @@ describe("natural-language TaggerPage", () => {
     await wrapper.findAll(".tagger-actions button").find(button => button.text().includes("试标"))!.trigger("click")
     await flushPromises()
     expect(wrapper.get(".caption-preview").text()).toContain("cat, window")
+    expect(wrapper.get(".tagger-trial .secondary-action").text()).toBe("重新试标")
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    try {
+      await wrapper.get(".trial-copy").trigger("click")
+      expect(writeText).toHaveBeenCalledWith("cat, window")
+    } finally {
+      vi.unstubAllGlobals()
+    }
     await wrapper.get(".tagger-run > .primary-action").trigger("click")
     await flushPromises()
     const preview = vi.mocked(taggerApi.captionPreview).mock.calls[0][0]

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from "vue"
 import { ElMessage, ElMessageBox, ElSelect, ElOption, ElOptionGroup } from "element-plus"
-import { Setting, Close, RefreshLeft, Clock, UploadFilled } from "@element-plus/icons-vue"
+import { Setting, Close, RefreshLeft, Clock, UploadFilled, CopyDocument } from "@element-plus/icons-vue"
 import { storeToRefs } from "pinia"
 import { useI18n } from "vue-i18n"
 import { useRoute } from "vue-router"
 import { useTaggerStore } from "../stores/tagger"
 import { llmApi, type CaptionPromptPreset } from "../api/llm"
 import { taggerApi, tagJobRequest, type CaptionJobRequest, type TaggerModel, type TaggerRequest, type CaptionRollbackResult } from "../api/tagger"
+import { copyText } from "../utils/clipboard"
 import { schemasApi } from "../api/schemas"
 import LlmSettingsDialog from "../components/LlmSettingsDialog.vue"
 import CaptionJobProgress from "../components/CaptionJobProgress.vue"
@@ -389,6 +390,15 @@ async function startCaption() {
   }
 }
 
+async function copyPreview() {
+  try {
+    await copyText(previewResult.value)
+    ElMessage.success(t("tagger.workspace.copied"))
+  } catch {
+    ElMessage.error(t("tagger.workspace.copyFailed"))
+  }
+}
+
 async function previewCaption() {
   if (previewBusy.value) return
   syncCaptionPath()
@@ -600,17 +610,25 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
         <button v-else class="primary-action tagger-start" :disabled="captionSubmitting || submitting || previewBusy || catalogLoading || !modelReady" @click="mode === 'tag' ? start() : startCaption()">{{ t("tagger.start") }}</button>
         <section class="tagger-trial">
           <div class="tagger-grid caption-preview-controls">
-            <h2>{{ t("tagger.workspace.preview") }}</h2>
+            <div class="trial-heading">
+              <h2>{{ t("tagger.workspace.preview") }}</h2>
+              <div v-if="previewFile" class="tagger-actions"><button class="secondary-action" :disabled="captionSubmitting || previewBusy || captionBusy || busy || catalogLoading || !modelReady || !previewFile" @click="previewCaption">{{ t(previewBusy ? "tagger.workspace.testing" : previewResult ? "tagger.workspace.retryPreview" : "tagger.caption.preview") }}</button></div>
+            </div>
             <label class="trial-drop" :class="{ dragging }" @dragover.prevent="dragging = !controlsLocked" @dragleave="dragging = false" @drop.prevent="chooseImage($event.dataTransfer?.files)">
               <input type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" :disabled="controlsLocked" :aria-label="t('tagger.workspace.previewHint')" @change="pickImage" />
-              <img v-if="thumbnail" :src="thumbnail" :alt="previewFile?.name" />
+              <img v-if="thumbnail" :src="thumbnail" :alt="previewFile?.name" :title="previewFile?.name" />
               <UploadFilled v-else aria-hidden="true" />
-              <span>{{ thumbnail ? previewFile?.name : t("tagger.workspace.previewHint") }}</span>
+              <span v-if="!thumbnail">{{ t("tagger.workspace.previewHint") }}</span>
             </label>
-            <div v-if="previewResult" class="caption-preview wide-field"><strong>{{ t("tagger.caption.previewResult") }}</strong><p>{{ previewResult }}</p></div>
+            <div v-if="previewResult" class="caption-preview wide-field">
+              <div class="trial-heading">
+                <strong>{{ t("tagger.caption.previewResult") }}</strong>
+                <button type="button" class="trial-copy" :aria-label="t('tagger.workspace.copyResult')" :title="t('tagger.workspace.copyResult')" @click="copyPreview"><CopyDocument /></button>
+              </div>
+              <p>{{ previewResult }}</p>
+            </div>
             <p v-else-if="previewBusy" class="tagger-preview-empty">{{ t("tagger.workspace.testing") }}</p>
           </div>
-          <div v-if="previewFile" class="tagger-actions"><button class="secondary-action" :disabled="captionSubmitting || previewBusy || captionBusy || busy || catalogLoading || !modelReady || !previewFile" @click="previewCaption">{{ t("tagger.caption.preview") }}</button></div>
         </section>
         <div class="tagger-feedback tagger-actions">
           <div class="tagger-run-status" aria-live="polite">
