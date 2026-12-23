@@ -30,6 +30,7 @@ class DistributionTests(unittest.TestCase):
         with zipfile.ZipFile(out / "app.zip") as core:
             kohya = [p for p in core.namelist() if p.startswith("vendor/sd-scripts/")]
             self.assertFalse(any("/bitsandbytes_windows/" in name for name in kohya))
+            self.assertEqual(core.read("mikazuki/VERSION").strip(), (Path(__file__).resolve().parents[2] / "VERSION").read_bytes().strip())
             packages = ".python/Lib/site-packages/"
             self.assertIn(packages + "numpy/testing/__init__.py", core.namelist())
             for package in ("numpy", "pandas"):

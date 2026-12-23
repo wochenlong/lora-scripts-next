@@ -164,7 +164,7 @@ partial class Preview {
             }
             using(var stream=File.OpenRead(tmp))
                 if(ReleaseId.Hash(stream)!=next.Digest)throw new IOException("更新包校验失败，当前版本未改变。");
-            if(File.Exists(file))File.Replace(tmp,file,null);
+            if(File.Exists(file))AtomicFile.Replace(tmp,file,null);
             else File.Move(tmp,file);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }

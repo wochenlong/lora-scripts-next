@@ -47,9 +47,27 @@ sealed class VersionStore {
                     writer.WriteLine(id==null?"":id.ToString());
                 writer.Flush();file.Flush(true);
             }
-            if(File.Exists(FileName))File.Replace(tmp,FileName,null);
+            if(File.Exists(FileName))AtomicFile.Replace(tmp,FileName,null);
             else File.Move(tmp,FileName);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
+    }
+}
+
+static class AtomicFile {
+    // An indexer or antivirus scanner may briefly hold a newly unpacked file.
+    // Never delete the destination or retry a partially completed replacement.
+    public static void Replace(string source,string destination,string backup){
+        for(int attempt=0;;attempt++){
+            try{
+                File.Replace(source,destination,backup);
+                return;
+            }catch(IOException ex){
+                int code=ex.HResult & 0xffff;
+                if((code!=32 && code!=33 && code!=1175) || attempt>=6 ||
+                   !File.Exists(source) || !File.Exists(destination))throw;
+                System.Threading.Thread.Sleep(40 << attempt);
+            }
+        }
     }
 }
 

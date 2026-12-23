@@ -66,3 +66,14 @@ def test_cached_release_is_compared_to_current_installation(tmp_path, monkeypatc
     assert uc.check_update()["has_update"]
     monkeypatch.setattr(uc, "local_version", lambda: "3.5.0")
     assert not uc.check_update()["has_update"]
+
+
+def test_packaged_core_version_is_independent_of_launcher_tag(tmp_path, monkeypatch):
+    import mikazuki.update_check as uc
+    package = tmp_path / "mikazuki"
+    package.mkdir()
+    (package / "VERSION").write_text("3.5.0", encoding="utf8")
+    monkeypatch.setattr(uc, "__file__", str(package / "update_check.py"))
+    monkeypatch.setenv("NEXT_TRAINER_DESKTOP_SERVICE", "1")
+    monkeypatch.setenv("NEXT_TRAINER_BUNDLE_TAG", "v3.4.0")
+    assert uc.version_info() == {"version": "3.5.0", "launcher_version": "v3.4.0"}

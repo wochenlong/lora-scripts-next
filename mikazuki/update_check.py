@@ -43,6 +43,9 @@ def local_version() -> str:
     host-version read, rc.4 live acceptance V30).
     """
     version_file = Path(__file__).resolve().parent.parent / "VERSION"
+    packaged = Path(__file__).resolve().with_name("VERSION")
+    if os.environ.get("NEXT_TRAINER_DESKTOP_SERVICE") == "1" and packaged.is_file():
+        version_file = packaged
     try:
         v = version_file.read_text(encoding="utf-8-sig").strip()
         if v:

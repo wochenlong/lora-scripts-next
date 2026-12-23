@@ -69,7 +69,7 @@ static class Bootstrap {
             string tmp=Path.Combine(parent,Path.GetRandomFileName());
             try{
                 e.ExtractToFile(tmp);
-                if(exists)File.Replace(tmp,path,null);
+                if(exists)AtomicFile.Replace(tmp,path,null);
                 else File.Move(tmp,path);
             }finally{if(File.Exists(tmp))File.Delete(tmp);}
         }
@@ -132,7 +132,7 @@ static class Bootstrap {
             File.Copy(store.Archive(id),tmp);
             using(var data=File.OpenRead(tmp))
                 if(ReleaseId.Hash(data)!=id.Digest)throw new IOException("版本恢复副本校验失败");
-            if(File.Exists(path))File.Replace(tmp,path,null);
+            if(File.Exists(path))AtomicFile.Replace(tmp,path,null);
             else File.Move(tmp,path);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
@@ -182,7 +182,7 @@ static class Bootstrap {
                 zip.Position=0;
                 using(var output=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write))zip.CopyTo(output);
             }
-            if(File.Exists(path))File.Replace(tmp,path,null);
+            if(File.Exists(path))AtomicFile.Replace(tmp,path,null);
             else File.Move(tmp,path);
         }finally{File.Delete(tmp);}
     }
@@ -217,7 +217,7 @@ static class Bootstrap {
             store.Pending=Bundled;store.Save();
             Prepare(false,false,true,true);
             try{
-                File.Replace(copy,target,target+".bak");
+                AtomicFile.Replace(copy,target,target+".bak");
             }catch{
                 store=new VersionStore(Home);
                 store.Pending=old;store.Save();
@@ -227,7 +227,7 @@ static class Bootstrap {
                 File.Delete(receipt);
                 throw;
             }
-            File.Replace(receipt,Marker,null);
+            AtomicFile.Replace(receipt,Marker,null);
             return target;
         }finally{File.Delete(copy);}
     }
@@ -238,7 +238,7 @@ static class Bootstrap {
             throw new IOException("安装目录不能是链接。");
         if(!updating && File.Exists(marker) && File.ReadAllText(marker)!=Bundled.Digest){
             if(File.Exists(marker+".next") && File.ReadAllText(marker+".next")==Bundled.Digest && new VersionStore(Home).Active.Digest==Bundled.Digest)
-                File.Replace(marker+".next",marker,null);
+                AtomicFile.Replace(marker+".next",marker,null);
             else
                 throw new IOException("请使用此目录原有的启动器，在设置里检查更新。");
         }
