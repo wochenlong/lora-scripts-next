@@ -49,6 +49,9 @@ def discover_packs() -> dict[str, EnginePack]:
     packs: dict[str, EnginePack] = {}
     for package in _iter_pack_packages():
         manifest = load_manifest(importlib.import_module(f"{package}.manifest"))
+        # Keep the retired anima_lora MOSS schema and history readers importable.
+        if manifest.engine_id == "moss":
+            continue
         if manifest.engine_id in packs:
             raise ValueError(f"duplicate ENGINE_ID {manifest.engine_id!r} in {package}")
         packs[manifest.engine_id] = EnginePack(manifest=manifest, package=package)

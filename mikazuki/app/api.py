@@ -922,6 +922,8 @@ async def retry_task(task_id: str):
     """Re-queue a finished/failed/terminated training task (stage groups are
     rebuilt as a whole)."""
     original = tm.tasks.get(task_id)
+    if original and (original.metadata.get("backend") == "moss" or original.metadata.get("train_type") == "moss-image-anima-lora"):
+        return APIResponseFail(message="旧版 MOSS 引擎已下架，请导出配置后在 Kohya 或 KohakuMossTrainer 中重新配置。")
     if original and original.metadata.get("kind") == "dataset_caption":
         from mikazuki.tagger.caption_job import caption_job_manager
         try:
@@ -1084,6 +1086,9 @@ def _pack_progress_reader(backend: str):
     kohya-style stdout parser."""
     if not backend or backend == "standard":
         return None
+    if backend == "moss":
+        from mikazuki.engines.moss.progress import read_progress
+        return read_progress
     pack = registry.get_pack(backend)
     if pack is None:
         return None

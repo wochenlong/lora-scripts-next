@@ -41,7 +41,19 @@ def sparse_tensors(path, shapes, *, dtype="BF16", metadata=None):
     raw = json.dumps(header).encode()
     with path.open("wb") as stream:
         stream.write(struct.pack("<Q", len(raw)) + raw)
-        stream.truncate(8 + len(raw) + offset)
+        if os.name == "nt" and offset > 1024**2:
+            # NTFS otherwise allocates gigabytes of zeroes for each header-only fixture.
+            import ctypes
+            import msvcrt
+            handle = ctypes.c_void_p(msvcrt.get_osfhandle(stream.fileno()))
+            returned = ctypes.c_ulong()
+            if not ctypes.windll.kernel32.DeviceIoControl(
+                handle, 0x900C4, None, 0, None, 0, ctypes.byref(returned), None  # FSCTL_SET_SPARSE
+            ):
+                raise ctypes.WinError()
+        if offset:
+            stream.seek(8 + len(raw) + offset - 1)
+            stream.write(b"\0")
 
 
 @pytest.fixture
@@ -237,45 +249,21 @@ def test_import_export_roundtrip_and_cross_family_redirect(configured):
 
 
 @pytest.mark.parametrize("frontend_fixture", [False, True])
-def test_api_preflight_dry_run_and_run_stop_at_task_boundary(configured, monkeypatch, frontend_fixture):
+def test_retired_moss_cannot_install_or_start(configured, monkeypatch, frontend_fixture):
     from fastapi.testclient import TestClient
     from mikazuki.app.application import app
-    from mikazuki.engines.moss import routes, run
-    from mikazuki.tasks import TaskStatus
+    from mikazuki.tasks import tm
+
     rt, config = configured
     if frontend_fixture:
-        # The frontend test asserts this exact payload is produced by the
-        # real schema -> serializeModel -> buildTrainingConfig chain.
         config = json.loads((FIXTURES / "form-submission.json").read_text())
     monkeypatch.chdir(rt.project_root)
-    monkeypatch.setattr(run, "runtime", lambda: rt)
-    monkeypatch.setattr(routes, "runtime", lambda: rt)
-    monkeypatch.setattr(run, "check_runtime", lambda _rt: None)
-    monkeypatch.setattr(routes, "check_runtime", lambda _rt: None)
-    monkeypatch.setattr(run, "assert_idle", lambda **_kwargs: None)
-    captured, submitted = [], []
-    def create(command, env, **kwargs):
-        captured.append({"command": command, "env": env, **kwargs})
-        return SimpleNamespace(task_id="mock-moss-task", status=TaskStatus.CREATED)
-    monkeypatch.setattr(run.tm, "create_task", create)
-    monkeypatch.setattr(run.tm, "submit", submitted.append)
+    monkeypatch.setattr(tm, "create_task", lambda *a, **kw: pytest.fail("retired engine launched"))
     client = TestClient(app)
-    assert client.post("/api/engines/moss/preflight", json=config).json()["status"] == "success"
-    dry = client.post("/api/engines/moss/dry-run", json=config).json()
-    assert dry["status"] == "success" and not dry["data"]["training_started"]
-    assert captured == [] and submitted == []
+    for action in ("preflight", "dry-run", "install", "repair"):
+        assert client.post("/api/engines/moss/" + action, json=config).status_code == 404
     response = client.post("/api/run", json={**config, "gpu_ids": ["1"]}).json()
-    assert response["status"] == "success", response
-    assert len(captured) == len(submitted) == 1
-    assert captured[0]["metadata"]["backend"] == "moss"
-    assert captured[0]["metadata"]["train_type"] == "moss-image-anima-lora"
-    assert captured[0]["env"]["CUDA_VISIBLE_DEVICES"] == "1"
-    saved = json.loads(Path(captured[0]["metadata"]["engine_config_path"]).read_text(encoding="utf-8"))
-    assert saved == dry["data"]["config"]
-    assert captured[0]["metadata"]["pipeline_commands"] == dry["data"]["commands"]
-    assert saved["train"]["rank"] == 8 and saved["cache"]["src"] == str(rt.project_root / "images")
-    failure = client.post("/api/run", json={**config, "rank": 0}).json()
-    assert failure["status"] == "fail" and len(captured) == 1
+    assert response["status"] == "fail"
 
 
 @pytest.mark.parametrize("frontend_fixture", [False, True])
@@ -646,24 +634,16 @@ def test_preview_prompt_text_materializes_caption_file(configured):
 
 
 def test_comfy_dry_run_and_cache_identity_bind_source_files(configured, monkeypatch):
-    from fastapi.testclient import TestClient
-    from mikazuki.app.application import app
-    from mikazuki.engines.moss import routes, run
+    from mikazuki.engines.moss.run import build_dry_run
 
     rt, config = configured
-    comfy = _comfy_flat_files(rt)
-    payload = {**config, **comfy}
+    payload = {**config, **_comfy_flat_files(rt)}
     payload.pop("model_dir", None)
     monkeypatch.chdir(rt.project_root)
-    monkeypatch.setattr(run, "runtime", lambda: rt)
-    monkeypatch.setattr(routes, "runtime", lambda: rt)
-    monkeypatch.setattr(routes, "check_runtime", lambda _rt: None)
-    client = TestClient(app)
-    dry = client.post("/api/engines/moss/dry-run", json=payload).json()
-    assert dry["status"] == "success", dry
-    assert dry["data"]["facts"]["model_format"] == "comfyui_files"
-    assert dry["data"]["config"]["model_input_mode"] == "comfyui_files"
-    assert dry["data"]["config"]["comfy_paths"]
+    dry = build_dry_run(payload, rt)
+    assert dry["facts"]["model_format"] == "comfyui_files"
+    assert dry["config"]["model_input_mode"] == "comfyui_files"
+    assert dry["config"]["comfy_paths"]
     adapted = adapt_config(payload, rt)
     make_cache(adapted)
     identity = json.loads((Path(adapted.train["cache"]) / ".next-moss-cache.json").read_text())

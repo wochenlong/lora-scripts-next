@@ -88,6 +88,7 @@ export default {
     tasksBadgeUnread: "有新启动的任务，点此查看进度与日志",
   },
   training: {
+    retiredMoss: "旧版 MOSS (anima_lora) 已下架。可查看、导出旧配置，新训练请使用 Kohya 或 KohakuMossTrainer。", newMoss: "新建 MOSS-Image 训练",
     title: "训练",
     subtitle: "配置训练参数，预设配置文件并开始训练。",
     selector: {
@@ -1164,7 +1165,7 @@ export default {
       runtime: "本地模型推理服务",
       akegarasu: "体验谱系与社区整合包实践来源（SD-Trainer / lora-scripts）；详见上方专节致谢",
       kohya: "训练脚本与 Anima / Flux / SD 系列后端（AGPL-3.0）",
-      animaFast: "Anima Fast 与 MOSS (anima_lora) 训练引擎",
+      animaFast: "Anima Fast 训练引擎",
       lycoris: "LoKr / LoHa 等网络模块（Apache-2.0）",
       tagger: "默认 WD14 打标模型与标签表",
       schemastery: "动态表单 Schema 运行时",

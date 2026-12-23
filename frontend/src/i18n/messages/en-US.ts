@@ -88,6 +88,7 @@ export default {
     tasksBadgeUnread: "A task just started — open Tasks for progress and logs",
   },
   training: {
+    retiredMoss: "MOSS (anima_lora) is retired. Review or export this configuration. Use Kohya or KohakuMossTrainer for new training.", newMoss: "New MOSS-Image training",
     title: "Training",
     subtitle: "Configure training parameters and presets, then start training.",
     selector: {
@@ -1164,7 +1165,7 @@ export default {
       runtime: "Local model runtime",
       akegarasu: "UX lineage and community packaging practice (Akegarasu SD-Trainer / lora-scripts); see the acknowledgement section above",
       kohya: "Training scripts and Anima / Flux / SD backends (AGPL-3.0)",
-      animaFast: "Anima Fast and MOSS (anima_lora) engines",
+      animaFast: "Anima Fast engine",
       lycoris: "LoKr / LoHa network modules (Apache-2.0)",
       tagger: "Default WD14 tagger model and tag list",
       schemastery: "Dynamic form schema runtime",

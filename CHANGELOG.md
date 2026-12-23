@@ -3,6 +3,23 @@
 本文件记录 **wochenlong/lora-scripts-next**（产品名 **Next Trainer**）面向镜像与 AutoDL 的发行说明；上游 kohya-ss/sd-scripts 的变更请见其仓库。
 
 ---
+## [v3.5.0](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) Windows 桌面启动器与智能标注
+
+- Windows 用户下载 [NextTrainer.exe](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe)，放在可写的空目录后启动。新手引导可按模型和训练目标选择引擎，首次安装需联网下载依赖，模型权重另备。
+- 桌面启动器默认检查正式版，可在设置里关闭。确认后自动下载、校验并重启，同时更新启动器和训练器。仍可单独切换训练器版本。
+- 新增「关于与反馈」，可预览并导出本地诊断摘要。首次解压、桌面更新、安装引擎及 KohakuMossTrainer 在线缓存新增磁盘空间检查。
+- 数据集工作区支持本地 GGUF 视觉模型、本机推理服务和兼容 Chat Completions 的视觉 API。支持单图试标、提示词预设、批量取消和失败重试，标签编辑器可保留整句描述。使用远程 API 前请确认图片可以发送给所选服务。
+- 翻译和打标可共用模型及 API 配置，支持自动获取模型列表和手动填写模型 ID。Windows 使用当前用户的 DPAPI 在项目外加密保存密钥。
+- 任务页集中展示进度、最近预览、Loss 和可导出的日志。简化数据集编辑与引擎、网络和 API 设置。
+- MOSS-Image 继续支持 Kohya 和 KohakuMossTrainer。独立 MOSS (anima_lora) 引擎下架，旧配置可查看、导出，历史任务仍可查阅，无法重新排队。
+- 训练工作区支持环境诊断、版本切换和回退。Kohya 修复优先保留可用组件，完整重装需要单独确认。首次打开数据集管理时自动创建默认目录。
+- 修复指定视觉接口失败后转发至其他接口、旧本地任务重试可能改用远程接口，以及回退后新版文件残留的问题。
+
+### 升级提示
+
+请先备份配置与训练数据。旧整合包用户请勿直接覆盖同名启动器。桌面程序未签名，请从本仓库下载并核对摘要。详见 [桌面指南](https://github.com/wochenlong/lora-scripts-next/blob/v3.5.0/docs/windows-desktop.md) 和 [标注兼容性说明](https://github.com/wochenlong/lora-scripts-next/blob/v3.5.0/docs/release-notes/natural-language-captioning.md)。
+
+---
 ## [v3.4.0 桌面预览](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.4.0)与训练工作区（[PR #527](https://github.com/wochenlong/lora-scripts-next/pull/527)）
 
 - 新增 WPF + WebView2 桌面启动器、日夜模式、新手引导和自由模式。独立版内置 Kohya、Musubi、KohakuMossTrainer 训练源码，依赖按需安装。[使用与发布状态](docs/windows-desktop.md)

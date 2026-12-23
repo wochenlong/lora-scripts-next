@@ -7,7 +7,7 @@ import { musubiApi, type MusubiInstallResult, type MusubiStatus } from "./musubi
 import { aiToolkitApi, type AiToolkitInstallResult, type AiToolkitStatus } from "./aiToolkit"
 import { apiData } from "./client"
 import type { EngineRuntimeState } from "../engines/catalog"
-import type { TrainingEngine } from "../training/modules"
+import { TRAINING_ENGINES, type TrainingEngine } from "../training/modules"
 
 export type EngineFacts = NonNullable<AnimaFastStatus["facts"]> & {
   mode?: "standalone" | "main_env"
@@ -201,7 +201,7 @@ export const enginesApi = {
   },
 
   async list(): Promise<EngineStatus[]> {
-    const ids: TrainingEngine[] = ["kohya", "anima-fast", "musubi", "ai-toolkit", "diffsynth", "moss", "kohaku-moss"]
+    const ids = TRAINING_ENGINES
     return Promise.all(ids.map((id) => this.status(id)))
   },
 

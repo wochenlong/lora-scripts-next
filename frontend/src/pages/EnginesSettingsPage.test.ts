@@ -282,32 +282,11 @@ it("does not show success and restores preferences when saving fails", async () 
   expect(wrapper.find('[data-engine="kohya"] .is-default').exists()).toBe(true)
 })
 
-it("offers MOSS through the shared managed-engine install action", async () => {
-  const wrapper = await setup()
-  expect(order(wrapper)).toContain("kohaku-moss")
-  expect(wrapper.get('[data-engine="moss"]').text()).toContain("MOSS (anima_lora)")
-  vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm" as MessageBoxData)
-  vi.spyOn(ElMessage, "success").mockImplementation(() => ({ close: vi.fn() }))
-  vi.mocked(enginesApi.install).mockResolvedValue({ alreadyReady: true, status: { id: "moss", state: "ready", featureEnabled: true } })
-  await wrapper.get('[data-engine="moss"] .engine-primary').trigger("click")
-  await flushPromises()
-  expect(enginesApi.install).toHaveBeenCalledWith("moss")
-  expect(wrapper.get('[data-engine="moss"] .engine-primary').text()).toBe(i18n.global.t("settings.engines.actions.manage"))
-})
-
-
-it("discloses MOSS's full runtime rebuild before reinstalling", async () => {
+it("ignores stale MOSS installer states but retains KohakuMossTrainer", async () => {
   vi.mocked(enginesApi.list).mockResolvedValue([...statuses, { id: "moss", state: "broken", featureEnabled: true }])
   const wrapper = await setup()
-  const confirm = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm" as MessageBoxData)
-  vi.spyOn(ElMessage, "success").mockImplementation(() => ({ close: vi.fn() }))
-  vi.mocked(enginesApi.reinstall).mockResolvedValue({ alreadyReady: true })
-  await wrapper.get('[data-engine="moss"] .engine-more-btn').trigger("click")
-  await wrapper.get('[data-action="details"]').trigger("click")
-  document.querySelector<HTMLButtonElement>('[data-action="reinstall"]')!.click()
-  await flushPromises()
-  expect(confirm).toHaveBeenCalledWith(i18n.global.t("settings.engines.confirm.reinstall"), i18n.global.t("settings.engines.actions.reinstall"), { type: "warning" })
-  expect(enginesApi.reinstall).toHaveBeenCalledWith("moss")
+  expect(order(wrapper)).toContain("kohaku-moss")
+  expect(wrapper.find('[data-engine="moss"]').exists()).toBe(false)
 })
 
 it("keeps maintenance in details without showing another engine's idle console", async () => {
