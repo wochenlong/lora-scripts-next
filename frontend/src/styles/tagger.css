@@ -1,25 +1,3 @@
-/* tagger — split from layout.css / features.css (issue #235) */
-.tagger-page {
-  display: block;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 24px;
-}
-
-.tagger-form {
-  min-width: 0;
-  padding: 0;
-}
-
-.tagger-form header h1 {
-  margin: 10px 0 8px;
-  font-size: 24px;
-}
-
-.tagger-form header p {
-  color: var(--text-soft);
-}
-
 .tagger-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -58,26 +36,6 @@
   border-radius: 8px;
 }
 
-.tagger-status {
-  position: static;
-  height: auto;
-  margin-top: 28px;
-  padding: 24px 0;
-  border-top: 1px solid var(--border);
-}
-
-.tagger-status h2 {
-  min-height: 52px;
-  margin: 16px 0 8px;
-  font-size: 19px;
-  line-height: 1.4;
-}
-
-.tagger-status > p {
-  color: #dc2626;
-  font-size: 12px;
-}
-
 .tagger-actions {
   display: flex;
   flex-wrap: wrap;
@@ -95,139 +53,18 @@
 .tagger-dataset-path .path-row > input { width: 100%; box-sizing: border-box; }
 .tagger-dataset-path .managed-picker { min-width: 0; }
 
-@media (max-width: 1200px) {
-  .tagger-page {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 1200px) {
-  .tagger-status {
-    position: relative;
-    height: auto;
-    min-height: 0;
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
-}
-
-@media (max-width: 600px) {
-  .tagger-form {
-    padding: 0;
-  }
-}
-
-@media (max-width: 600px) {
-  .tagger-grid {
-    grid-template-columns: 1fr;
-    padding: 0;
-  }
-}
-
-.tagger-grid {
-  border-radius: var(--radius-lg);
-}
-.tagger-form > h2 { margin: 28px 0 12px; font-size: 16px; }
-.tagger-form h2 small, .tagger-future small { margin-left: 8px; font-size: 12px; font-weight: normal; color: var(--text-soft); }
-.tagger-model-types, .tagger-download-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
-.tagger-model-types button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
-.tagger-model-picker { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); }
-.tagger-model-picker summary { cursor: pointer; overflow-wrap: anywhere; }
-.tagger-model-picker input { box-sizing: border-box; width: 100%; margin: 12px 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); color: var(--text); }
-.tagger-model-picker details { margin-top: 10px; }
-.tagger-model-picker details button { display: block; text-align: left; overflow-wrap: anywhere; width: 100%; margin: 4px 0; padding: 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
-.tagger-model-picker button[aria-pressed="true"] { background: var(--surface-soft); font-weight: 600; }
-.tagger-advanced, .tagger-future { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
-.tagger-advanced summary, .tagger-future summary { cursor: pointer; font-size: 14px; }
-.tagger-future fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .tagger-grid textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); color: var(--text-soft); }
 .tagger-page button:disabled, .tagger-future select:disabled, .tagger-future textarea:disabled { opacity: .5; cursor: not-allowed; }
-.tagger-page .check-row { margin-top: 16px; flex-wrap: wrap; }
-@media (max-width: 600px) { .tagger-page { padding: 16px; } }
-
-.tagger-page { max-width: 1120px; padding: 20px 28px 0; }
-.tagger-page.parameters-open { max-width: 1480px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; }
-.tagger-form > header, .tagger-parameters > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
-.tagger-settings-button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; }
-.tagger-settings-button svg, .tagger-restore svg { width: 20px; height: 20px; }
-.tagger-settings-label { width: auto; gap: 8px; padding: 0 12px; color: #3261e8; white-space: nowrap; }
-.tagger-header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.tagger-header-actions .secondary-action { min-height: 40px; padding: 0 14px; white-space: nowrap; }
 .tagger-panel-tabs { display: flex; border-bottom: 1px solid var(--border); margin: 20px 0; }
 .tagger-panel-tabs button { flex: 1; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-soft); padding: 12px 4px; cursor: pointer; }
-.tagger-panel-tabs button[aria-selected="true"] { color: #3261e8; border-bottom-color: #3261e8; }
-.tagger-model-state { font-size: 12px; color: var(--text-soft); white-space: nowrap; align-self: center; }
-.tagger-model-state.ready { color: #21834c; }
-.tagger-option-state { margin-left: 16px; color: var(--text-soft); }
-.tagger-conflict-select { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 12px; }
+.tagger-panel-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .tagger-model-info { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 20px; font-size: 12px; display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 16px; }
 .tagger-model-info dd { margin: 0; overflow-wrap: anywhere; color: var(--text-soft); }
-.tagger-choice-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 16px; margin-top: 22px; font-size: 14px; }
-.tagger-segments { display: inline-flex; justify-self: start; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-.tagger-segments button { padding: 12px 18px; border: 0; background: var(--surface); color: var(--text); }
-.tagger-segments .selected { background: #3261e8; color: white; }
-.tagger-parameters { padding: 20px; border-left: 1px solid var(--border); background: var(--surface); min-width: 0; align-self: start; border-radius: 12px; }
 .tagger-parameters h2 { font-size: 16px; margin: 0; }
 .tagger-parameters fieldset { padding: 0; border: 0; min-width: 0; margin: 0; }
 .tagger-parameters fieldset > h2 { font-size: 14px; margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid var(--border); }
 .tagger-parameters .tagger-grid { grid-template-columns: minmax(0, 1fr); }
 .tagger-panel-model { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--text-soft); overflow-wrap: anywhere; }
-.tagger-restore { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: #3261e8; cursor: pointer; padding: 0; }
-.tagger-run { margin-top: 64px; }
-.tagger-run > p, .tagger-run-status { font-size: 12px; color: var(--text-soft); }
-.tagger-start { width: 100%; min-height: 48px; }
-.tagger-run-status [role="alert"] { color: #b42318; overflow-wrap: anywhere; }
-.tagger-panel-backdrop { display: none; }
-.tagger-form header h1 { margin: 0 0 20px; font-size: 20px; }
-.tagger-form > h2 { margin: 20px 0 12px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 14px; }
-.tagger-grid { margin-top: 10px; gap: 12px 20px; }
-.tagger-grid input[type="number"] { max-width: 160px; }
-.tagger-grid input, .tagger-grid select { background: var(--surface); }
-.tagger-task-hint,
-.tagger-model-hint {
-  margin: 8px 0 0 146px;
-  color: var(--text-faint);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.tagger-model-row { display: flex; align-items: flex-end; gap: 12px; margin-top: 16px; }
-.tagger-model-row-secondary { margin-top: 12px; opacity: 0.96; }
-.tagger-model-field { flex: 1; min-width: 0; display: grid; gap: 7px; font-size: 12px; color: var(--text-soft); }
-.tagger-model-field .el-select__wrapper { min-height: 40px; border-radius: 8px; }
-.tagger-page .check-row { margin: 14px 0 0; padding: 0; border: 0; border-radius: 0; background: transparent; gap: 12px 20px; }
-.tagger-advanced, .tagger-future { margin-top: 16px; padding-top: 12px; }
-.tagger-status { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; padding: 14px 0; margin-top: 20px; background: var(--surface-soft); }
-.tagger-status > .task-status { display: none; }
-.tagger-status h2 { min-height: 0; margin: 0; font-size: 13px; }
-.tagger-status > p { grid-column: 1 / -1; margin: 0; }
-.tagger-status .meter { grid-column: 1; margin: 0; min-width: 0; }
-.tagger-status .meter small { overflow-wrap: anywhere; }
-.tagger-status > .tagger-actions { grid-column: 2; grid-row: 1 / 3; margin: 0; justify-content: flex-end; max-width: 460px; gap: 8px; }
-.tagger-status .tagger-actions button { padding: 9px 14px; }
-@media (max-width: 700px) {
-  .tagger-page { padding: 16px 16px 0; }
-  .tagger-model-row { flex-wrap: wrap; }
-  .tagger-model-field { flex-basis: 100%; }
-  .tagger-status { grid-template-columns: minmax(0, 1fr); }
-  .tagger-status > .tagger-actions { grid-column: 1; grid-row: auto; justify-content: flex-start; }
-}
-@media (min-width: 701px) {
-  .tagger-form .tagger-dataset-path { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 16px; font-size: 14px; }
-  .tagger-model-field { grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 16px; font-size: 14px; }
-}
-@media (max-width: 1100px) {
-  .tagger-page.parameters-open { display: block; }
-  .tagger-parameters { position: fixed; right: 0; top: 0; bottom: 0; width: min(380px, 92vw); box-sizing: border-box; overflow-y: auto; z-index: 101; box-shadow: -8px 0 28px #00000014; }
-  .tagger-panel-backdrop { display: block; position: fixed; inset: 0; background: #00000030; border: 0; z-index: 100; }
-}
-@media (max-width: 700px) {
-  .tagger-choice-row { grid-template-columns: 1fr; gap: 8px; }
-  .tagger-segments button { padding: 10px 12px; }
-  .tagger-task-hint,
-  .tagger-model-hint { margin-left: 0; }
-  .tagger-run { margin-top: 32px; }
-}
-
 .wide-field {
   grid-column: 1 / -1;
 }
@@ -326,3 +163,206 @@
 .caption-preview-controls { margin-top: 24px; }
 .tagger-parameters .caption-prompt-editor { grid-template-columns: minmax(0, 1fr); }
 .caption-preset-incompatible { color: #b42318; font-size: 13px; }
+
+.dataset-section:has(> .tagger-page) { background: var(--surface); }
+.tagger-page {
+  max-width: 1060px;
+  padding: clamp(16px, 4vh, 40px) 30px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  color: var(--text);
+  font-size: 14px;
+}
+.tagger-form > header, .tagger-parameters > header, .tagger-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tagger-header-actions { gap: 6px; }
+.tagger-settings-button, .tagger-tool, .tagger-restore, .tagger-form .inline-config-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--text-soft);
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  min-height: 32px;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tagger-form .inline-config-button { color: var(--accent); }
+.tagger-page :is(.tagger-settings-button, .tagger-tool, .tagger-restore, .inline-config-button):hover:not(:disabled) {
+  background: var(--surface-inset);
+  color: var(--text-title);
+}
+.tagger-settings-button svg, .tagger-tool svg, .tagger-restore svg { width: 16px; height: 16px; }
+.tagger-choice-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tagger-configuration > .tagger-choice-row { justify-content: space-between; }
+.tagger-segments {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--surface-inset);
+  border-radius: 10px;
+}
+.tagger-segments button {
+  padding: 7px 15px;
+  border: 0;
+  background: transparent;
+  color: var(--text-soft);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.tagger-segments button.selected {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px #0001;
+}
+.tagger-method .tagger-segments { background: none; padding: 0; gap: 22px; }
+.tagger-method .tagger-segments button {
+  padding: 10px 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-size: 16px;
+}
+.tagger-method .tagger-segments button.selected { border-color: currentColor; box-shadow: none; }
+.tagger-form > .tagger-grid { margin: 22px 0 26px; }
+.tagger-form .tagger-dataset-path, .tagger-model-field, .tagger-configuration > .tagger-choice-row:has(select) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+  color: var(--text-label);
+  font-size: 13px;
+}
+.tagger-form .path-row > input, .tagger-conflict-select, .tagger-model-field .el-select__wrapper {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+.tagger-form :is(input,select):focus, .tagger-model-field .el-select__wrapper.is-focused {
+  outline: 2px solid var(--focus-ring);
+}
+.tagger-form .dataset-load-entry, .caption-preview-controls .path-row button, .tagger-actions .secondary-action {
+  color: var(--text-label);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 0 14px;
+  min-height: 38px;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tagger-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-areas: "config trial" "feedback start";
+  align-items: start;
+  gap: 24px clamp(24px, 4vw, 52px);
+}
+.tagger-configuration {
+  grid-area: config;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+.tagger-configuration > .tagger-choice-row { font-size: 13px; color: var(--text-label); }
+.tagger-model-row { display: flex; align-items: end; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.tagger-model-field { min-width: min(180px, 100%); flex: 1; }
+.tagger-model-state { font-size: 12px; color: var(--text-faint); line-height: 38px; }
+.tagger-model-state.ready { color: var(--success); }
+.tagger-option-state { margin-left: 16px; color: var(--text-soft); }
+.tagger-preset-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tagger-task-hint, .tagger-model-hint, .tagger-configuration .caption-route-hint, .tagger-configuration .caption-preset-incompatible {
+  margin: -11px 0 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.tagger-configuration .caption-route-hint.remote { color: var(--warning-text); }
+.tagger-configuration .caption-preset-incompatible { color: var(--danger); }
+.tagger-trial {
+  grid-area: trial;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  background: var(--surface-soft);
+  border-radius: 16px;
+}
+.tagger-trial .caption-preview-controls {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  gap: 12px;
+  margin: 0;
+}
+.caption-preview-controls h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.caption-preview-controls .preview-path-label { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.caption-preview-controls .path-row button { background: var(--surface); }
+.tagger-preview-empty { margin: auto; font-size: 13px; color: var(--text-faint); text-align: center; line-height: 1.6; }
+.tagger-trial .caption-preview { padding: 0; border: 0; font-size: 14px; overflow-wrap: anywhere; }
+.caption-preview p { margin: 6px 0; max-height: 140px; overflow: auto; white-space: pre-wrap; line-height: 1.6; }
+.tagger-trial .tagger-actions { justify-content: end; margin: 0; }
+.tagger-actions .secondary-action { background: var(--surface); }
+.tagger-run .tagger-start { grid-area: start; justify-self: end; min-height: 40px; padding: 0 26px; min-width: 140px; cursor: pointer; }
+.tagger-feedback { grid-area: feedback; min-width: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.tagger-run-status { flex: 1; min-width: 0; color: var(--text-soft); font-size: 13px; overflow-wrap: anywhere; }
+.tagger-run-status p { margin: 4px 0; }
+.tagger-run-status [role="alert"] { color: var(--danger); }
+.caption-error-list { max-height: 100px; overflow: auto; }
+.tagger-panel-backdrop { position: fixed; inset: 0; background: #0003; border: none; z-index: 100; }
+.tagger-parameters {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(460px, 96vw);
+  padding: 22px;
+  background: var(--surface);
+  box-shadow: -8px 0 32px #0001;
+  z-index: 101;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+.tagger-parameters > header { margin-bottom: 16px; }
+.tagger-parameters > [data-testid="reset-status"] { margin-top: 24px; padding: 8px 12px; }
+.tagger-parameters .tagger-grid { grid-template-columns: minmax(0,1fr); }
+.tagger-parameters .tagger-grid input[type="number"] { max-width: 160px; }
+.tagger-parameters .check-row { margin: 14px 0; padding: 0; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 900px) {
+  .tagger-page { padding: 16px 20px; }
+  .tagger-run { gap: 18px; }
+  .tagger-configuration { gap: 15px; }
+  .tagger-form > .tagger-grid { margin: 14px 0 18px; }
+  .tagger-trial { padding: 14px; }
+}
+@media (max-width: 680px) {
+  .tagger-run { grid-template-columns: minmax(0, 1fr); grid-template-areas: "config" "feedback" "start" "trial"; gap: 12px; }
+  .tagger-page { padding: 12px 16px 24px; }
+  .tagger-trial { gap: 8px; }
+  .tagger-header-actions button { font-size: 0; gap: 0; }
+  .tagger-header-actions button svg { width: 18px; height: 18px; }
+  .tagger-run .tagger-start { width: 100%; }
+  .tagger-feedback:has(.tagger-run-status:empty) { display: none; }
+}

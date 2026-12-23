@@ -1638,10 +1638,12 @@ export default {
   },
   tagger: {
     workspace: {
+      history: "历史", editPrompt: "编辑提示词", testing: "正在试标…",
+      previewHint: "选择一张图片，先看看打标效果。",
       method: "打标方式", source: "模型来源", close: "关闭参数面板",
       settings: "参数设置", downloaded: "已下载", toDownload: "待下载", unknown: "状态未知",
       tab_model: "模型参数", tab_tags: "标签处理", tab_advanced: "高级设置",
-      dataset: "数据集", model: "模型配置", local: "本地模型", caption: "自然语言 Caption",
+      dataset: "数据集", model: "模型配置", local: "本地模型", caption: "自然语言",
       pending: "待接入", search: "搜索模型名称", noModels: "没有匹配的模型",
       parameters: "模型参数", output: "输出设置", advanced: "高级设置",
       template: "提示词模板", defaultTemplate: "通用图像描述", language: "输出语言",

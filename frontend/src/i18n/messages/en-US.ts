@@ -1638,10 +1638,12 @@ export default {
   },
   tagger: {
     workspace: {
+      history: "History", editPrompt: "Edit prompt", testing: "Testing…",
+      previewHint: "Choose an image to try the current settings.",
       method: "Caption format", source: "Model source", close: "Close parameters",
       settings: "Parameters", downloaded: "Downloaded", toDownload: "Not downloaded", unknown: "Unknown",
       tab_model: "Model", tab_tags: "Tags", tab_advanced: "Advanced",
-      dataset: "Dataset", model: "Model configuration", local: "Local model", caption: "Natural language Caption",
+      dataset: "Dataset", model: "Model configuration", local: "Local model", caption: "Natural language",
       pending: "Coming soon", search: "Search model names", noModels: "No matching models",
       parameters: "Model parameters", output: "Output settings", advanced: "Advanced",
       template: "Prompt template", defaultTemplate: "General image description", language: "Output language",
