@@ -4,6 +4,7 @@ import shutil
 import threading
 import uuid
 
+from mikazuki.engines.disk_space import require_install_space
 from mikazuki.download_sources import DownloadSources, install_process_env
 from mikazuki.tasks import tm, LANE_MAINTENANCE, TaskStatus
 from .environment import install_commands, process_env
@@ -31,6 +32,7 @@ def start_install(runtime, sources=None, repair=False, *, full_reinstall=False):
     from .resource import request_lock
     with request_lock:
         assert_idle()
+        require_install_space(runtime.root, existing=runtime.python.exists() and not full_reinstall)
         sources = sources or DownloadSources()
         task_id = f"kohya-install-{uuid.uuid4()}"
         plan_path = runtime.project_root / "config" / "autosave" / f"{task_id}.json"
@@ -59,6 +61,8 @@ def _prepare_plan(runtime, plan, job_label):
     state transition."""
     import sys
     from pathlib import Path
+    destination = Path(plan["python"]).parent if plan.get("target") == "main_env" else runtime.root
+    require_install_space(destination, existing=True)
     task_id = f"kohya-install-{uuid.uuid4()}"
     plan_path = runtime.project_root / "config" / "autosave" / f"{task_id}.json"
     plan_path.parent.mkdir(parents=True, exist_ok=True)

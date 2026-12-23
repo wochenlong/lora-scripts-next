@@ -24,6 +24,7 @@ def test_shared_and_legacy_stores_persist_only_masks_and_share_runtime_credentia
 
 
 def test_masks_cannot_be_used_as_credentials_after_process_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr(secrets.vault, "ENABLED", False)
     store = UnifiedConfigStore(tmp_path / "translation.json")
     store.save({"profiles": [profile()]})
     monkeypatch.setattr(secrets, "_credentials", {})
@@ -65,3 +66,26 @@ def test_failed_atomic_write_does_not_change_runtime_secret(tmp_path, monkeypatc
     assert store.path.read_bytes() == before
     assert store.load()["profiles"][0]["api_key"] == "runtime-only-value"
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_platform_credential_restart_rotation_removal_and_endpoint_binding(tmp_path, monkeypatch):
+    import uuid
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "user"))
+    path = tmp_path / "config.json"
+    store = UnifiedConfigStore(path)
+    for _ in range(2):
+        key = uuid.uuid4().hex
+        store.save({"profiles": [profile(key=key)]})
+        assert store.load()["profiles"][0]["api_key"] == key
+        secrets._credentials.clear()
+        assert store.load()["profiles"][0]["api_key"] == (key if secrets.vault.ENABLED else "")
+        assert key not in path.read_text(encoding="utf-8")
+        files = list((tmp_path / "user").rglob("*.bin"))
+        if secrets.vault.ENABLED:
+            assert len(files) == 1 and key.encode() not in files[0].read_bytes()
+        else:
+            assert not files and "_credential_ref" not in json.loads(path.read_text())
+    store.save({"profiles": [{**profile(key=secrets.MASK), "endpoint": "https://another.test/v1/chat/completions"}]})
+    assert not store.load()["profiles"][0]["api_key"]
+    store.save({"profiles": []})
+    assert not list((tmp_path / "user").rglob("*.bin"))

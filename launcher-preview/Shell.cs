@@ -192,13 +192,13 @@ partial class Preview : Window {
         if(Content is Grid)((Grid)Content).Children.Clear();
         var root=new Grid{Background=dark?new LinearGradientBrush(Color.FromRgb(37,37,43),Color.FromRgb(26,26,31),60):new LinearGradientBrush(Color.FromRgb(250,250,251),Color.FromRgb(241,240,244),60)};Content=root;
         root.Children.Add(page);
-        version=Label(CurrentVersion(),11,dark?"#A09EAA":"#777781");
+        version=Label(VersionText(),11,dark?"#A09EAA":"#777781");
         version.HorizontalAlignment=HorizontalAlignment.Right;
         version.VerticalAlignment=VerticalAlignment.Bottom;
         version.Margin=new Thickness(0,0,15,11);
         root.Children.Add(version);
         var drag=Put(root,new Border{Background=Brushes.Transparent,Width=W,Height=52},0,0);
-        gear=Put(root,Btn(null,delegate{if(decision!=null){decision.TrySetResult(false);return;}if(versionPage)versionPage=false;else settings=!settings;Display();}),10,8);gear.Width=38;
+        gear=Put(root,Btn(null,delegate{if(decision!=null){decision.TrySetResult(false);return;}if(aboutPage)aboutPage=false;else if(updatePage)updatePage=false;else if(versionPage)versionPage=false;else settings=!settings;Display();}),10,8);gear.Width=38;
         theme=Put(root,Btn(WindowIcon(dark?"\uE706":"\uE708"),ChangeTheme),48,8);
         theme.Width=38;
         theme.ToolTip=dark?"切换到日间模式":"切换到夜间模式";

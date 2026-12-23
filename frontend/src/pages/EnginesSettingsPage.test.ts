@@ -36,13 +36,12 @@ async function setup() {
 const order = (wrapper: ReturnType<typeof mount>) => wrapper.findAll(".engine-row").map((row) => row.attributes("data-engine"))
 it("allows changing the default engine and retains it across mounts", async () => {
   const wrapper = await setup()
-  const select = wrapper.get(".toolbar-default select")
-  expect(select.attributes("disabled")).toBeUndefined()
-  await select.setValue("ai-toolkit")
+  await wrapper.get('[data-engine="ai-toolkit"] .engine-more-btn').trigger("click")
+  await wrapper.get('[data-action="default"]').trigger("click")
   await flushPromises()
   expect(server.engine_prefs?.defaultEngine).toBe("ai-toolkit")
   expect(localStorage.getItem("nt.training.enginePrefs")).toBeNull()
-  expect(((await setup()).get(".toolbar-default select").element as HTMLSelectElement).value).toBe("ai-toolkit")
+  expect((await setup()).find('[data-engine="ai-toolkit"] .is-default').exists()).toBe(true)
 })
 beforeEach(() => {
   localStorage.clear()
@@ -126,7 +125,8 @@ it("shows pin drift with version detail and offers incremental upgrade", async (
   const wrapper = await setup()
   expect(wrapper.get('[data-testid="engine-update-badge"]').text()).toBe("建议升级")
 
-  await wrapper.get('[data-engine="kohya"] .engine-primary').trigger("click")
+  await wrapper.get('[data-engine="kohya"] .engine-more-btn').trigger("click")
+  await wrapper.get('[data-action="details"]').trigger("click")
   await flushPromises()
   const drift = document.querySelector('[data-testid="engine-drift"]')
   expect(drift).not.toBeNull()
@@ -143,7 +143,7 @@ it("shows pin drift with version detail and offers incremental upgrade", async (
   expect(enginesApi.upgrade).toHaveBeenCalledWith("kohya")
 })
 
-it("offers upgrade in the card menu when pins drifted", async () => {
+it("offers upgrade directly on the row when pins drifted", async () => {
   vi.mocked(enginesApi.list).mockResolvedValue([
     { id: "kohya", state: "ready", featureEnabled: true,
       facts: { mode: "main_env", update_available: true, drift: [{ name: "transformers", spec: "==5.17.0", installed: "4.51.3" }] } },
@@ -151,8 +151,8 @@ it("offers upgrade in the card menu when pins drifted", async () => {
   ])
   const wrapper = await setup()
   await wrapper.get('[data-engine="kohya"] .engine-more-btn').trigger("click")
-  const item = wrapper.get('[data-testid="engine-menu-upgrade"]')
-  expect(item.text()).toBe("升级环境")
+  const item = wrapper.get('[data-testid="engine-row-upgrade"]')
+  expect(item.text()).toBe("更新")
   expect(item.attributes("disabled")).toBeUndefined()
 })
 
@@ -166,30 +166,15 @@ it("renders exactly one state badge for a ready standalone engine", async () => 
   expect(badges.map((b) => b.text())).toEqual([i18n.global.t("settings.engines.badges.currentDefault"), i18n.global.t("settings.engines.badges.installed")])
 })
 
-it("pages the catalog by five and hides pagination for filtered results", async () => {
-  expect((await setup()).find(".engine-pagination").exists()).toBe(true)
+it("shows every engine and only applicable menu actions", async () => {
   addTestEngines()
   const wrapper = await setup()
-  expect(order(wrapper)).toHaveLength(5)
-  await wrapper.get('[data-page="next"]').trigger("click")
-  expect(order(wrapper)).toEqual(["moss", "kohaku-moss", "test-one", "test-two"])
-  await wrapper.get('input[type="search"]').setValue("anima-fast")
-  expect(order(wrapper)).toEqual(["anima-fast"])
-  expect(wrapper.find(".engine-pagination").exists()).toBe(false)
-  await wrapper.get('input[type="search"]').setValue("")
-  expect(order(wrapper)).toEqual(statuses.map((s) => s.id))
-})
-
-it("moves a second-page engine to the global top and returns to page one", async () => {
-  addTestEngines()
-  server.engine_order = ["test-one", "test-two", ...statuses.map((s) => s.id)]
-  const wrapper = await setup()
-  await wrapper.get('[data-page="next"]').trigger("click")
-  expect(order(wrapper)).toEqual(["ai-toolkit", "diffsynth", "moss", "kohaku-moss"])
-  await wrapper.get('[data-engine="diffsynth"].engine-row .engine-more-btn').trigger("click")
-  await wrapper.get('[data-action="top"]').trigger("click")
-  expect(order(wrapper)).toHaveLength(5)
-  expect(order(wrapper)[0]).toBe("diffsynth")
+  expect(order(wrapper)).toHaveLength(ENGINE_CATALOG.length)
+  expect(wrapper.find(".engine-pagination, .engine-filter, .engine-search").exists()).toBe(false)
+  await wrapper.get('[data-engine="kohya"] .engine-more-btn').trigger("click")
+  expect(wrapper.findAll(".engine-more-menu button").map(b => b.text())).toEqual(["查看详情"])
+  await wrapper.get('[data-engine="anima-fast"] .engine-more-btn').trigger("click")
+  expect(wrapper.findAll(".engine-more-menu button").map(b => b.text())).toEqual(["设为默认", "查看详情", "卸载"])
 })
 
 it("shows Kohya's missing state independently from its default badge", async () => {
@@ -197,24 +182,13 @@ it("shows Kohya's missing state independently from its default badge", async () 
   expect(wrapper.get('[data-engine="kohya"].engine-row .engine-title-line').text()).toContain("未安装")
   expect(wrapper.get('[data-engine="diffsynth"].engine-row .engine-title-line').text()).toContain("未知")
 })
-it("combines search and filters and clears an empty result", async () => {
-  const wrapper = await setup()
-  await wrapper.get('[data-filter="installed"]').trigger("click")
-  expect(order(wrapper)).toEqual(["anima-fast", "ai-toolkit"])
-  await wrapper.get('input[type="search"]').setValue("qwen")
-  expect(order(wrapper)).toEqual(["ai-toolkit"])
-  await wrapper.get('input[type="search"]').setValue("nonexistent-engine")
-  expect(order(wrapper)).toEqual([])
-  await wrapper.get(".engine-clear-filters").trigger("click")
-  expect(order(wrapper)).toHaveLength(5)
-})
-it("moves by menu and persists without changing training preferences", async () => {
+it("moves by keyboard and persists without changing training preferences", async () => {
   localStorage.setItem("nt.training.enginePrefs", '{"rememberLast":false}')
   const wrapper = await setup()
-  await wrapper.get('[data-engine="musubi"].engine-row .engine-more-btn').trigger("click")
-  await wrapper.get('[data-action="top"]').trigger("click")
-  expect(order(wrapper)[0]).toBe("musubi")
-  expect(order(await setup())[0]).toBe("musubi")
+  await wrapper.get('[data-engine="musubi"] .engine-drag-handle').trigger("keydown", { key: "ArrowUp", altKey: true })
+  await flushPromises()
+  expect(order(wrapper)[1]).toBe("musubi")
+  expect(order(await setup())[1]).toBe("musubi")
   expect(localStorage.getItem("nt.training.enginePrefs")).toBe('{"rememberLast":false}')
   expect(enginesApi.install).not.toHaveBeenCalled()
 })
@@ -227,26 +201,12 @@ it("reorders only internal handle drags and ignores external drops", async () =>
   await target.trigger("drop")
   expect(order(wrapper)[0]).toBe("diffsynth")
 })
-it("moves down within filtered results and restores the complete default order", async () => {
-  const wrapper = await setup()
-  await wrapper.get('[data-filter="installed"]').trigger("click")
-  await wrapper.get('[data-engine="anima-fast"].engine-row .engine-more-btn').trigger("click")
-  await wrapper.get('[data-action="down"]').trigger("click")
-  await flushPromises()
-  expect(order(wrapper)).toEqual(["ai-toolkit", "anima-fast"])
-  await wrapper.get('[data-filter="all"]').trigger("click")
-  expect(order(wrapper)).toEqual(["kohya", "musubi", "ai-toolkit", "anima-fast", "diffsynth"])
-  await wrapper.get('.engine-list-tools .engine-more-btn').trigger("click")
-  await wrapper.get('.engine-list-tools .engine-more-menu button').trigger("click")
-  await flushPromises()
-  expect(order(wrapper)).toEqual(statuses.map((status) => status.id))
-})
 it("restores the server order and reports a rejected save", async () => {
   const wrapper = await setup()
   settingsFetch.mockRejectedValueOnce(new Error("offline"))
   const error = vi.spyOn(ElMessage, "error").mockImplementation(() => ({ close: vi.fn() }))
-  await wrapper.get('[data-engine="musubi"].engine-row .engine-more-btn').trigger("click")
-  await wrapper.get('[data-action="top"]').trigger("click")
+  await wrapper.get('[data-engine="musubi"] .engine-drag-handle').trigger("keydown", { key: "ArrowUp", altKey: true })
+  await flushPromises()
   await flushPromises()
   expect(order(wrapper)[0]).toBe("kohya")
   expect(error).toHaveBeenCalled()
@@ -277,33 +237,20 @@ it.each(["return", "cancel", "lostcapture"])("does not save an abandoned pointer
   }
   handle.element.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }))
   await flushPromises()
-  expect(order(wrapper)).toEqual(statuses.map((s) => s.id))
+  expect(order(wrapper)).toEqual(ENGINE_CATALOG.map(s => s.id))
   expect(localStorage.getItem("nt.settings.engineOrder")).toBeNull()
 })
 
-it("retains order across status refresh and clamps a shrinking filtered page", async () => {
-  addTestEngines()
-  const allReady = (ENGINE_CATALOG as EngineDefinition[]).map((engine) => ({
-    id: engine.id, state: "ready" as const, featureEnabled: true,
-  }))
-  vi.mocked(enginesApi.list).mockResolvedValue(allReady)
-  server.engine_order = ["test-one", "test-two", ...statuses.map((s) => s.id)]
+it("retains order when refreshing status from details", async () => {
   const wrapper = await setup()
-  const savedOrder = localStorage.getItem("nt.settings.engineOrder")
-  await wrapper.get('[data-filter="installed"]').trigger("click")
-  await wrapper.get('[data-page="next"]').trigger("click")
-  expect(order(wrapper)).toEqual(["ai-toolkit", "diffsynth", "moss", "kohaku-moss"])
-  vi.mocked(enginesApi.list).mockResolvedValue(allReady.map((s) => ({
-    ...s, state: s.id === "anima-fast" ? "ready" : "not_installed",
-  })))
-  await wrapper.get('[data-engine="diffsynth"].engine-row .engine-more-btn').trigger("click")
-  const refreshButton = wrapper.findAll('.engine-more-menu button').find((button) => button.text() === i18n.global.t("settings.engines.actions.refresh"))
-  expect(refreshButton).toBeDefined()
-  await refreshButton!.trigger("click")
+  const original = order(wrapper)
+  await wrapper.get('[data-engine="diffsynth"] .engine-more-btn').trigger("click")
+  await wrapper.get('[data-action="details"]').trigger("click")
+  vi.mocked(enginesApi.list).mockResolvedValue([{ id: "diffsynth", state: "ready", featureEnabled: true }])
+  document.querySelector<HTMLButtonElement>('[data-action="refresh"]')!.click()
   await flushPromises()
-  expect(order(wrapper)).toEqual(["anima-fast"])
-  expect(wrapper.find(".engine-pagination").exists()).toBe(false)
-  expect(localStorage.getItem("nt.settings.engineOrder")).toBe(savedOrder)
+  expect(order(wrapper)).toEqual(original)
+  expect(wrapper.get('.engine-row[data-engine="diffsynth"]').attributes("data-state")).toBe("ready")
 })
 
 it("requires confirmation for legacy import and hides it when server fields exist", async () => {
@@ -328,38 +275,42 @@ it("does not show success and restores preferences when saving fails", async () 
   const success = vi.spyOn(ElMessage, "success")
   vi.spyOn(ElMessage, "error").mockImplementation(() => ({ close: vi.fn() }))
   settingsFetch.mockRejectedValueOnce(new Error("offline"))
-  await wrapper.get(".toolbar-default select").setValue("ai-toolkit")
+  await wrapper.get('[data-engine="ai-toolkit"] .engine-more-btn').trigger("click")
+  await wrapper.get('[data-action="default"]').trigger("click")
   await flushPromises()
   expect(success).not.toHaveBeenCalled()
-  expect((wrapper.get(".toolbar-default select").element as HTMLSelectElement).value).toBe("kohya")
+  expect(wrapper.find('[data-engine="kohya"] .is-default').exists()).toBe(true)
 })
 
-it("offers MOSS through the shared managed-engine install action", async () => {
-  const wrapper = await setup()
-  await wrapper.get('input[type="search"]').setValue("MOSS")
-  expect(order(wrapper)).toEqual(["kohya", "moss", "kohaku-moss"])
-  expect(wrapper.get('[data-engine="moss"]').text()).toContain("MOSS (anima_lora)")
-  vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm" as MessageBoxData)
-  vi.spyOn(ElMessage, "success").mockImplementation(() => ({ close: vi.fn() }))
-  vi.mocked(enginesApi.install).mockResolvedValue({ alreadyReady: true, status: { id: "moss", state: "ready", featureEnabled: true } })
-  await wrapper.get('[data-engine="moss"] .engine-primary').trigger("click")
-  await flushPromises()
-  expect(enginesApi.install).toHaveBeenCalledWith("moss")
-  expect(wrapper.get('[data-engine="moss"] .engine-primary').text()).toBe(i18n.global.t("settings.engines.actions.manage"))
-})
-
-
-it("discloses MOSS's full runtime rebuild before reinstalling", async () => {
+it("ignores stale MOSS installer states but retains KohakuMossTrainer", async () => {
   vi.mocked(enginesApi.list).mockResolvedValue([...statuses, { id: "moss", state: "broken", featureEnabled: true }])
   const wrapper = await setup()
-  await wrapper.get('input[type="search"]').setValue("MOSS")
-  const confirm = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm" as MessageBoxData)
-  vi.spyOn(ElMessage, "success").mockImplementation(() => ({ close: vi.fn() }))
-  vi.mocked(enginesApi.reinstall).mockResolvedValue({ alreadyReady: true })
-  await wrapper.get('[data-engine="moss"] .engine-more-btn').trigger("click")
-  const button = wrapper.findAll('.engine-more-menu button').find(item => item.text() === i18n.global.t("settings.engines.actions.reinstall"))
-  await button!.trigger("click")
+  expect(order(wrapper)).toContain("kohaku-moss")
+  expect(wrapper.find('[data-engine="moss"]').exists()).toBe(false)
+})
+
+it("keeps maintenance in details without showing another engine's idle console", async () => {
+  const wrapper = await setup()
+  await wrapper.get('[data-engine="anima-fast"] .engine-primary').trigger("click")
+  const panel = document.querySelector(".engine-manage-modal")!
+  expect(panel.querySelector('[data-action="refresh"]')).not.toBeNull()
+  expect(panel.querySelector('[data-action="reinstall"]')).not.toBeNull()
+  expect(panel.querySelector(".engine-console")).toBeNull()
+})
+
+it("does not offer uninstall or reinstall for a missing engine", async () => {
+  const wrapper = await setup()
+  await wrapper.get('[data-engine="kohya"] .engine-more-btn').trigger("click")
+  expect(wrapper.find(".engine-more-menu .is-danger").exists()).toBe(false)
+  await wrapper.get('[data-action="details"]').trigger("click")
+  expect(document.querySelector('[data-action="reinstall"]')).toBeNull()
+})
+
+it("keeps the default and remembered selection preference independent", async () => {
+  server.engine_prefs = { rememberLast: false }
+  const wrapper = await setup()
+  await wrapper.get('[data-engine="anima-fast"] .engine-more-btn').trigger("click")
+  await wrapper.get('[data-action="default"]').trigger("click")
   await flushPromises()
-  expect(confirm).toHaveBeenCalledWith(i18n.global.t("settings.engines.confirm.reinstall"), i18n.global.t("settings.engines.actions.reinstall"), { type: "warning" })
-  expect(enginesApi.reinstall).toHaveBeenCalledWith("moss")
+  expect(server.engine_prefs).toMatchObject({ defaultEngine: "anima-fast", rememberLast: false })
 })

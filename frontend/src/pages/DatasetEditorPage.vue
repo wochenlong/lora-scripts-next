@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from "vue"
 import { ElButton, ElDropdown, ElDropdownItem, ElDropdownMenu, ElInput, ElOption, ElSelect, ElSwitch, ElMessage, ElMessageBox } from "element-plus"
-import { Setting } from "@element-plus/icons-vue"
+import { Setting, FolderOpened, Search, ArrowDown, Filter, EditPen, Close } from "@element-plus/icons-vue"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 import { datasetApi, type CaptionFormat, type ChangedItem, type DatasetItem, type TagDictionaryStatus } from "../api/dataset"
@@ -84,10 +84,10 @@ const translationSettingsLoading = ref(false)
 const translationSettingsError = ref("")
 const translationReadinessLoaded = ref(false)
 const llmProfiles = ref<LlmProfile[]>([])
-const activeRemoteId = ref("default")
+const translationRoute = ref("default")
 const llmMode = ref<"remote" | "local">("remote")
 const committedLlmProfiles = ref<LlmProfile[]>([])
-const committedActiveRemoteId = ref("default")
+const committedTranslationRoute = ref("default")
 const committedLlmMode = ref<"remote" | "local">("remote")
 const translationCacheCount = ref(0)
 const dictionaryStatus = ref<TagDictionaryStatus>({ state: "missing", installed: false, row_count: 0, size_bytes: 0, error: null })
@@ -266,7 +266,7 @@ async function onLlmModeChange(value: "remote" | "local") {
       ...current,
       revision: sharedConfigRevision.value || current.revision,
       local_fallback_enabled: value === "local",
-      routes: { ...current.routes, translation: activeRemoteId.value },
+      routes: current.routes,
     })
     sharedConfigRevision.value = saved.revision || ""
   } catch {
@@ -306,13 +306,13 @@ function cloneProfiles(profiles: LlmProfile[]) {
 
 function snapshotTranslationSettings() {
   committedLlmProfiles.value = cloneProfiles(llmProfiles.value)
-  committedActiveRemoteId.value = activeRemoteId.value
+  committedTranslationRoute.value = translationRoute.value
   committedLlmMode.value = llmMode.value
 }
 
 function restoreTranslationSettings() {
   llmProfiles.value = cloneProfiles(committedLlmProfiles.value)
-  activeRemoteId.value = committedActiveRemoteId.value
+  translationRoute.value = committedTranslationRoute.value
   llmMode.value = committedLlmMode.value
 }
 
@@ -322,9 +322,7 @@ function applyTranslationSettings(config: LlmConfig) {
   sharedLocalTextReady.value = config.profiles.some(profile => profile.source !== "remote" && translationProfileReady(profile))
   llmProfiles.value = config.profiles
   const configuredRoute = config.routes.translation
-  activeRemoteId.value = config.profiles.some(profile => profile.source === "remote" && profile.id === configuredRoute)
-    ? configuredRoute
-    : config.profiles.find(profile => profile.source === "remote")?.id || "default"
+  translationRoute.value = configuredRoute || ""
   llmMode.value = config.local_fallback_enabled ? "local" : "remote"
   snapshotTranslationSettings()
 }
@@ -378,23 +376,24 @@ function translationProfileReady(profile: LlmProfile) {
     profile.verified_capabilities?.includes("text") &&
     (profile.languages.includes("zh-CN") || profile.languages.includes("*")))
 }
-const remoteProfileConfigured = computed(() => llmProfiles.value.some(profile => {
+const explicitLocal = computed(() => llmProfiles.value.some(profile => profile.id === translationRoute.value && profile.source !== "remote"))
+const remoteProfileConfigured = computed(() => !explicitLocal.value && llmProfiles.value.some(profile => {
   if (profile.source !== "remote" || !translationProfileReady(profile)) return false
   const endpoint = profile.endpoint.trim().toLowerCase()
   return Boolean(profile.api_key_configured || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//.test(endpoint))
 }))
-const localTranslationReady = computed(() => llmProfiles.value.some(profile => translationProfileReady(profile) && (
+const localTranslationReady = computed(() => llmProfiles.value.some(profile => (!explicitLocal.value || translationRoute.value === profile.id) && translationProfileReady(profile) && (
   profile.source === "local-endpoint" ||
   (profile.source === "managed-local" && localModelStatus.value.state === "running" && localModelStatus.value.installed)
 )))
-const translationAvailable = computed(() => Boolean(translationProvider.value === "mymemory" || dictionaryStatus.value.installed || remoteProfileConfigured.value || (llmMode.value === "local" && localTranslationReady.value)))
+const translationAvailable = computed(() => Boolean(translationProvider.value === "mymemory" || dictionaryStatus.value.installed || remoteProfileConfigured.value || ((llmMode.value === "local" || explicitLocal.value) && localTranslationReady.value)))
 const translationUnavailableHint = computed(() => t("datasetEditor.caption.translationUnavailable"))
 
 async function ensureLlmReady() {
   const lifecycle = editorLifecycleGeneration
   await Promise.all([loadTranslationSettings(true), loadLocalModelStatus()])
   if (!editorActive || lifecycle !== editorLifecycleGeneration) return false
-  const ready = dictionaryStatus.value.installed || remoteProfileConfigured.value || (llmMode.value === "local" && localTranslationReady.value)
+  const ready = dictionaryStatus.value.installed || remoteProfileConfigured.value || ((llmMode.value === "local" || explicitLocal.value) && localTranslationReady.value)
   if (!ready) {
     const message = llmMode.value === "local"
       ? t("datasetEditor.caption.translationLocalUnavailable")
@@ -669,6 +668,11 @@ watch([caption, selected, root, showTranslations, tagEditingAllowed], () => {
     void captionTranslation.translate(caption.value)
   }, 350)
 })
+
+function galleryText(item: DatasetItem) {
+  if (item.relative_path === selected.value) return caption.value
+  return root.value ? editorSession.getDraft(root.value, item.relative_path) ?? item.caption : item.caption
+}
 
 function choose(item: DatasetItem, event?: MouseEvent, remember = true) {
   // Modifier clicks update batch selection without switching the editor.
@@ -1151,9 +1155,9 @@ onUnmounted(() => {
     <div class="dataset-workspace">
       <header class="dataset-toolbar">
         <div class="dataset-toolbar-top">
-          <label class="dataset-toolbar-label" for="editor-dataset-path">{{ t("datasetEditor.pathLabel") }}</label>
+          <label class="dataset-toolbar-label" for="editor-dataset-path" :title="t('datasetEditor.pathLabel')"><FolderOpened /></label>
           <span class="dataset-toolbar-controls">
-            <input id="editor-dataset-path" v-model="path" class="dataset-direct-path" :disabled="loading" :placeholder="t('datasetEditor.toolbar.pathPlaceholder')" @keyup.enter="!loading && scan()" />
+            <input id="editor-dataset-path" v-model="path" :aria-label="t('datasetEditor.pathLabel')" :title="path" class="dataset-direct-path" :disabled="loading" :placeholder="t('datasetEditor.toolbar.pathPlaceholder')" @keyup.enter="!loading && scan()" />
             <div class="dataset-split" :class="{ open: datasetMenuOpen }">
               <button data-testid="scan-action" type="button" class="dataset-tool-entry dataset-split-main" :class="{ 'is-primary': !root }" :disabled="loading" @click="runScannerAction">{{ scannerLabel }}</button>
               <button
@@ -1165,7 +1169,7 @@ onUnmounted(() => {
                 :title="t('datasetEditor.datasetMenu')"
                 :aria-expanded="datasetMenuOpen"
                 @click="toggleDatasetMenu"
-              >▼</button>
+              ><ArrowDown /></button>
               <div v-if="datasetMenuOpen" class="dataset-split-menu" role="menu">
                 <button type="button" role="menuitem" @click="onDatasetMenuAction('pick')">{{ t("datasetManage.selectDataset") }}</button>
                 <button type="button" role="menuitem" :disabled="!root" @click="onDatasetMenuAction('unload')">{{ t("datasetManage.unload") }}</button>
@@ -1174,14 +1178,13 @@ onUnmounted(() => {
             <ManagedDatasetPicker v-model:open="pickerOpen" hide-button :disabled="loading" :loaded="Boolean(root)" :initial-path="path" @select="selectManagedPath" />
             <span v-if="loading" role="status">{{ t("datasetEditor.scanning") }}</span>
           </span>
-          <label class="dataset-toolbar-inline dataset-toolbar-search">
-            <span>{{ t("datasetEditor.toolbar.searchLabel") }}</span>
-            <el-input v-model="query" :placeholder="t('datasetEditor.filter.queryPlaceholder')" :disabled="!root" />
-          </label>
         </div>
-        <div class="dataset-toolbar-bottom">
-          <label class="dataset-toolbar-inline dataset-toolbar-folder">
-            <span>{{ t("datasetEditor.toolbar.folderLabel") }}</span>
+        <div v-if="root" class="dataset-toolbar-bottom">
+          <label class="dataset-toolbar-inline dataset-toolbar-search">
+
+            <el-input v-model="query" clearable :prefix-icon="Search" :aria-label="t('datasetEditor.toolbar.searchLabel')" :placeholder="t('datasetEditor.filter.queryPlaceholder')" :disabled="!root" />
+          </label>
+          <label v-if="categories.some(folder => folder.value)" class="dataset-toolbar-inline dataset-toolbar-folder">
             <el-select v-model="category" :disabled="!root" :aria-label="t('datasetEditor.toolbar.folderLabel')">
               <el-option value="" :label="t('datasetEditor.toolbar.folderAll', { n: totalImageCount || 0 })" />
               <el-option v-for="item in categories" :key="`tb-${item.value || '__root__'}`" :value="item.value" :label="`${item.name} (${item.count})`" />
@@ -1195,7 +1198,7 @@ onUnmounted(() => {
             :disabled="!root"
             @click="openRightPanel('filter')"
           >
-            {{ t("datasetEditor.filter.toggle") }}
+            <Filter />{{ t("datasetEditor.filter.toggle") }}
             <small v-if="hasWorkingFilter">{{ t("datasetEditor.filter.activeBadge") }}</small>
           </button>
           <button
@@ -1205,7 +1208,7 @@ onUnmounted(() => {
             :disabled="!root || !batchTagEditingAllowed"
             @click="openRightPanel('batch')"
           >
-            {{ t("datasetEditor.batch.toolbar", { n: selectedPaths.size }) }}
+            <EditPen />{{ selectedPaths.size ? t("datasetEditor.batch.toolbar", { n: selectedPaths.size }) : t("datasetEditor.batch.short") }}
           </button>
           <ElDropdown trigger="click" @command="onToolCommand">
             <button type="button" class="dataset-tool-entry dataset-tool-more" :disabled="!root" :aria-label="t('datasetEditor.gallery.more')" :title="t('datasetEditor.gallery.more')"><Setting /></button>
@@ -1223,11 +1226,10 @@ onUnmounted(() => {
       </header>
 
       <main class="dataset-gallery">
-        <header class="dataset-gallery-bar">
-          <strong>{{ selectedPaths.size
+        <header v-if="root" class="dataset-gallery-bar">
+          <strong :title="t('datasetEditor.gallery.pickHint')">{{ selectedPaths.size
             ? t("datasetEditor.gallery.count", { filtered: filtered.length, total: items.length, selected: selectedPaths.size })
             : t("datasetEditor.gallery.countPlain", { filtered: filtered.length, total: items.length }) }}</strong>
-          <span v-if="root && items.length && !selectedPaths.size" class="dataset-gallery-hint">{{ selected ? t("datasetEditor.gallery.shiftHint") : t("datasetEditor.gallery.pickHint") }}</span>
           <div class="dataset-select-scope" :class="{ open: selectMenuOpen }">
             <button
               type="button"
@@ -1246,7 +1248,7 @@ onUnmounted(() => {
               :aria-expanded="selectMenuOpen"
               @click="selectMenuOpen = !selectMenuOpen"
             >
-              ▼
+              <ArrowDown />
             </button>
             <div v-if="selectMenuOpen" class="dataset-select-menu" role="menu">
               <button type="button" role="menuitem" :disabled="!items.length" @click="selectEntireDataset">
@@ -1288,10 +1290,11 @@ onUnmounted(() => {
               @click.stop="toggleChecked(item, $event)"
             ><i v-if="selectedPaths.has(item.relative_path)">✓</i></span>
             <img :src="item.thumb_url" :alt="item.name" loading="lazy">
-            <span>{{ item.name }}</span>
+            <span class="gallery-filename" :class="{ modified: galleryText(item) !== item.caption }">{{ item.name }}</span>
+            <small class="gallery-excerpt">{{ galleryText(item) || t("datasetEditor.gallery.noCaption") }}</small>
           </button>
         </div>
-        <footer class="dataset-pager">
+        <footer v-if="items.length > 24" class="dataset-pager">
           <button type="button" :disabled="page === 1" @click="page = 1">{{ t("datasetEditor.pager.first") }}</button>
           <button type="button" :disabled="page === 1" @click="page--">{{ t("datasetEditor.pager.prev") }}</button>
           <span>{{ page }} / {{ pageCount }}</span>
@@ -1310,14 +1313,14 @@ onUnmounted(() => {
       :aria-label="panelTitle"
     >
       <header class="dataset-tool-panel-header">
-        <strong>{{ panelTitle }}</strong>
+        <strong :title="rightPanelMode === 'caption' ? current?.relative_path : panelTitle">{{ rightPanelMode === 'caption' && current ? current.name : panelTitle }}</strong>
         <button
           type="button"
           class="dataset-tool-panel-close"
           :aria-label="t('datasetEditor.filter.close')"
           @click="closePanel"
         >
-          ×
+          <Close />
         </button>
       </header>
 
@@ -1331,50 +1334,6 @@ onUnmounted(() => {
               :title="t('datasetEditor.caption.previewTip')"
               @click="previewOpen = true"
             >
-            <span class="caption-head-text">
-              <span class="caption-filename" :title="current.relative_path">{{ current.name }}</span>
-              <small class="caption-preview-hint">{{ t("datasetEditor.caption.previewTip") }}</small>
-            </span>
-          </div>
-          <div v-if="managedName" class="caption-file-actions">
-            <a :href="datasetFileUrl(managedName, current.relative_path)" download>{{ t("datasetEditor.caption.downloadImage") }}</a>
-            <a
-              v-if="current.caption_exists"
-              :href="datasetFileUrl(managedName, current.relative_path.replace(/\.[^.]+$/, '.txt'))"
-              download
-            >{{ t("datasetEditor.caption.downloadCaption") }}</a>
-          </div>
-          <TagTranslationControls
-            v-if="tagEditingAllowed"
-            :enabled="showTranslations"
-            :available="translationAvailable"
-            :unavailable-hint="translationUnavailableHint"
-            :loading="translationsLoading"
-            :error="translationsError"
-            :progress-completed="translationProgress.completed"
-            :progress-total="translationProgress.total"
-            :progress-unresolved="translationUnresolved"
-            @update:enabled="setTranslationsEnabled"
-            @open-settings="openTranslationSettings"
-          />
-          <section v-else class="natural-caption-translation">
-            <div class="natural-translation-controls">
-              <label>{{ t('datasetEditor.caption.naturalTranslation') }} <el-switch v-model="showTranslations" :aria-label="t('datasetEditor.caption.naturalTranslation')" /></label>
-              <el-button class="caption-translation-settings-action" @click="openTranslationSettings">{{ t('datasetEditor.caption.translationSettings') }}</el-button>
-              <el-button v-if="showTranslations" :disabled="captionTranslation.loading.value" @click="captionTranslation.translate(caption)">{{ t('datasetEditor.caption.retryNaturalTranslation') }}</el-button>
-            </div>
-            <p v-if="showTranslations && captionTranslation.loading.value" role="status">{{ t('datasetEditor.caption.naturalTranslating') }}</p>
-            <p v-if="showTranslations && captionTranslation.error.value" role="alert">{{ captionTranslation.error.value }}</p>
-            <div v-if="showTranslations && captionTranslation.text.value" class="natural-caption-translated" aria-live="polite">
-              <small v-if="captionTranslation.alreadyChinese.value">{{ t('datasetEditor.caption.alreadyChinese') }}</small>
-              <p>{{ captionTranslation.text.value }}</p>
-            </div>
-          </section>
-          <p v-if="!tagEditingAllowed" class="caption-format-warning">{{ t("datasetEditor.caption.naturalCaptionReadOnly", { format: captionFormat }) }}</p>
-          <div v-if="captionFormat === 'unknown' && current.caption_exists" class="caption-format-confirmation">
-            <p>{{ t('datasetEditor.caption.unknownFormatHint') }}</p>
-            <el-button class="caption-confirm-tag" :disabled="mutationBusy" @click="confirmCaptionFormat('tag')">{{ t('datasetEditor.caption.confirmTag') }}</el-button>
-            <el-button class="caption-confirm-natural" :disabled="mutationBusy" @click="confirmCaptionFormat('natural')">{{ t('datasetEditor.caption.confirmNatural') }}</el-button>
           </div>
           <div v-if="tagEditingAllowed" class="caption-mode" role="group" :aria-label="t('datasetEditor.caption.modeAria')">
             <button type="button" :class="{ active: captionMode === 'tags' }" :aria-pressed="captionMode === 'tags'" @click="captionMode = 'tags'">{{ t("datasetEditor.caption.modeTags") }}</button>
@@ -1405,11 +1364,53 @@ onUnmounted(() => {
           <small class="caption-drag-hint">{{ t("datasetEditor.caption.dragHint") }}</small>
           </template>
           <div v-else class="caption-editor">
-            <el-input v-model="caption" type="textarea" :autosize="{ minRows: 4, maxRows: 24 }" :aria-label="t('datasetEditor.caption.modeRaw')" />
-            <small class="caption-count">{{ t("datasetEditor.caption.chars", { n: caption.length }) }}</small>
+            <el-input v-model="caption" type="textarea" :autosize="{ minRows: 5, maxRows: 10 }" :aria-label="t('datasetEditor.caption.modeRaw')" />
           </div>
-          <el-button v-if="caption !== current.caption" class="caption-restore-disk" @click="restoreDiskCaption">{{ t('datasetEditor.caption.restoreDisk') }}</el-button>
-          <button type="button" class="primary-action" :disabled="mutationBusy" @click="save">{{ t("datasetEditor.caption.save") }}</button>
+          <div class="caption-save-row">
+            <small class="caption-count">{{ t("datasetEditor.caption.chars", { n: caption.length }) }}</small>
+            <el-button v-if="caption !== current.caption" class="caption-restore-disk" @click="restoreDiskCaption">{{ t('datasetEditor.caption.restoreDisk') }}</el-button>
+            <button type="button" class="primary-action" :disabled="mutationBusy" @click="save">{{ t("datasetEditor.caption.save") }}</button>
+          </div>
+          <p v-if="!tagEditingAllowed && captionFormat !== 'unknown'" class="caption-format-warning">{{ t("datasetEditor.caption.naturalCaptionReadOnly", { format: captionFormat }) }}</p>
+          <div v-if="captionFormat === 'unknown' && current.caption_exists" class="caption-format-confirmation">
+            <p>{{ t('datasetEditor.caption.unknownFormatHint') }}</p>
+            <el-button class="caption-confirm-tag" :disabled="mutationBusy" @click="confirmCaptionFormat('tag')">{{ t('datasetEditor.caption.confirmTag') }}</el-button>
+            <el-button class="caption-confirm-natural" :disabled="mutationBusy" @click="confirmCaptionFormat('natural')">{{ t('datasetEditor.caption.confirmNatural') }}</el-button>
+          </div>
+          <TagTranslationControls
+            v-if="tagEditingAllowed"
+            :enabled="showTranslations"
+            :available="translationAvailable"
+            :unavailable-hint="translationUnavailableHint"
+            :loading="translationsLoading"
+            :error="translationsError"
+            :progress-completed="translationProgress.completed"
+            :progress-total="translationProgress.total"
+            :progress-unresolved="translationUnresolved"
+            @update:enabled="setTranslationsEnabled"
+            @open-settings="openTranslationSettings"
+          />
+          <section v-else class="natural-caption-translation">
+            <div class="natural-translation-controls">
+              <label>{{ t('datasetEditor.caption.naturalTranslation') }} <el-switch v-model="showTranslations" :aria-label="t('datasetEditor.caption.naturalTranslation')" /></label>
+              <el-button class="caption-translation-settings-action" @click="openTranslationSettings">{{ t('datasetEditor.caption.translationSettings') }}</el-button>
+              <el-button v-if="showTranslations" :disabled="captionTranslation.loading.value" @click="captionTranslation.translate(caption)">{{ t('datasetEditor.caption.retryNaturalTranslation') }}</el-button>
+            </div>
+            <p v-if="showTranslations && captionTranslation.loading.value" role="status">{{ t('datasetEditor.caption.naturalTranslating') }}</p>
+            <p v-if="showTranslations && captionTranslation.error.value" role="alert">{{ captionTranslation.error.value }}</p>
+            <div v-if="showTranslations && captionTranslation.text.value" class="natural-caption-translated" aria-live="polite">
+              <small v-if="captionTranslation.alreadyChinese.value">{{ t('datasetEditor.caption.alreadyChinese') }}</small>
+              <p>{{ captionTranslation.text.value }}</p>
+            </div>
+          </section>
+          <div v-if="managedName" class="caption-file-actions">
+            <a :href="datasetFileUrl(managedName, current.relative_path)" download>{{ t("datasetEditor.caption.downloadImage") }}</a>
+            <a
+              v-if="current.caption_exists"
+              :href="datasetFileUrl(managedName, current.relative_path.replace(/\.[^.]+$/, '.txt'))"
+              download
+            >{{ t("datasetEditor.caption.downloadCaption") }}</a>
+          </div>
         </div>
         <p v-else>{{ t("datasetEditor.caption.empty") }}</p>
       </div>

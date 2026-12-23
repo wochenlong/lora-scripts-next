@@ -9,6 +9,8 @@ Update center policy (stable-only):
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import re
 import time
 import urllib.request
@@ -41,20 +43,47 @@ def local_version() -> str:
     host-version read, rc.4 live acceptance V30).
     """
     version_file = Path(__file__).resolve().parent.parent / "VERSION"
-    if version_file.is_file():
+    packaged = Path(__file__).resolve().with_name("VERSION")
+    if os.environ.get("NEXT_TRAINER_DESKTOP_SERVICE") == "1" and packaged.is_file():
+        version_file = packaged
+    try:
         v = version_file.read_text(encoding="utf-8-sig").strip()
         if v:
             return v
+    except (OSError, UnicodeError):
+        pass
 
-    import subprocess
+    if not (version_file.parent / ".git").exists():
+        return "unknown"
     try:
         tag = subprocess.check_output(
             ["git", "-C", str(version_file.parent), "describe", "--tags"],
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, timeout=2,
         ).strip().decode("utf-8")
         return tag
     except Exception:
         return "unknown"
+
+
+def version_info() -> dict:
+    """Identify the installed trainer independently of the release service."""
+    info = {"version": local_version()}
+    if os.environ.get("NEXT_TRAINER_DESKTOP_SERVICE") == "1":
+        tag = os.environ.get("NEXT_TRAINER_BUNDLE_TAG", "")
+        if re.fullmatch(r"v?\d+\.\d+\.\d+(?:-[\w.-]+)?", tag):
+            info["launcher_version"] = tag
+    root = Path(__file__).resolve().parent.parent
+    if (root / ".git").exists():
+        try:
+            commit = subprocess.check_output(
+                ["git", "-C", str(root), "rev-parse", "--short=8", "HEAD"],
+                stderr=subprocess.DEVNULL, timeout=2, text=True,
+            ).strip()
+            if re.fullmatch(r"[0-9a-f]{8,40}", commit):
+                info["commit"] = commit
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return info
 
 
 def is_stable_version(v: str) -> bool:
@@ -75,7 +104,7 @@ def is_prerelease_version(v: str) -> bool:
 
 def _version_tuple(v: str):
     """'v2.1.0' / '2.1.0-alpha' → (2, 1, 0) for comparison."""
-    v = v.lstrip("v").split("-")[0]
+    v = v.lstrip("vV").split("-")[0]
     parts = []
     for p in v.split("."):
         try:
@@ -97,7 +126,7 @@ def _load_cache() -> Optional[dict]:
     try:
         if _cache_file.is_file():
             data = json.loads(_cache_file.read_text(encoding="utf-8"))
-            if data.get("channel") != "stable":
+            if data.get("channel") != "stable" or data.get("schema") != 2:
                 return None
             if time.time() - data.get("ts", 0) < CHECK_INTERVAL_SECONDS:
                 return data
@@ -111,27 +140,24 @@ def _save_cache(data: dict):
         _cache_file.parent.mkdir(parents=True, exist_ok=True)
         path_data = dict(data)
         path_data["channel"] = "stable"
+        path_data["schema"] = 2
         _cache_file.write_text(json.dumps(path_data, ensure_ascii=False), encoding="utf-8")
     except Exception:
         pass
 
 
 def _pick_latest_stable(releases: list) -> Optional[dict]:
-    """First eligible stable release from GitHub releases list (newest first)."""
-    for item in releases:
-        if not isinstance(item, dict):
-            continue
-        if item.get("draft") or item.get("prerelease"):
-            continue
-        tag = item.get("tag_name") or ""
-        if not is_stable_version(tag):
-            continue
-        return item
-    return None
+    """Backfilled older releases can precede a newer version in publication order."""
+    eligible = (
+        item for item in releases if isinstance(item, dict)
+        and not item.get("draft") and not item.get("prerelease")
+        and isinstance(item.get("tag_name"), str) and is_stable_version(item["tag_name"])
+    )
+    return max(eligible, key=lambda item: _version_tuple(item["tag_name"].strip()), default=None)
 
 
 def _has_stable_update(current: str, latest: str) -> bool:
-    if not latest or not is_stable_version(latest):
+    if not re.match(r"^[vV]?\d+\.\d+\.\d+(?:-|$)", current) or not is_stable_version(latest):
         return False
     latest_t = _version_tuple(latest)
     current_t = _version_tuple(current)

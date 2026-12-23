@@ -49,6 +49,8 @@ describe("SettingsContainerPage path picker preference", () => {
   it("hides the unavailable plugin marketplace from settings navigation", () => {
     const wrapper = mountPage()
 
+    expect(wrapper.find(".settings-preview").exists()).toBe(false)
+    expect(wrapper.find("#tensorboard-url").exists()).toBe(false)
     expect(wrapper.find('a[href="/settings/plugins"]').exists()).toBe(false)
   })
 
@@ -57,7 +59,6 @@ describe("SettingsContainerPage path picker preference", () => {
     const wrapper = mountPage()
 
     await wrapper.get('[data-testid="path-picker-native"]').trigger("click")
-    await wrapper.get('[data-testid="settings-save"]').trigger("click")
 
     expect(JSON.parse(localStorage.getItem(UI_CONFIGS_KEY) || "{}")).toMatchObject({
       language: "zh-CN",
@@ -69,7 +70,7 @@ describe("SettingsContainerPage path picker preference", () => {
     localStorage.setItem(UI_CONFIGS_KEY, JSON.stringify({ path_picker: "web" }))
     const wrapper = mountPage()
 
-    await wrapper.get('[data-testid="settings-reset"]').trigger("click")
+    await wrapper.get('[data-testid="path-picker-auto"]').trigger("click")
 
     expect(wrapper.get('[data-testid="path-picker-auto"]').classes()).toContain("active")
     expect(JSON.parse(localStorage.getItem(UI_CONFIGS_KEY) || "{}").path_picker).toBe("auto")

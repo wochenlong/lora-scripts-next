@@ -60,7 +60,15 @@ export interface TaggerModel {
   parameters: string[]
 }
 
+export interface CaptionItemPreview {
+  filename: string
+  thumbnail: string
+  caption: string
+  status: string | null
+}
 export interface CaptionJobStatus {
+  active_index?: number
+  latest_index?: number | null
   job_id: string | null
   phase: CaptionJobPhase
   mode: CaptionMode | null
@@ -108,6 +116,7 @@ export const taggerApi = {
   prefetch: (interrogator_model: string) => apiRequest<{ model_id: string; already_downloaded: boolean }>("/api/tagger/prefetch", { method: "POST", body: JSON.stringify({ interrogator_model }) }),
   cancel: () => apiRequest("/api/tagger/cancel", { method: "POST" }),
   reset: () => apiRequest("/api/tagger/reset", { method: "POST" }),
+  captionItem: (id: string, index: number, signal?: AbortSignal) => apiData<CaptionItemPreview>(`/api/tagger/jobs/${encodeURIComponent(id)}/items/${index}`, { signal }),
   captionStatus: (signal?: AbortSignal) => apiData<CaptionJobStatus>("/api/tagger/jobs", { signal }),
   captionHistory: () => apiData<{ jobs: CaptionJobStatus[] }>("/api/tagger/jobs/history"),
   captionReport: (jobId: string) => apiData<CaptionJobReport>(`/api/tagger/jobs/${encodeURIComponent(jobId)}/report`),

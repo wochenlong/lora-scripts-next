@@ -3,7 +3,7 @@ import { kindLabelKey, isMaintenanceTask } from "../utils/taskKind"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { ElMessage, ElMessageBox } from "element-plus"
-import { Refresh } from "@element-plus/icons-vue"
+import { ArrowRight, Hide, Refresh, Search, View } from "@element-plus/icons-vue"
 import { stringify } from "smol-toml"
 import { storeToRefs } from "pinia"
 import { useI18n } from "vue-i18n"
@@ -11,6 +11,7 @@ import { useTasksStore } from "../stores/tasks"
 import { tasksApi, type BatchEnqueueItem, type TaskMetrics, type TaskPreviewImage, type TaskProgress, type TaskStatus, type TrainingTask } from "../api/tasks"
 import { moduleForTrainType, type TrainingModel } from "../training/modules"
 import { copyText } from "../utils/clipboard"
+import { trainingProgress } from "../utils/trainingProgress"
 import LossChart from "../components/LossChart.vue"
 import SystemResourcesBar from "../components/SystemResourcesBar.vue"
 import TaskLogPanel from "../components/TaskLogPanel.vue"
@@ -30,17 +31,56 @@ const lightboxImage = ref<TaskPreviewImage | null>(null)
 const metrics = ref<TaskMetrics>({})
 const progress = ref<TaskProgress>({})
 const previewEnabled = ref(true)
-/** Default expanded; collapse to focus on the training log. */
-const previewOpen = ref(true)
-const lossOpen = ref(true)
-let previewSig = ""
-let metricsSig = ""
+const detailsOpen = ref(false)
+const filtersOpen = ref(false)
+const search = ref("")
+const showAllImages = ref(false)
+const previewPrivacyKey = "next-trainer.tasks.hide-previews"
+function readPreviewPrivacy() {
+  try {
+    return localStorage.getItem(previewPrivacyKey) === "1"
+  } catch {
+    return true
+  }
+}
+const previewsHidden = ref(readPreviewPrivacy())
+function concealPreviews() {
+  previewsHidden.value = true
+  lightboxImage.value = null
+  showAllImages.value = false
+}
+function togglePreviews() {
+  if (previewsHidden.value) previewsHidden.value = false
+  else concealPreviews()
+  try {
+    localStorage.setItem(previewPrivacyKey, previewsHidden.value ? "1" : "0")
+  } catch {
+    ElMessage.warning(t("tasks.privacyNotSaved"))
+  }
+}
+// Another tab can hide this page, but only a local click may reveal images.
+function onPreviewPrivacy(event: StorageEvent) {
+  if (event.key === previewPrivacyKey && event.newValue === "1") concealPreviews()
+}
+const recentImages = computed(() => [...previews.value].sort((a, b) => b.mtime - a.mtime))
+const shownImages = computed(() => showAllImages.value ? recentImages.value : recentImages.value.slice(0, 5))
+const lastLoss = computed(() => {
+  const points = metrics.value["loss/current"] ?? metrics.value["loss/average"]
+  return points?.[points.length - 1]
+})
+const listTools = ref<HTMLElement>()
+const actionMenu = ref<HTMLDetailsElement>()
+function dismissMenu(event: Event) {
+  if (!listTools.value?.contains(event.target as Node)) moreOpen.value = false
+  const menu = actionMenu.value
+  if (menu && !menu.contains(event.target as Node)) menu.open = false
+}
 
 function imageLabel(image: TaskPreviewImage): string {
   if (image.epoch != null) return t("tasks.detail.epochLabel", { n: image.epoch })
-  if (image.sample_id != null) return `Step ${image.step} · Sample ${image.sample_id}`
+  if (image.sample_id != null && image.step != null) return `Step ${image.step} · Sample ${image.sample_id}`
   if (image.step != null) return t("tasks.detail.stepLabel", { n: image.step })
-  return ""
+  return new Date(image.mtime * 1000).toLocaleTimeString()
 }
 const hasLoss = computed(() => Object.values(metrics.value).some((points) => points.length > 0))
 const lossSeries = computed(() => {
@@ -48,10 +88,10 @@ const lossSeries = computed(() => {
   const average = metrics.value["loss/average"]
   const current = metrics.value["loss/current"]
   if (average?.length) series.push({ name: "loss/average", color: "#2563eb", points: average })
-  if (current?.length) series.push({ name: "loss/current", color: "#d97706", points: current })
+  if (current?.length) series.push({ name: "loss/current", color: "var(--accent)", points: current })
   if (!series.length) {
     for (const [name, points] of Object.entries(metrics.value)) {
-      if (points.length) series.push({ name, color: series.length ? "#d97706" : "#2563eb", points })
+      if (points.length) series.push({ name, color: series.length ? "var(--accent)" : "#2563eb", points })
     }
   }
   return series
@@ -63,28 +103,19 @@ async function loadInsights(taskId: string) {
   insightController?.abort()
   const controller = new AbortController()
   insightController = controller
-  try {
-    const [previewsData, data] = await Promise.all([tasksApi.previews(taskId, controller.signal), tasksApi.metrics(taskId, controller.signal)])
-    if (controller.signal.aborted || taskId !== selected.value?.id) return
-    previewEnabled.value = previewsData.preview_enabled !== false
-    const images = previewsData.images
-    if (images.length > 0) {
-      const nextPreviewSig = images.map((image) => `${image.name}:${image.mtime}`).join("|")
-      if (nextPreviewSig !== previewSig) {
-        previewSig = nextPreviewSig
-        previews.value = images
-      }
-    }
-    const tags = data.tags
-    if (Object.values(tags).some((points) => points.length > 0)) {
-      const nextMetricsSig = Object.entries(tags).map(([tag, points]) => `${tag}:${points.length}:${points[points.length - 1]?.step ?? 0}`).join("|")
-      if (nextMetricsSig !== metricsSig) {
-        metricsSig = nextMetricsSig
-        metrics.value = tags
-      }
-    }
-    if (data.progress && Object.keys(data.progress).length > 0) progress.value = data.progress
-  } catch {}
+  const current = () => !controller.signal.aborted && taskId === selected.value?.id
+  await Promise.allSettled([
+    tasksApi.previews(taskId, controller.signal).then(data => {
+      if (!current()) return
+      previewEnabled.value = data.preview_enabled !== false
+      previews.value = data.images ?? []
+    }),
+    tasksApi.metrics(taskId, controller.signal).then(data => {
+      if (!current()) return
+      metrics.value = data.tags ?? {}
+      progress.value = data.progress ?? {}
+    }),
+  ])
 }
 
 const statusLabels = computed<Record<TaskStatus, string>>(() => ({
@@ -106,7 +137,7 @@ function statusLabel(task: TrainingTask): string {
   return statusLabels.value[task.status] || task.status
 }
 
-const activeTab = ref<"running" | "recent">("running")
+const activeTab = ref<"recent" | "history">("recent")
 const selectedId = ref("")
 
 interface TaskStage {
@@ -205,11 +236,15 @@ const runningList = computed(() =>
       return groupCreatedAt(a) - groupCreatedAt(b)
     }),
 )
-const HISTORY_LIMIT = 5
-const recentList = computed(() =>
+function groupEndedAt(group: TaskGroup): number {
+  return Math.max(...group.tasks.map(task => Number(task.metadata.finished_at) || Number(task.metadata.created_at) || 0))
+}
+
+const RECENT_LIMIT = 5
+const historyList = computed(() =>
   allGroups.value
     .filter((group) => !group.tasks.some(isActiveTask))
-    .sort((a, b) => groupCreatedAt(b) - groupCreatedAt(a)),
+    .sort((a, b) => groupEndedAt(b) - groupEndedAt(a)),
 )
 
 const filterDay = ref("")
@@ -224,10 +259,9 @@ function localDayKey(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
-function taskDayKey(task: TrainingTask): string {
-  const created = Number(task.metadata.created_at) || 0
-  if (!created) return ""
-  return localDayKey(new Date(created * 1000))
+function taskDayKey(group: TaskGroup): string {
+  const ended = groupEndedAt(group)
+  return ended ? localDayKey(new Date(ended * 1000)) : ""
 }
 
 function taskModelFilterValue(task: TrainingTask): string {
@@ -253,8 +287,8 @@ function formatDayLabel(day: string): string {
 
 const historyDayOptions = computed(() => {
   const counts = new Map<string, number>()
-  for (const group of recentList.value) {
-    const day = taskDayKey(group.representative)
+  for (const group of historyList.value) {
+    const day = taskDayKey(group)
     if (!day) continue
     counts.set(day, (counts.get(day) || 0) + 1)
   }
@@ -265,7 +299,7 @@ const historyDayOptions = computed(() => {
 
 const historyModelOptions = computed(() => {
   const counts = new Map<string, number>()
-  for (const group of recentList.value) {
+  for (const group of historyList.value) {
     const model = taskModelFilterValue(group.representative)
     counts.set(model, (counts.get(model) || 0) + 1)
   }
@@ -275,27 +309,33 @@ const historyModelOptions = computed(() => {
 })
 
 function groupMatchesHistoryFilters(group: TaskGroup): boolean {
-  if (filterDay.value && taskDayKey(group.representative) !== filterDay.value) return false
+  if (filterDay.value && taskDayKey(group) !== filterDay.value) return false
   if (filterModel.value && taskModelFilterValue(group.representative) !== filterModel.value) return false
   return true
 }
 
-const filteredHistory = computed(() => recentList.value.filter(groupMatchesHistoryFilters))
+function matchesSearch(group: TaskGroup) {
+  const query = search.value.trim().toLowerCase()
+  return !query || [taskName(group.representative), group.key, group.representative.id, taskModelFilterValue(group.representative)]
+    .some((value) => value.toLowerCase().includes(query))
+}
+const recentList = computed(() => [...runningList.value, ...historyList.value.slice(0, RECENT_LIMIT)])
 const visibleList = computed(() => {
-  if (activeTab.value === "running") return runningList.value
-  return filteredHistory.value.slice(0, HISTORY_LIMIT)
+  const list = activeTab.value === "recent" ? recentList.value : historyList.value.filter(groupMatchesHistoryFilters)
+  return list.filter(matchesSearch)
 })
-const historyTruncated = computed(() => (
-  activeTab.value === "recent" && filteredHistory.value.length > HISTORY_LIMIT
-))
 
 watch(activeTab, (tab) => {
-  if (tab === "running") {
+  if (tab === "recent") {
     filterDay.value = ""
     filterModel.value = ""
   }
 })
 const selected = computed(() => allGroups.value.find((group) => group.key === selectedId.value)?.representative)
+const chartOpen = ref<boolean>()
+const showCurve = computed(() => chartOpen.value ?? !shownImages.value.length)
+const training = computed(() => trainingProgress(selected.value?.status ?? "CREATED", progress.value,
+  selected.value?.metadata.total_steps, lastLoss.value?.step))
 const selectedIsMaintenance = computed(() => (selected.value ? isMaintenanceTask(selected.value) : false))
 
 
@@ -316,8 +356,14 @@ function taskName(task: TrainingTask) {
   return String(task.metadata.output_name || task.metadata.trainer_file || task.metadata.backend || t("tasks.defaultName"))
 }
 
-/** Short group id for the list row; full id stays in the detail panel. */
-function groupShortId(group: TaskGroup): string {
+function rowTime(group: TaskGroup) {
+  const timestamp = group.tasks.some(isActiveTask) ? groupCreatedAt(group) : groupEndedAt(group)
+  if (timestamp) {
+    const date = new Date(timestamp * 1000)
+    return localDayKey(date) === localDayKey(new Date(now.value))
+      ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+      : date.toLocaleDateString([], { month: "short", day: "numeric" })
+  }
   return group.key.length > 12 ? `${group.key.slice(0, 8)}…` : group.key
 }
 
@@ -354,6 +400,10 @@ function metaString(task: TrainingTask, key: string): string {
   return typeof value === "string" && value ? value : ""
 }
 
+const outOfMemory = computed(() => selected.value?.status === "FAILED" &&
+  [selectedError.value, ...selectedErrorLines.value].some(line =>
+    /cuda(?: error:)? out of memory|cuda\.outofmemoryerror|hip out of memory|显存不足/i.test(line)))
+
 const now = ref(Date.now())
 const selectedCreatedAt = computed(() => {
   const value = selected.value?.metadata.created_at
@@ -367,8 +417,8 @@ function formatTimestamp(ts: number): string {
   return new Date(ts * 1000).toLocaleString()
 }
 const elapsedLabel = computed(() => {
-  const created = selectedCreatedAt.value
-  if (!created) return ""
+  const created = Number(selected.value?.metadata.started_at) || selectedCreatedAt.value
+  if (!created || (selected.value && isTerminal(selected.value) && !selectedFinishedAt.value)) return ""
   const end = selectedFinishedAt.value ? selectedFinishedAt.value * 1000 : now.value
   const seconds = Math.max(0, Math.floor((end - created * 1000) / 1000))
   const hours = Math.floor(seconds / 3600)
@@ -388,12 +438,14 @@ watch(visibleList, (list) => {
 }, { immediate: true })
 
 watch(() => selected.value?.id, (id) => {
+  chartOpen.value = undefined
+  detailsOpen.value = false
+  showAllImages.value = false
+  lightboxImage.value = null
   previews.value = []
   metrics.value = {}
   progress.value = {}
   previewEnabled.value = true
-  previewSig = ""
-  metricsSig = ""
   if (id && insightsEligible(selected.value)) loadInsights(id)
 })
 
@@ -777,6 +829,8 @@ async function retry(task: TrainingTask) {
 }
 
 onMounted(async () => {
+  window.addEventListener("storage", onPreviewPrivacy)
+  document.addEventListener("click", dismissMenu)
   await store.refresh()
   try {
     const data = await tasksApi.getAutoRetry()
@@ -789,11 +843,13 @@ onMounted(async () => {
     store.refresh({ silent: true })
     insightTick += 1
     const task = selected.value
-    if (task && task.status === "RUNNING" && insightsEligible(task) && insightTick % 4 === 0) loadInsights(task.id)
+    if (task && task.status === "RUNNING" && insightsEligible(task) && insightTick % 2 === 0) loadInsights(task.id)
   }, 2000)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener("storage", onPreviewPrivacy)
+  document.removeEventListener("click", dismissMenu)
   window.clearInterval(timer)
   insightController?.abort()
 })
@@ -801,27 +857,58 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="tasks-board">
-    <header class="tasks-board-header">
-      <h1>{{ t("tasks.title") }}</h1>
-      <SystemResourcesBar />
-      <button class="ghost-button" :disabled="loading" @click="store.refresh()"><el-icon><Refresh /></el-icon>{{ t("tasks.refresh") }}</button>
-    </header>
-
     <div v-if="error" class="task-error"><strong>{{ t("tasks.loadError") }}</strong><span>{{ error }}</span><button @click="store.refresh()">{{ t("tasks.retry") }}</button></div>
     <div v-else-if="loading && !tasks.length" class="task-empty">{{ t("tasks.loading") }}</div>
     <div v-else-if="!tasks.length" class="task-empty">
+      <button class="ghost-button" :disabled="loading" @click="store.refresh()">{{ t("tasks.refresh") }}</button>
       <strong>{{ t("tasks.emptyTitle") }}</strong>
       <span>{{ t("tasks.emptyDesc") }}</span>
       <button type="button" class="ghost-button" data-testid="tasks-load-archive" @click="openArchiveDialog()">{{ t("tasks.archives.loadButton") }}</button>
+      <SystemResourcesBar />
     </div>
 
     <div v-else class="tasks-columns">
       <aside class="tasks-list-panel">
+        <header class="tasks-board-header">
+          <h1>{{ t("tasks.title") }}</h1>
+          <button :aria-label="t('tasks.search')" :title="t('tasks.search')" :aria-expanded="filtersOpen" :class="{ active: search || filterModel || filterDay }" @click="filtersOpen = !filtersOpen"><el-icon><Search /></el-icon></button>
+          <button :aria-label="t('tasks.refresh')" :title="t('tasks.refresh')" :disabled="loading" @click="store.refresh()"><el-icon><Refresh /></el-icon></button>
+          <div ref="listTools" class="tasks-list-tools" data-testid="tasks-list-tools" @keydown.esc="moreOpen = false">
+            <button
+              type="button"
+              class="tasks-more-button"
+              :aria-label="t('tasks.moreActions')"
+              :title="t('tasks.moreActions')"
+              data-testid="tasks-more-toggle"
+              :aria-expanded="moreOpen"
+              @click="moreOpen = !moreOpen"
+            >···</button>
+            <div v-if="moreOpen" class="tasks-more-menu" data-testid="tasks-more-menu">
+              <button type="button" class="tasks-more-item" @click="openTrainMonitor">{{ t("tasks.trainMonitor") }}</button>
+              <button type="button" class="tasks-more-item" data-testid="tasks-load-archive" @click="runListTool('archive')">{{ t("tasks.archives.loadButton") }}</button>
+              <button type="button" class="tasks-more-item" data-testid="tasks-batch-enqueue" @click="runListTool('batch')">{{ t("tasks.batchEnqueue.button") }}</button>
+              <button
+                type="button"
+                class="tasks-more-item"
+                data-testid="tasks-auto-retry"
+                :data-armed="autoRetryMax > 0 || undefined"
+                @click="runListTool('autoRetry')"
+              >{{ autoRetryMax > 0 ? t("tasks.autoRetry.menuArmed", { n: autoRetryMax }) : t("tasks.autoRetry.menuOff") }}</button>
+              <button
+                v-if="activeTab === 'history' && historyList.length"
+                type="button"
+                class="tasks-more-item"
+                data-testid="tasks-purge"
+                @click="runListTool('purge')"
+              >{{ t("tasks.purge.button") }}</button>
+            </div>
+          </div>
+        </header>
         <div class="tasks-tabs" role="group" :aria-label="t('tasks.filterAria')">
-          <button :class="{ active: activeTab === 'running' }" @click="activeTab = 'running'">{{ t("tasks.tabs.running") }}<b>{{ runningList.length }}</b></button>
-          <button :class="{ active: activeTab === 'recent' }" @click="activeTab = 'recent'">{{ t("tasks.tabs.recent") }}<b>{{ recentList.length }}</b></button>
+          <button v-for="tab in (['recent', 'history'] as const)" :key="tab" :aria-pressed="activeTab === tab" :class="{ active: activeTab === tab }" @click="activeTab = tab">{{ t(`tasks.tabs.${tab}`) }}</button>
         </div>
-        <div v-if="activeTab === 'recent'" class="tasks-filters" data-testid="tasks-history-filters">
+        <input v-show="filtersOpen || search" v-model="search" class="task-search" type="search" :placeholder="t('tasks.search')" :aria-label="t('tasks.search')">
+        <div v-if="activeTab === 'history'" v-show="filtersOpen || filterDay || filterModel" class="tasks-filters" data-testid="tasks-history-filters">
           <el-select v-model="filterDay" size="small" class="tasks-filter-day" :placeholder="t('tasks.filters.allDays')" clearable>
             <el-option value="" :label="t('tasks.filters.allDays')" />
             <el-option v-for="item in historyDayOptions" :key="item.value" :value="item.value" :label="item.label" />
@@ -831,48 +918,23 @@ onBeforeUnmount(() => {
             <el-option v-for="item in historyModelOptions" :key="item.value" :value="item.value" :label="item.label" />
           </el-select>
         </div>
+        <div class="task-history">
         <p v-if="!visibleList.length" class="tasks-tab-empty">{{ t("tasks.tabEmpty") }}</p>
-        <p v-else-if="historyTruncated" class="tasks-history-cap" data-testid="tasks-history-cap">{{ t("tasks.historyCap", { n: HISTORY_LIMIT }) }}</p>
-        <article v-for="group in visibleList" :key="group.key" class="task-row" :class="{ selected: group.key === selectedId }" :data-status="group.representative.status.toLowerCase()" @click="select(group)">
-          <span class="task-status">{{ statusLabel(group.representative) }}</span>
-          <div class="task-row-main"><h2>{{ taskName(group.representative) }}</h2><code :title="group.key">{{ groupShortId(group) }}</code></div>
+        <article v-for="group in visibleList" :key="group.key" class="task-row" :class="{ selected: group.key === selectedId }" :data-status="group.representative.status.toLowerCase()" role="button" tabindex="0" :aria-pressed="group.key === selectedId" @keydown.enter="select(group)" @keydown.space.prevent="select(group)" @click="select(group)">
+          <span class="task-status" :title="statusLabel(group.representative)" :aria-label="statusLabel(group.representative)" role="img"></span>
+          <h2 :title="taskName(group.representative)">{{ taskName(group.representative) }}</h2>
+          <time :title="group.key">{{ rowTime(group) }}</time>
           <span v-if="group.representative.status === 'QUEUED' && group.representative.queue_position" class="task-queue-pos">{{ t("tasks.queuePosition", { n: group.representative.queue_position }) }}</span>
-          <span v-if="kindLabelKey(group.representative)" class="task-kind">{{ t(kindLabelKey(group.representative)) }}</span>
+
           <div v-if="group.stages.length > 1" class="task-stage-strip">
             <span v-for="stage in group.stages" :key="stage.id" class="task-stage" :data-status="stage.status.toLowerCase()">{{ stageLabelKey(stage.name) ? t(stageLabelKey(stage.name)) : stage.name }}</span>
           </div>
         </article>
-        <div class="tasks-list-tools" data-testid="tasks-list-tools">
-          <button
-            type="button"
-            class="ghost-button tasks-more-button"
-            data-testid="tasks-more-toggle"
-            :aria-expanded="moreOpen"
-            @click="moreOpen = !moreOpen"
-          >{{ t("tasks.moreActions") }}</button>
-          <div v-if="moreOpen" class="tasks-more-menu" data-testid="tasks-more-menu">
-            <button type="button" class="tasks-more-item" @click="openTrainMonitor">{{ t("tasks.trainMonitor") }}</button>
-            <button type="button" class="tasks-more-item" data-testid="tasks-load-archive" @click="runListTool('archive')">{{ t("tasks.archives.loadButton") }}</button>
-            <button type="button" class="tasks-more-item" data-testid="tasks-batch-enqueue" @click="runListTool('batch')">{{ t("tasks.batchEnqueue.button") }}</button>
-            <button
-              type="button"
-              class="tasks-more-item"
-              data-testid="tasks-auto-retry"
-              :data-armed="autoRetryMax > 0 || undefined"
-              @click="runListTool('autoRetry')"
-            >{{ autoRetryMax > 0 ? t("tasks.autoRetry.menuArmed", { n: autoRetryMax }) : t("tasks.autoRetry.menuOff") }}</button>
-            <button
-              v-if="activeTab === 'recent' && recentList.length"
-              type="button"
-              class="tasks-more-item"
-              data-testid="tasks-purge"
-              @click="runListTool('purge')"
-            >{{ t("tasks.purge.button") }}</button>
-          </div>
         </div>
+        <SystemResourcesBar />
       </aside>
 
-      <section v-if="selected" class="task-detail" :data-status="selected.status.toLowerCase()">
+      <section v-if="selected" :key="selected.id" class="task-detail" :data-status="selected.status.toLowerCase()">
         <header class="task-detail-header">
           <div class="task-detail-title"><h2>{{ taskName(selected) }}</h2><span class="task-status">{{ statusLabel(selected) }}</span></div>
           <div class="task-detail-buttons">
@@ -880,16 +942,73 @@ onBeforeUnmount(() => {
             <button v-else-if="isHeld(selected)" class="primary-action" :disabled="actionBusyId === selected.id" @click="resume(selected)">{{ actionBusyId === selected.id ? t("tasks.detail.starting") : t("tasks.detail.resume") }}</button>
             <button v-else-if="selected.status === 'QUEUED'" class="danger-action" :disabled="terminatingId === selected.id" @click="dequeue(selected)">{{ terminatingId === selected.id ? t("tasks.detail.stopping") : t("tasks.detail.dequeue") }}</button>
             <button v-if="selected.status === 'QUEUED'" class="secondary-action" :disabled="actionBusyId === selected.id" @click="moveToFront(selected)">{{ t("tasks.detail.moveToFront") }}</button>
-            <button v-if="isTerminal(selected) && (!selectedIsMaintenance || (selected.metadata.kind === 'dataset_caption' && Number(selected.metadata.caption_failed) > 0))" class="secondary-action" :disabled="actionBusyId === selected.id" @click="retry(selected)">{{ actionBusyId === selected.id ? t("tasks.detail.retrying") : selected.metadata.kind === 'dataset_caption' ? t('tagger.caption.retryFailed') : t("tasks.detail.retry") }}</button>
-            <button v-if="isTerminal(selected)" class="danger-action" :disabled="actionBusyId === selected.id" @click="removeTask(selected)">{{ t("tasks.detail.delete") }}</button>
+            <details ref="actionMenu" class="task-menu" @keydown.esc="actionMenu && (actionMenu.open = false)">
+              <summary :aria-label="t('tasks.moreActions')">···</summary>
+              <div class="task-detail-actions" @click="actionMenu && (actionMenu.open = false)">
+                <button v-if="!selectedIsMaintenance && !previews.length" class="ghost-button" @click="togglePreviews">{{ t(previewsHidden ? "tasks.showPreviews" : "tasks.hidePreviews") }}</button>
+                <button class="ghost-button" @click="detailsOpen = true">{{ t("tasks.details") }}</button>
+                <button v-if="isTerminal(selected) && selected.metadata.backend !== 'moss' && selected.metadata.train_type !== 'moss-image-anima-lora' && (!selectedIsMaintenance || (selected.metadata.kind === 'dataset_caption' && Number(selected.metadata.caption_failed) > 0))" class="ghost-button" :disabled="actionBusyId === selected.id" @click="retry(selected)">{{ actionBusyId === selected.id ? t("tasks.detail.retrying") : selected.metadata.kind === 'dataset_caption' ? t('tagger.caption.retryFailed') : t("tasks.detail.retry") }}</button>
+                <RouterLink v-if="selected.metadata.kind === 'dataset_caption'" class="ghost-button" :to="{ path: '/dataset/tagger', query: { job_id: selected.id } }">{{ t('tasks.detail.captionReport') }}</RouterLink>
+                <a class="ghost-button" :href="`/train-log?task_id=${encodeURIComponent(selected.id)}`" target="_blank" rel="noreferrer">{{ t("tasks.detail.viewLog") }}</a>
+                <RouterLink v-if="selected.status !== 'QUEUED' && !selectedIsMaintenance" class="ghost-button" to="/tensorboard.html?from=tasks">{{ t("tasks.detail.tensorboard") }}</RouterLink>
+                <button v-if="isTerminal(selected) && !selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="importToTraining(selected)">{{ t("tasks.detail.importTrain") }}</button>
+                <button v-if="!selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="exportTaskConfig(selected)">{{ t("tasks.detail.exportConfig") }}</button>
+                <button v-if="!selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="copyTaskConfig(selected)">{{ t("tasks.detail.copyConfig") }}</button>
+                <button v-if="!selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="openSavePreset(selected)">{{ t("tasks.presets.saveButton") }}</button>
+                <button v-if="!selectedIsMaintenance" class="ghost-button" @click="openArchiveDialog(selected)">{{ t("tasks.archives.loadButton") }}</button>
+                <button v-if="isTerminal(selected)" class="danger-action" :disabled="actionBusyId === selected.id" @click="removeTask(selected)">{{ t("tasks.detail.delete") }}</button>
+              </div>
+            </details>
           </div>
         </header>
-        <p v-if="progress.phase === 'sampling'">正在生成预览图片…</p>
-        <div v-if="progress.total_steps" class="task-progress">
-          <div class="task-progress-meta"><span>{{ t("tasks.detail.stepProgress", { step: progress.step, total: progress.total_steps }) }}</span><span v-if="progress.total_epochs">{{ t("tasks.detail.epochProgress", { epoch: progress.epoch, total: progress.total_epochs }) }}</span><b>{{ progress.percent }}%</b></div>
-          <div class="task-progress-track"><i :style="{ width: `${progress.percent}%` }"></i></div>
-        </div>
+        <section v-if="!selectedIsMaintenance && insightsEligible(selected)" class="task-progress">
+          <div class="task-progress-meta">
+            <strong v-if="training.percent != null">{{ training.percent }}%</strong>
+            <span v-if="training.step != null && training.total">{{ t("tasks.detail.stepProgress", { step: training.step, total: training.total }) }}</span>
+            <span v-else-if="training.step != null">{{ t("tasks.detail.stepLabel", { n: training.step }) }}</span>
+            <span v-else-if="selected.status === 'RUNNING'">{{ t("tasks.waitProgress") }}</span>
+            <span v-if="progress.phase === 'sampling'">{{ t("tasks.sampling") }}</span>
+            <span v-if="elapsedLabel" class="task-elapsed">{{ t("tasks.detail.elapsed") }} {{ elapsedLabel }}</span>
+          </div>
+          <progress v-if="training.percent != null" max="100" :value="training.percent" :aria-label="t('tasks.progressLabel')"></progress>
+          <progress v-else-if="selected.status === 'RUNNING'" :aria-label="t('tasks.progressLabel')"></progress>
+        </section>
+        <section v-if="selected.status === 'FAILED' || selectedError" class="task-failure" role="alert">
+          <strong>{{ outOfMemory ? t("tasks.oom") : t("tasks.detail.errorTitle") }}</strong>
+          <p v-if="outOfMemory">{{ t("tasks.oomHint") }}</p>
+          <p v-else-if="selectedError">{{ selectedError }}</p>
+          <details v-if="selectedErrorLines.length">
+            <summary>{{ t("tasks.failureTail") }}</summary>
+            <pre class="log-lines">{{ selectedErrorLines.join("\n") }}</pre>
+          </details>
+        </section>
+        <section v-if="!selectedIsMaintenance && (shownImages.length || (previewEnabled && selected.status === 'RUNNING'))" class="task-gallery">
+          <header><strong>{{ t("tasks.detail.previewTitle") }}</strong>
+            <button v-if="!previewsHidden && previews.length > 5" @click="showAllImages = !showAllImages">{{ showAllImages ? t('tasks.latest') : t('tasks.allImages', { n: previews.length }) }}</button>
+            <button type="button" class="preview-visibility" :aria-expanded="!previewsHidden" @click="togglePreviews">
+              <View v-if="previewsHidden" aria-hidden="true" /><Hide v-else aria-hidden="true" />
+              {{ t(previewsHidden ? "tasks.showPreviews" : "tasks.hidePreviews") }}
+            </button>
+          </header>
+          <div v-if="!previewsHidden && shownImages.length" class="task-samples">
+            <button v-for="image in shownImages" :key="image.name" type="button" :title="image.name" @click="lightboxImage = image">
+              <img :src="image.thumb_url || image.url" :alt="image.name" loading="lazy">
+              <span>{{ imageLabel(image) }}</span>
+            </button>
+          </div>
+          <p v-else-if="!previewsHidden" class="log-hint">{{ t("tasks.detail.previewEmpty") }}</p>
+        </section>
+        <section v-if="!selectedIsMaintenance && hasLoss" class="task-loss-panel">
+          <button type="button" class="curve-toggle" :aria-expanded="showCurve" @click="chartOpen = !showCurve">
+            <ArrowRight aria-hidden="true" />{{ t("tasks.detail.lossTitle") }}
+            <b v-if="lastLoss">{{ lastLoss.value.toPrecision(4) }}</b>
+          </button>
+          <LossChart v-if="showCurve" :series="lossSeries" />
+        </section>
+        <TaskLogPanel :task-id="selected.id" :status="selected.status" :failure-lines="selectedErrorLines" />
+        <el-dialog v-model="detailsOpen" :title="t('tasks.details')" width="min(660px, 92vw)" align-center>
         <dl class="task-meta-grid">
+          <div v-if="progress.total_epochs && progress.epoch != null"><dt>{{ t("tasks.progressLabel") }}</dt><dd>{{ t("tasks.detail.epochProgress", { epoch: progress.epoch, total: progress.total_epochs }) }}</dd></div>
           <div><dt>{{ t("tasks.detail.taskId") }}</dt><dd><code>{{ selected.id }}</code></dd></div>
           <div><dt>{{ t("tasks.detail.config") }}</dt><dd :title="taskDetail(selected)">{{ taskDetail(selected) }}</dd></div>
           <div><dt>{{ t("tasks.detail.returncode") }}</dt><dd>{{ selected.returncode ?? "-" }}</dd></div>
@@ -900,49 +1019,15 @@ onBeforeUnmount(() => {
           <div v-if="selectedCreatedAt"><dt>{{ t("tasks.detail.elapsed") }}</dt><dd>{{ elapsedLabel }}</dd></div>
           <div v-if="metaString(selected, 'output_dir')"><dt>{{ t("tasks.detail.outputDir") }}</dt><dd class="task-output-dir" :title="metaString(selected, 'output_dir')"><span>{{ metaString(selected, "output_dir") }}</span><button type="button" class="copy-button" @click="copyOutputDir(selected)">{{ t("tasks.detail.copyOutputDir") }}</button></dd></div>
         </dl>
-        <section v-if="selectedError" class="task-failure">
-          <header>{{ t("tasks.detail.errorTitle") }}</header>
-          <p class="task-failure-message">{{ selectedError }}</p>
-          <pre v-if="selectedErrorLines.length" class="log-lines">{{ selectedErrorLines.join("\n") }}</pre>
-        </section>
-        <div class="task-detail-actions">
-          <RouterLink v-if="selected.metadata.kind === 'dataset_caption'" class="ghost-button" :to="{ path: '/dataset/tagger', query: { job_id: selected.id } }">{{ t('tasks.detail.captionReport') }}</RouterLink>
-          <a class="ghost-button" :href="`/train-log?task_id=${encodeURIComponent(selected.id)}`" target="_blank" rel="noreferrer">{{ t("tasks.detail.viewLog") }}</a>
-          <RouterLink v-if="selected.status !== 'QUEUED' && !selectedIsMaintenance" class="ghost-button" to="/tensorboard.html?from=tasks">{{ t("tasks.detail.tensorboard") }}</RouterLink>
-          <button v-if="isTerminal(selected) && !selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="importToTraining(selected)">{{ t("tasks.detail.importTrain") }}</button>
-          <button v-if="!selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="exportTaskConfig(selected)">{{ t("tasks.detail.exportConfig") }}</button>
-          <button v-if="!selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="copyTaskConfig(selected)">{{ t("tasks.detail.copyConfig") }}</button>
-          <button v-if="!selectedIsMaintenance" class="ghost-button" :disabled="actionBusyId === selected.id" @click="openSavePreset(selected)">{{ t("tasks.presets.saveButton") }}</button>
-          <button v-if="!selectedIsMaintenance" class="ghost-button" @click="openArchiveDialog(selected)">{{ t("tasks.archives.loadButton") }}</button>
-        </div>
-        <section v-if="!selectedIsMaintenance" class="task-preview-strip task-placeholder" :class="{ 'has-data': previews.length > 0, collapsed: !previewOpen }">
-          <header class="task-panel-header" @click="previewOpen = !previewOpen">
-            <span>{{ t("tasks.detail.previewTitle") }}</span>
-            <button type="button" class="log-toggle" @click.stop="previewOpen = !previewOpen">{{ previewOpen ? t("tasks.log.collapse") : t("tasks.log.expand") }}</button>
-          </header>
-          <template v-if="previewOpen">
-            <div v-if="previews.length" class="preview-scroll"><div v-for="image in previews" :key="image.name" class="preview-item"><button type="button" class="preview-thumb" @click="lightboxImage = image"><img :src="image.thumb_url || image.url" :alt="image.name" loading="lazy"></button><span v-if="imageLabel(image)">{{ imageLabel(image) }}</span></div></div>
-            <p v-else-if="!previewEnabled">{{ t("tasks.detail.previewDisabled") }}</p>
-            <p v-else>{{ t("tasks.detail.previewEmpty") }}</p>
-          </template>
-        </section>
-        <section v-if="!selectedIsMaintenance" class="task-loss-panel task-placeholder" :class="{ 'has-data': hasLoss, collapsed: !lossOpen }">
-          <header class="task-panel-header" @click="lossOpen = !lossOpen">
-            <span>{{ t("tasks.detail.lossTitle") }}</span>
-            <button type="button" class="log-toggle" @click.stop="lossOpen = !lossOpen">{{ lossOpen ? t("tasks.log.collapse") : t("tasks.log.expand") }}</button>
-          </header>
-          <template v-if="lossOpen">
-            <LossChart v-if="hasLoss" :series="lossSeries" />
-            <p v-else>{{ t("tasks.detail.lossEmpty") }}</p>
-          </template>
-        </section>
-        <TaskLogPanel :task-id="selected.id" :status="selected.status" />
+          <p v-if="!selectedIsMaintenance && !previewEnabled && !previews.length" class="log-hint">{{ t("tasks.detail.previewDisabled") }}</p>
+        </el-dialog>
       </section>
       <section v-else class="task-detail task-detail-empty"><p>{{ t("tasks.detail.empty") }}</p></section>
     </div>
 
     <el-dialog :model-value="!!lightboxImage" :title="lightboxImage ? (imageLabel(lightboxImage) || lightboxImage.name) : ''" width="min(1100px, 94vw)" align-center class="preview-lightbox" @update:model-value="lightboxImage = null">
-      <img v-if="lightboxImage" class="lightbox-image" :src="lightboxImage.url" :alt="lightboxImage.name">
+      <button type="button" class="preview-visibility" @click="togglePreviews"><Hide aria-hidden="true" />{{ t("tasks.hidePreviews") }}</button>
+      <img v-if="lightboxImage && !previewsHidden" class="lightbox-image" :src="lightboxImage.url" :alt="lightboxImage.name">
     </el-dialog>
 
     <el-dialog v-model="purgeOpen" :title="t('tasks.purge.title')" align-center class="purge-dialog">

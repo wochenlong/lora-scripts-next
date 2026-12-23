@@ -99,12 +99,6 @@ export const ENGINE_CATALOG: readonly EngineDefinition[] = [
     version: "plugin", updatedAt: "2026-09",
   },
   {
-    id: "moss", kind: "optional", nameKey: "settings.engines.catalog.moss.name",
-    summaryKey: "settings.engines.catalog.moss.summary", sizeHintKey: "settings.engines.catalog.moss.sizeHint",
-    requiresGpu: true, managesRuntime: true, mark: "MO", tags: ["lora", "moss-image", "nvidia"],
-    version: "alpha", updatedAt: "2026-10",
-  },
-  {
     id: "kohaku-moss", kind: "optional", nameKey: "settings.engines.catalog.kohaku-moss.name",
     summaryKey: "settings.engines.catalog.kohaku-moss.summary",
     sizeHintKey: "settings.engines.catalog.kohaku-moss.sizeHint",

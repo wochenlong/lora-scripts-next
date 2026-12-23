@@ -23,9 +23,19 @@
 
 手动指定的下载源优先。早先保存的国内预设如仍使用阿里云 PyTorch 目录，请在下载源设置中重新选择国内预设并保存，或切回自动。引擎 Python、Git 源码、底模和启动器更新不经过此选源器。大包缓存与续传能力取决于 uv 和镜像服务器。手动下载源和自动探测的状态可在安装日志中检查。
 
-## 切换版本
+## 诊断验收
 
-在齿轮设置中选择“切换版本”。自动查询 GitHub Releases（含标明的预览版），列出带兼容桌面包及 SHA-256 摘要的版本。点选列表中的版本后，再点击底部按钮切换或下载并切换。断网可选本地版本。服务占用时等服务退出再启动，可在生效前取消。保留原 NextTrainer.exe 和 NextTrainerData，版本包缓存在 .versions，暂不自动清理。
+编译桌面程序后，在仓库根目录运行 `powershell -NoProfile -STA -ExecutionPolicy Bypass -File launcher-preview/test-diagnostics.ps1`，验证 WPF 诊断预览、敏感字段过滤和磁盘空间不足提示。
+
+## 启动器更新
+
+默认启动时异步检查 GitHub 最新正式版，可在设置中关闭。发布时同时上传同一次构建的 NextTrainer.exe 和 NextTrainer-core.zip，均需 GitHub SHA-256 摘要。用户确认后只下载 EXE，校验大小和摘要，再核对内置 ZIP。只用官方仓库，不读取镜像或离线索引。保留 NextTrainer.exe 原名，等待训练和服务退出后再更新。替换前缓存新旧核心，替换成功保留 NextTrainer.exe.bak。Shift 回退只切换训练器核心。
+
+打包后可运行 `python exercise_launcher.py 旧版NextTrainer.exe`，在临时目录测试拒绝错误摘要、占用回退、更新、重开和核心回退。两次构建的核心摘要须不同。
+
+## 切换训练器版本
+
+在齿轮设置中选择“切换训练器版本”。自动查询 GitHub Releases（含标明的预览版），列出带兼容桌面包及 SHA-256 摘要的版本。点选列表中的版本后，再点击底部按钮切换或下载并切换。断网可选本地版本。服务占用时等服务退出再启动，可在生效前取消。保留原 NextTrainer.exe 和 NextTrainerData，版本包缓存在 .versions，暂不自动清理。
 
 无法进入设置时，按住 Shift 启动并确认回退，或使用 --rollback。中断的切换在下次启动时尝试恢复。只切换程序文件，保留已有配置和训练数据，不撤销数据迁移。保留已记录的本地版本，Shift 快捷回退通常指向上一次使用的版本。若当前版本缓存丢失或校验失败，Shift 回退和 --repair 会改用原始 EXE 的内置核心，保留现有配置。切换时启动器为新版本单独保存一份已校验的恢复副本，需要预留约一个核心 ZIP 的额外空间。回退时仅清理出现在可信旧包中、目标版本不再包含且内容未被修改的文件。若缓存和恢复副本都不可用，或旧版未创建副本，则保留无法确认归属的文件。请保留原始 EXE。
 
@@ -43,7 +53,7 @@
 
 - Windows 便携包包含 Kohya、Musubi、KohakuMossTrainer 的训练源码。去除演示、文档站、测试和媒体。保留许可证、署名及打包工具读取的 README。Musubi 构建时需要 cache/musubi.zip 或可访问 GitHub。Kohaku 的精简源码生成命令为 `python engine_files.py 原始源码.zip ../../vendor/kohaku-moss/source.zip`，更新时同步核对 bundled.py 中的摘要与上游提交。
 - 新安装 Kohaku 使用内置源码。已有 Git 检出保留原流程。可预放 uv 的 Python 发行文件到 NextTrainerData/packages/python/发行日期/文件名，或设置 UV_PYTHON_INSTALL_MIRROR。使用包内 uv python list --only-downloads --show-urls 3.12 核对日期和文件名。训练环境依赖及模型需另备。
-- 将每个正式版本的核心包和可选增量包放在分发根目录下对应的 vX.Y.Z 子目录，执行 `python release_index.py 分发根目录`。将生成的 releases.json 连同子目录分发，用户可在“切换版本 → 离线包”选择该文件。
+- 将每个正式版本的核心包和可选增量包放在分发根目录下对应的 vX.Y.Z 子目录，执行 `python release_index.py 分发根目录`。将生成的 releases.json 连同子目录分发，用户可在“切换训练器版本 → 离线包”选择该文件。
 - 同一结构可托管在自己控制的 HTTPS 站点，启动前设置 NEXT_TRAINER_UPDATE_MIRROR 为该根目录 URL。配置后优先读取该站，访问失败再尝试 GitHub。未配置时使用 GitHub。清单和文件来自同一来源，摘要只验证完整性，务必核对发布者身份，避免使用未知镜像和离线包。
 - 本地回归使用 `python -m unittest test_packages test_versions test_sources`。
 

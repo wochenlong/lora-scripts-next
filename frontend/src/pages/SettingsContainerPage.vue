@@ -1,44 +1,30 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue"
-import { ElMessage } from "element-plus"
+import { computed, ref } from "vue"
 import { useI18n } from "vue-i18n"
-import { storeToRefs } from "pinia"
 import AboutPage from "./AboutPage.vue"
 import AdvancedSettingsPage from "./AdvancedSettingsPage.vue"
 import ApiSettingsPage from "./ApiSettingsPage.vue"
 import ChangelogPage from "./ChangelogPage.vue"
 import EnginesSettingsPage from "./EnginesSettingsPage.vue"
 import UpdateSettingsPage from "./UpdateSettingsPage.vue"
-import { SUPPORTED_LOCALES, UI_CONFIGS_KEY, getStoredLocale, setLocale, type AppLocale } from "../i18n"
+import { SUPPORTED_LOCALES, getStoredLocale, setLocale, type AppLocale } from "../i18n"
 import { getTheme, setTheme, type ThemeName } from "../utils/theme"
 import {
   readPathPickerPreference,
   writePathPickerPreference,
   type PathPickerPreference,
 } from "../utils/pathPickerPreference"
-import { releases } from "../content/releases"
-import { useAppStore } from "../stores/app"
 
 const props = defineProps<{ tab: "ui" | "engines" | "api" | "advanced" | "about" }>()
 const { t } = useI18n()
-const appStore = useAppStore()
-const { version } = storeToRefs(appStore)
-
 const language = ref<AppLocale>(getStoredLocale())
 const theme = ref<ThemeName>(getTheme())
-const latestReleases = computed(() => releases.slice(0, 3))
+const picker = ref(readPathPickerPreference())
 
-function readUiConfigs(): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(UI_CONFIGS_KEY) || "{}")
-    return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {}
-  } catch { return {} }
+function changePicker(value: PathPickerPreference) {
+  writePathPickerPreference(value)
+  picker.value = value
 }
-
-const form = reactive({
-  tensorboard_url: String(readUiConfigs().tensorboard_url ?? ""),
-  path_picker: readPathPickerPreference(),
-})
 
 const tabs = computed(() => [
   { key: "ui", to: "/settings/ui", label: t("settings.nav.ui") },
@@ -58,40 +44,22 @@ function changeTheme(value: ThemeName) {
   setTheme(value)
 }
 
-function save() {
-  const configs = readUiConfigs()
-  configs.tensorboard_url = form.tensorboard_url.trim()
-  localStorage.setItem(UI_CONFIGS_KEY, JSON.stringify(configs))
-  writePathPickerPreference(form.path_picker)
-  ElMessage.success(t("settings.ui.saved"))
-}
-
-function reset() {
-  form.tensorboard_url = ""
-  form.path_picker = "auto"
-  const configs = readUiConfigs()
-  delete configs.tensorboard_url
-  localStorage.setItem(UI_CONFIGS_KEY, JSON.stringify(configs))
-  writePathPickerPreference("auto")
-  ElMessage.success(t("settings.ui.resetDone"))
-}
 </script>
 
 <template>
   <div class="settings-page">
     <header class="settings-page-header">
       <h1>{{ t("settings.title") }}</h1>
-      <p>{{ t("settings.subtitle") }}</p>
     </header>
     <div class="settings-body">
       <nav class="settings-nav" :aria-label="t('settings.navAria')">
-        <RouterLink v-for="item in tabs" :key="item.key" :to="item.to" class="settings-nav-link" :class="{ active: props.tab === item.key }">{{ item.label }}</RouterLink>
+        <RouterLink v-for="item in tabs" :key="item.key" :to="item.to" class="settings-nav-link" :aria-current="props.tab === item.key ? 'page' : undefined" :class="{ active: props.tab === item.key }">{{ item.label }}</RouterLink>
       </nav>
       <main class="settings-content">
         <template v-if="props.tab === 'ui'">
-          <section class="settings-card">
+          <section class="settings-card general-preferences">
             <h2>{{ t("settings.nav.ui") }}</h2>
-            <label>{{ t("settings.ui.language") }}
+            <label class="settings-field">{{ t("settings.ui.language") }}
               <select :value="language" @change="changeLanguage(($event.target as HTMLSelectElement).value as AppLocale)">
                 <option v-for="locale in SUPPORTED_LOCALES" :key="locale.value" :value="locale.value">{{ locale.label }}</option>
               </select>
@@ -105,44 +73,14 @@ function reset() {
             </div>
             <div class="settings-field">
               <span class="settings-field-label">{{ t("settings.ui.pathPicker") }}</span>
-              <div class="segmented picker-switch" role="group" :aria-label="t('settings.ui.pathPicker')">
+              <div class="segmented picker-switch" :title="t('settings.ui.pathPickerHint')" role="group" :aria-label="t('settings.ui.pathPicker')">
                 <button
                   v-for="value in (['auto', 'native', 'web'] as PathPickerPreference[])"
                   :key="value"
                   :data-testid="`path-picker-${value}`"
-                  :class="{ active: form.path_picker === value }"
-                  @click="form.path_picker = value"
+                  :class="{ active: picker === value }"
+                  @click="changePicker(value)"
                 >{{ t(`settings.ui.pathPickerOptions.${value}`) }}</button>
-              </div>
-              <small>{{ t("settings.ui.pathPickerHint") }}</small>
-            </div>
-            <label for="tensorboard-url">{{ t("settings.ui.tensorboardUrl") }}</label>
-            <input id="tensorboard-url" v-model="form.tensorboard_url" :placeholder="t('settings.ui.tensorboardPlaceholder')">
-            <small>{{ t("settings.ui.tensorboardHint") }}</small>
-            <div class="form-actions">
-              <button class="primary-action" data-testid="settings-save" @click="save">{{ t("settings.ui.save") }}</button>
-              <button class="secondary-action" data-testid="settings-reset" @click="reset">{{ t("settings.ui.reset") }}</button>
-            </div>
-          </section>
-          <section class="settings-card">
-            <h2>{{ t("settings.tools.title") }}</h2>
-            <small>{{ t("settings.tools.note") }}</small>
-          </section>
-          <section class="settings-preview">
-            <header>{{ t("settings.preview") }}</header>
-            <div class="settings-preview-grid">
-              <div class="settings-preview-col">
-                <h3>{{ t("settings.nav.about") }}</h3>
-                <p class="settings-about-line"><strong>{{ t("app.brand") }}</strong> <span class="version-badge">{{ version ? `v${version}` : "dev" }}</span></p>
-                <p class="settings-about-desc">{{ t("settings.aboutDesc") }}</p>
-                <RouterLink class="settings-more-link" to="/settings/about">{{ t("settings.nav.about") }} →</RouterLink>
-              </div>
-              <div class="settings-preview-col">
-                <h3>{{ t("settings.nav.changelog") }}</h3>
-                <ul class="settings-release-list">
-                  <li v-for="release in latestReleases" :key="release.version"><time>{{ release.date }}</time><strong>{{ release.version }}</strong><span>{{ release.items[0] }}</span></li>
-                </ul>
-                <RouterLink class="settings-more-link" to="/settings/changelog">{{ t("settings.moreChangelog") }}</RouterLink>
               </div>
             </div>
           </section>
@@ -151,11 +89,27 @@ function reset() {
         <ApiSettingsPage v-else-if="props.tab === 'api'" />
         <AdvancedSettingsPage v-else-if="props.tab === 'advanced'" />
         <template v-else>
-          <AboutPage />
           <UpdateSettingsPage />
-          <ChangelogPage />
+          <details class="settings-fold" :open="$route?.hash === '#release-notes'">
+            <summary>{{ t("settings.nav.changelog") }}</summary>
+            <ChangelogPage />
+          </details>
+          <details class="settings-fold">
+            <summary>{{ t("settings.update.howtoTitle") }}</summary>
+            <p>{{ t("settings.update.desktop") }}</p>
+            <p>{{ t("settings.update.manual") }}</p>
+          </details>
+          <details class="settings-fold" :open="$route?.hash === '#acknowledgements'">
+            <summary>{{ t("about.creditsTitle") }}</summary>
+            <AboutPage />
+          </details>
         </template>
       </main>
     </div>
   </div>
 </template>
+
+<style scoped>
+.settings-content:has(.update-center) { gap: 0; }
+.settings-fold > p { color: var(--text-soft); font-size: 14px; line-height: 1.7; margin: 0 0 14px; }
+</style>

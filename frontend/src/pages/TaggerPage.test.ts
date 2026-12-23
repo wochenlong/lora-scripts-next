@@ -1,3 +1,4 @@
+import { schemasApi } from "../api/schemas"
 // @vitest-environment jsdom
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils"
 import { createPinia } from "pinia"
@@ -60,10 +61,20 @@ vi.mock("../api/tagger", async importOriginal => ({
 }))
 
 let wrapper: VueWrapper | undefined
+async function selectImage(page: VueWrapper, path: string) {
+  vi.mocked(schemasApi.uploadPreviewImage).mockResolvedValue({ path })
+  const input = page.get(".trial-drop input")
+  Object.defineProperty(input.element, "files", { value: [new File(["png"], "test.png", { type: "image/png" })], configurable: true })
+  await input.trigger("change")
+}
+
 beforeEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
   vi.clearAllMocks()
+  vi.spyOn(schemasApi, "uploadPreviewImage")
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test")
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
 })
 afterEach(() => {
   wrapper?.unmount()
@@ -82,7 +93,7 @@ async function openCaptionSettings(page: VueWrapper) {
   await flushPromises()
   await page.get(".tagger-choice-row .tagger-segments").findAll("button")[1].trigger("click")
   await page.get('[data-testid="parameter-toggle"]').trigger("click")
-  await page.get('[data-testid="tab-advanced"]').trigger("click")
+  await page.get('[data-testid="prompt-toggle"]').trigger("click")
 }
 const existingPreset: CaptionPromptPreset = {
   id: "preset-existing", kind: "caption_prompt", name: "Existing", template: "Original prompt",
@@ -105,12 +116,14 @@ it("keeps unavailable sources disabled and uses a searchable grouped selector wi
   expect(page.findAllComponents({ name: "ElOptionGroup" })).toHaveLength(2)
   await select.vm.$emit("update:modelValue", "wd-eva02-large-tagger-v3")
   expect(select.props("modelValue")).toBe("wd-eva02-large-tagger-v3")
-  expect((page.get('[data-testid="prefetch-model"]').element as HTMLButtonElement).disabled).toBe(true)
-  await page.get('[data-testid="prefetch-model"]').trigger("click")
+  expect(page.find('[data-testid="prefetch-model"]').exists()).toBe(false)
+  expect(page.get(".tagger-model-state").text()).toBe(i18n.global.t("tagger.workspace.downloaded"))
   expect(taggerApi.prefetch).not.toHaveBeenCalled()
   expect(page.get("#tagger-parameters").isVisible()).toBe(false)
   await page.get('[data-testid="parameter-toggle"]').trigger("click")
   expect(page.get("#tagger-parameters").isVisible()).toBe(true)
+  expect(page.find("#tagger-parameters [role=tablist]").exists()).toBe(false)
+  expect(page.findAll("#tagger-parameters [role=switch]")).toHaveLength(4)
   await page.get('#tagger-parameters input[type="number"]').setValue("0.5")
   await page.get('[data-testid="parameter-close"]').trigger("click")
   await page.get('[data-testid="parameter-toggle"]').trigger("click")
@@ -130,7 +143,7 @@ it.each([false, true])("refreshes downloaded models after prefetch without obser
   await flushPromises()
   expect(taggerApi.prefetch).toHaveBeenCalledWith(modelId)
   expect(success).toHaveBeenCalledWith(i18n.global.t(alreadyDownloaded ? "tagger.msg.alreadyDownloaded" : "tagger.msg.prefetchStarted"))
-  expect((page.get('[data-testid="prefetch-model"]').element as HTMLButtonElement).disabled).toBe(true)
+  expect(page.find('[data-testid="prefetch-model"]').exists()).toBe(false)
   expect(page.get(".tagger-model-state").text()).toBe(i18n.global.t("tagger.workspace.downloaded"))
 })
 
@@ -143,12 +156,13 @@ it("refreshes assets when a fast download completes between status polls", async
   const store = useTaggerStore()
   store.status = { ...store.status, phase: "done", model: modelId, updated_at: 1 }
   await flushPromises()
-  expect((page.get('[data-testid="prefetch-model"]').element as HTMLButtonElement).disabled).toBe(true)
+  expect(page.find('[data-testid="prefetch-model"]').exists()).toBe(false)
 })
 
 it("shares the model-row action position between Tag downloads and Caption LLM management", async () => {
   const page = mountPage()
   await flushPromises()
+  expect(page.find(".tagger-model-state").exists()).toBe(false)
   expect(page.get('.tagger-model-row [data-testid="prefetch-model"]').text()).toBe(i18n.global.t("tagger.prefetch"))
   expect(page.find('.tagger-actions [data-testid="prefetch-model"]').exists()).toBe(false)
   expect(page.find('[data-testid="llm-model-management"]').exists()).toBe(false)
@@ -186,7 +200,6 @@ it("restores caption generation defaults and leaves fallback to the shared confi
   await openCaptionSettings(page)
   expect(page.text()).not.toContain(i18n.global.t("tagger.caption.enableLocalFallback"))
   expect(page.text()).not.toContain(i18n.global.t("tagger.recursive"))
-  await page.get('[data-testid="tab-model"]').trigger("click")
   const parameters = page.findAll('#tagger-parameters input[type="number"]')
   expect((parameters[0].element as HTMLInputElement).value).toBe("1024")
   expect((parameters[1].element as HTMLInputElement).value).toBe("0.7")
@@ -198,10 +211,10 @@ it("restores caption generation defaults and leaves fallback to the shared confi
   expect((parameters[0].element as HTMLInputElement).value).toBe("1024")
   expect((parameters[1].element as HTMLInputElement).value).toBe("0.7")
   expect((parameters[2].element as HTMLInputElement).value).toBe("3")
-  await page.get('[data-testid="tab-advanced"]').trigger("click")
+  await page.get('[data-testid="prompt-toggle"]').trigger("click")
   await page.get(".caption-preset-select").setValue("builtin-caption-zh")
   await page.get('input[placeholder="/data/datasets/images"]').setValue("/data/datasets/images")
-  await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("/data/datasets/images/example.png")
+  await selectImage(page, "/data/datasets/images/example.png")
   await page.get(".tagger-actions button").trigger("click")
   await flushPromises()
   const previewRequest = vi.mocked(taggerApi.captionPreview).mock.calls[0]?.[0]
@@ -218,10 +231,9 @@ it("sends the edited Caption concurrency with both preview and batch requests", 
   const page = mountPage()
   await openCaptionSettings(page)
   await page.get(".caption-preset-select").setValue("builtin-caption-zh")
-  await page.get('[data-testid="tab-model"]').trigger("click")
   await page.get('[data-testid="caption-concurrency"]').setValue("6")
   await page.get('input[placeholder="/data/datasets/images"]').setValue("/data/datasets/images")
-  await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("/data/datasets/images/example.png")
+  await selectImage(page, "/data/datasets/images/example.png")
   await page.get(".tagger-actions button").trigger("click")
   await flushPromises()
   expect(taggerApi.captionPreview).toHaveBeenCalledWith(expect.objectContaining({ concurrency: 6 }))
@@ -235,10 +247,9 @@ it.each(["0", "17", "1.5", ""])("blocks Caption preview and batch for invalid co
   const page = mountPage()
   await openCaptionSettings(page)
   await page.get(".caption-preset-select").setValue("builtin-caption-zh")
-  await page.get('[data-testid="tab-model"]').trigger("click")
   await page.get('[data-testid="caption-concurrency"]').setValue(concurrency)
   await page.get('input[placeholder="/data/datasets/images"]').setValue("/data/datasets/images")
-  await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("/data/datasets/images/example.png")
+  await selectImage(page, "/data/datasets/images/example.png")
   await page.get(".tagger-actions button").trigger("click")
   await page.get(".tagger-start").trigger("click")
   await flushPromises()
@@ -341,12 +352,12 @@ it("preserves the selected preset and editor when an update fails", async () => 
 it("keeps dev task presets and manual model choice inside Tag mode", async () => {
   const page = mountPage()
   await flushPromises()
-  expect(page.get('[data-testid="tagger-task-hint"]').text()).toContain("一般用途")
+  expect(page.get('[data-testid="tagger-task-general"]').attributes("title")).toContain("一般用途")
   expect(page.findComponent({ name: "ElSelect" }).props("modelValue")).toBe("wd14-convnextv2-v2")
   await page.get('[data-testid="tagger-task-character"]').trigger("click")
   expect(page.findComponent({ name: "ElSelect" }).props("modelValue")).toBe("wd-swinv2-v3")
   await page.findComponent({ name: "ElSelect" }).vm.$emit("update:modelValue", "wd-eva02-large-tagger-v3")
-  expect(page.get(".tagger-model-hint").text()).toContain("已手动更换模型")
+  expect(page.get(".tagger-model-field").attributes("title")).toContain("已手动更换模型")
   await page.get('[data-testid="parameter-toggle"]').trigger("click")
   await page.get(".tagger-restore").trigger("click")
   expect(page.findComponent({ name: "ElSelect" }).props("modelValue")).toBe("wd-swinv2-v3")

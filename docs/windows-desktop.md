@@ -1,24 +1,24 @@
-# Windows 桌面启动器（dev 预览）
+# Windows 桌面启动器（v3.5.0）
 
 [中文首页](../README-zh.md) · [更新日志](../CHANGELOG.md) · [构建说明](../launcher-preview/portable/README.md)
 
 ## 从哪里下载
 
-[PR #527](https://github.com/wochenlong/lora-scripts-next/pull/527) 已合入 dev。[下载 v3.4.0 预览版（Windows x64）](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe) · [版本说明和校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.4.0)。请将独立 EXE 放入新目录，勿覆盖整合包或旧预览版。开发者可以[从源码构建桌面版](../launcher-preview/portable/README.md)。
+[下载 v3.5.0 正式版（Windows x64）](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [版本说明和校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0)。请将独立 EXE 放入新目录，勿覆盖整合包或旧预览版。开发者可以[从源码构建桌面版](../launcher-preview/portable/README.md)。
 
 两个启动程序都可能叫 `NextTrainer.exe`，请分目录使用。
 
 | 版本 | 如何识别 | 如何更新 |
 | --- | --- | --- |
 | 传统整合包启动器 | 与 `启动.bat` 放在一起，打开浏览器 | 整合包更新脚本 |
-| WPF 独立预览版 | 播放键启动，在当前窗口打开工作区，同级生成 `NextTrainerData` | 齿轮 → 切换版本 |
+| WPF 独立桌面版 | 播放键启动，在当前窗口打开工作区，同级生成 `NextTrainerData` | 齿轮 → 启动器更新 |
 
 ## 从旧整合包切换（更新脚本 v9）
 
 适用于 Windows x64、NTFS、带 python_embeded 和 Next-Trainer/scripts/portable/launch_portable.bat 的旧整合包。请先结束训练并关闭旧工作区。
 
 1. 双击「检查更新.bat」或运行 Update-Next-Trainer.bat。Git 版在快进成功后提供桌面选项。非 Git 版也可运行 Update-Next-Trainer-Release.bat。v7 旧包首次刷新到 v9 时会自动补齐迁移程序。不要覆盖根目录的 NextTrainer.exe。
-2. 同意后下载约 86 MB 的官方 v3.4.0 未签名预览版，校验通过后独立安装到 NextTrainer-Desktop。选择否可继续旧更新流程。
+2. 同意后下载约 86 MB 的官方 v3.5.0 未签名桌面版，校验通过后独立安装到 NextTrainer-Desktop。选择否可继续旧更新流程。
 3. 在新窗口点击播放，核对数据集、模型和训练预设。工作区加载后会再次询问，选择是才切换默认入口。启动器等待最多三分钟；超时后旧入口仍有效，可再次运行更新脚本。
 4. 后续从原来转发到 launch_portable.bat 的入口启动。不需要保留两个运行中的工作区。要回退，先关闭桌面版，再运行 NextTrainer-Desktop\Use-Legacy.bat，重新打开原入口。回退不会撤销已经保存的数据更改。
 
@@ -32,7 +32,7 @@
 
 ## 第一次使用
 
-1. 准备 Windows x64、.NET Framework 4.8 和 WebView2 Evergreen Runtime。将独立版 EXE 放到可写的空目录，例如 `D:\NextTrainer`。预览构建尚未签名。
+1. 准备 Windows x64、.NET Framework 4.8 和 WebView2 Evergreen Runtime。将独立版 EXE 放到可写的空目录，例如 `D:\NextTrainer`。当前构建尚未签名。
 2. 点击播放键。新手引导会根据用途和模型推荐引擎。熟悉参数的用户可以选择自由模式。以后可在齿轮 → 启动模式中重新选择。
 3. 确认安装后可以留在引导页，也可以去首页，在「任务」中查看安装日志。后台安装会记住本次选择，下次进入训练页时应用。等待「训练环境准备就绪」后，选择模型文件和数据集。
 
@@ -44,9 +44,20 @@
 
 本地验收构建约 86 MB，包含核心 Python 环境和上述三个引擎的训练源码。首次安装训练环境仍可能下载数 GB 的 PyTorch、CUDA 相关依赖和独立 Python。模型权重需另行准备。打标、图表和魔搭扩展可在设置中按需安装。
 
+## 关于与反馈
+
+在齿轮 → 关于与反馈中查看版本和诊断预览。导出诊断只保存预览内容，包括系统、运行时、安装盘可用空间和 desktop.log 最后 64 KiB 中已知事件的次数。不会附加原始日志。更新日志和问题反馈在浏览器中打开，报告需自行决定是否分享。
+
+## 磁盘空间检查
+
+首次解压、下载更新和安装扩展前会检查安装盘。Kohya、KohakuMossTrainer 和 Musubi 新装默认至少预留 4 GiB，复用现有环境时至少预留 512 MiB。实际 Torch 版本、下载缓存和临时文件可能需要更多空间。
+
+KohakuMossTrainer 在线缓存按图片数和目标面积估算，空间偏低时提示，低于 128 MiB 时停止并提示更换缓存目录。离线缓存仍检查文件和构建参数。文件系统无法报告可用空间时跳过空间检查。
+
 ## 更新、回退与修复
 
-- **正常切换**　打开齿轮 → 切换版本，选中版本后确认。已有本地版本可离线切换。在线列表只展示提供兼容核心包及校验摘要的版本，GitHub 预发布条目标为「预览版」。列表为空时仍可使用当前版本。
+- **启动器更新**　默认启动时向 GitHub 查询正式版。打开齿轮 → 启动器更新，可关闭检查、查看发布说明或确认下载并重启。更新会同时替换启动器和训练器，请保留 NextTrainer.exe 原名，先结束训练并等待后台服务退出。旧 EXE 备份为 NextTrainer.exe.bak，Shift 只回退训练器。
+- **只切换训练器**　打开齿轮 → 切换训练器版本，选中版本后确认。已有本地版本可离线切换。在线列表只展示提供兼容核心包及校验摘要的版本，GitHub 预发布条目标为「预览版」。列表为空时仍可使用当前版本。
 - **网络受限**　扩展安装支持缓存和断点续传。GitHub 不可达时，可从可信发布方取得离线包，保持目录结构，点击「离线包」选择 `releases.json`。镜像地址与缓存目录见[弱网和离线分发](../launcher-preview/portable/README.md#弱网和离线分发)。目前没有随包预设的官方国内更新站。
 - **新版打不开**　按住 Shift 启动原来的 EXE，确认回退。当前版本缓存损坏时可恢复 EXE 内置版本。请保留 EXE 及其同级数据目录。核心更新不会替换外层启动程序。
 - **依赖缺失**　关闭工作区，等后台任务结束，再从齿轮选择「修复环境」。该功能检查核心文件和已启用的扩展。独立训练引擎需进入工作区的「设置 → 训练引擎」维护。

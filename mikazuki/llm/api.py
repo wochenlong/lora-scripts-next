@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from .config import LLMContractError, validate_caption_translation_settings
 from .contracts import LLMConfigConflict
+from .http import provider_models
 from .runtime import llm_service, get_local_vision_service, caption_cache
 
 
@@ -103,6 +104,17 @@ async def tagger_models():
     return _success({"models": model_catalog(_configuration(), get_local_vision_service().status())})
 
 
+@router.post("/llm/provider-models")
+async def list_provider_models(payload: dict):
+    provider, key = payload.get("provider"), payload.get("api_key", "")
+    if not isinstance(provider, str) or not isinstance(key, str):
+        return _success({"models": []})
+    endpoint = payload.get("endpoint", "")
+    if not isinstance(endpoint, str):
+        return _success({"models": []})
+    return _success({"models": await provider_models(provider, key.strip(), endpoint)})
+
+
 @router.get("/llm/config")
 async def get_llm_config():
     return _success(_configuration())
@@ -142,7 +154,45 @@ async def save_caption_translation_settings(payload: Any = Body(...)):
 @router.get("/llm/local-vision/manifest")
 async def local_vision_manifest():
     from .model_manifest import manifest
-    return _success(manifest())
+    return _success(manifest(get_local_vision_service().model))
+
+
+class ModelSelection(BaseModel):
+    expected_id: str
+    model_id: str = ""
+    repository: str = ""
+    revision: str = ""
+    weights: str = ""
+    projector: str = ""
+
+
+@router.get("/llm/local-vision/catalog")
+async def discover_gguf(repository: str):
+    from .gguf_catalog import discover
+    try:
+        return _success(await discover(repository.strip()))
+    except ValueError:
+        raise HTTPException(400, "无法读取仓库或没有可用的单文件 GGUF，请检查仓库名和网络")
+
+
+@router.post("/llm/local-vision/select")
+async def select_local_model(req: ModelSelection):
+    from .gguf_catalog import discover, select_files
+    from .http import LLMRequestError
+    service = get_local_vision_service()
+    try:
+        if req.repository:
+            catalog = await discover(req.repository.strip())
+            model = select_files(catalog, req.revision, req.weights, req.projector)
+        else:
+            model = service.models[req.model_id]
+        return _success(await service.select_model(model, req.expected_id))
+    except LLMRequestError as exc:
+        raise HTTPException(409, str(exc))
+    except (ValueError, KeyError):
+        raise HTTPException(400, "模型或仓库版本无效，请重新选择")
+    except (RuntimeError, OSError):
+        raise HTTPException(409, "无法写入本地模型目录，请检查目录和权限")
 
 
 @router.put("/llm/config")

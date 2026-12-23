@@ -36,7 +36,7 @@ const submitting = ref(false)
 const historyOpen = ref(false)
 const tasksStore = useTasksStore()
 const currentRunning = computed(() => tasksStore.runningTasks.filter(task => !isMaintenanceTask(task)).at(-1))
-const canSubmit = computed(() => Boolean(schema.value) && !submitting.value && !tasksStore.terminatingId && !diagnostics.value.errors.length)
+const canSubmit = computed(() => props.schemaName !== "moss-image-anima-lora" && Boolean(schema.value) && !submitting.value && !tasksStore.terminatingId && !diagnostics.value.errors.length)
 let tasksTimer: number | undefined
 let loadGeneration = 0
 let disposed = false
@@ -330,7 +330,7 @@ async function exportConfig() {
 }
 
 async function submit() {
-  if (!validate() || submitting.value) return
+  if (props.schemaName === "moss-image-anima-lora" || !validate() || submitting.value) return
   try {
     await ElMessageBox.confirm(t("training.submitConfirm.message"), t("training.submitConfirm.title"), { confirmButtonText: t("training.submitConfirm.confirm"), cancelButtonText: t("training.submitConfirm.cancel"), type: "warning" })
     submitting.value = true
@@ -346,11 +346,6 @@ async function submit() {
     }
     if (isAiToolkitSchema(props.schemaName)) {
       const preflight = await trainingApi.aiToolkitPreflight(output.value)
-      if (!preflight.ok) throw new Error(preflight.errors?.join("\n") || t("training.submitConfirm.preflightFail"))
-      preflight.warnings?.forEach((warning) => ElMessage.warning(warning))
-    }
-    if (props.schemaName === "moss-image-anima-lora") {
-      const preflight = await trainingApi.mossPreflight(output.value)
       if (!preflight.ok) throw new Error(preflight.errors?.join("\n") || t("training.submitConfirm.preflightFail"))
       preflight.warnings?.forEach((warning) => ElMessage.warning(warning))
     }

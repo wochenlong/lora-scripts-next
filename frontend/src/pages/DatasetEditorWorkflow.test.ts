@@ -181,6 +181,8 @@ it("preserves another image's draft when the save returns after switching images
   finish({ image: "a.png", caption: "A submitted", caption_exists: true, caption_format: "tag", tags: ["A submitted"] })
   await flushPromises()
   expect(state.getDraft("/A", "b.png")).toBe("B draft")
+  expect(wrapper.findAll(".gallery-excerpt")[1].text()).toBe("B draft")
+  expect(wrapper.findAll(".gallery-filename")[1].classes()).toContain("modified")
   expect((wrapper.get(".caption-editor textarea").element as HTMLTextAreaElement).value).toBe("B draft")
 })
 

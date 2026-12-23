@@ -34,7 +34,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/settings/advanced", component: SettingsContainerPage, props: { tab: "advanced" }, meta: { titleKey: "settings.title" } },
   // Update and changelog now live inside the About tab.
   { path: "/settings/update", redirect: "/settings/about" },
-  { path: "/settings/changelog", redirect: "/settings/about" },
+  { path: "/settings/changelog", redirect: "/settings/about#release-notes" },
   { path: "/settings/plugins", redirect: "/settings/advanced" },
   {
     path: "/settings/plugins/:pluginId",

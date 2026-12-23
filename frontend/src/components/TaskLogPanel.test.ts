@@ -61,4 +61,43 @@ describe("TaskLogPanel", () => {
     expect(wrapper.find(".log-hint").text()).toContain("当前服务会话")
     expect(wrapper.find(".log-alert").exists()).toBe(false)
   })
+
+  it("shows the tail in overview and searches the full log without case sensitivity", async () => {
+    const lines = ["old", "step 1", "step 2", "step 3", "warning", "ERROR: sample"]
+    logTail.mockResolvedValue({ task_id: "task-1", lines, total: 6, done: true })
+    const wrapper = mountPanel("FINISHED")
+    try {
+      await wrapper.setProps({ compact: true })
+      await flushPromises()
+      expect(wrapper.get(".log-tail").text()).not.toContain("old")
+      await wrapper.get(".log-header").trigger("click")
+      await flushPromises()
+      await wrapper.get("input").setValue("error")
+      expect(wrapper.get(".log-lines").text()).toBe("ERROR: sample")
+    } finally { wrapper.unmount() }
+  })
+
+  it("exports retained lines directly from the collapsed panel", async () => {
+    const lines = Array.from({ length: 300 }, (_, index) => String(index))
+    logTail.mockImplementation(async (_, limit) => ({
+      task_id: "task-1", lines: lines.slice(-Number(limit)), total: lines.length, done: true,
+    }))
+    const create = vi.fn(() => "blob:test")
+    vi.stubGlobal("URL", { createObjectURL: create, revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+    const wrapper = mountPanel("FINISHED")
+    try {
+      await flushPromises()
+      await wrapper.get(".log-export").trigger("click")
+      await flushPromises()
+      expect(wrapper.find(".log-body").exists()).toBe(false)
+      expect(logTail).toHaveBeenLastCalledWith("task-1", 15000)
+      expect(click).toHaveBeenCalledOnce()
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ size: new Blob(["\uFEFF", lines.join("\r\n"), "\r\n"]).size }))
+    } finally {
+      wrapper.unmount()
+      click.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
 })

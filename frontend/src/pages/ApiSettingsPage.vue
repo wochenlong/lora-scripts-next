@@ -41,8 +41,7 @@ onMounted(() => { void loadCacheCount() })
 <template>
   <section class="settings-card">
     <h2>{{ t("settings.api.title") }}</h2>
-    <small>{{ t("settings.api.hint") }}</small>
-    <LlmSettingsDialog :model-value="true" embedded @saved="applyCachePolicy" />
+    <LlmSettingsDialog :model-value="true" embedded @saved="applyCachePolicy">
     <details class="llm-advanced-settings api-cache-maintenance">
       <summary>{{ t("datasetEditor.caption.translationCache", { n: cacheCount }) }}</summary>
       <div class="caption-translation-cache-row">
@@ -50,5 +49,10 @@ onMounted(() => { void loadCacheCount() })
         <small v-if="error" class="caption-translation-error" role="alert">{{ error }}</small>
       </div>
     </details>
+    </LlmSettingsDialog>
   </section>
 </template>
+
+<style scoped>
+.api-cache-maintenance { margin-top: 16px; }
+</style>

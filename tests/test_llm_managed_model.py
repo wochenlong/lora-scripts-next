@@ -108,3 +108,29 @@ def test_setup_retry_clears_previous_runtime_error_during_download(tmp_path, mon
         assert not service._operation_lock.locked()
 
     asyncio.run(run())
+
+
+def test_user_gguf_selection_isolated_and_persistent(tmp_path):
+    from mikazuki.llm.gguf_catalog import parse_catalog, select_files
+    from mikazuki.llm.http import LLMRequestError
+
+    revision = "a" * 40
+    files = ["model.gguf", "mmproj.gguf", "../unsafe.gguf", "part-01-of-02.gguf"]
+    catalog = parse_catalog("owner/repo", {"sha": revision, "siblings": [
+        {"rfilename": name, "size": 100, "lfs": {"sha256": "b" * 64}} for name in files
+    ]})
+    assert len(catalog["files"]) == 2
+    with pytest.raises(ValueError):
+        select_files(catalog, "c" * 40, files[0], "")
+    model = select_files(catalog, revision, files[0], "")
+    assert "vision" in select_files(catalog, revision, files[0], files[1]).capabilities
+    store = Store(tmp_path / "config.json")
+    service = ManagedModelService(tmp_path, store)
+    initial = service.model.id
+    before = service.root
+    status = asyncio.run(service.select_model(model, initial))
+    assert status["capabilities"] == ["text"]
+    assert service.root != before and service.mmproj_path is None
+    assert ManagedModelService(tmp_path, store).model == model
+    with pytest.raises(LLMRequestError):
+        asyncio.run(service.select_model(model_manifest.DEFAULT, initial))

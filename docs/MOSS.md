@@ -2,25 +2,23 @@
 
 ## 1. 是什么
 
-Next Trainer 提供三条 **MOSS-Image LoRA** 路径：
+Next Trainer 提供两条 **MOSS-Image LoRA** 路径：
 
 - **Kohya（推荐、默认）**：使用内置 `sd-scripts` 的原生 MOSS trainer，功能和维护路径更稳定。
 - **KohakuMossTrainer（可选实验性高性能引擎）**：集成 [KohakuBlueleaf/KohakuMossTrainer](https://github.com/KohakuBlueleaf/KohakuMossTrainer)，支持原生 LyCORIS（LoKr / LoRA 等）、显存计划档位与 Comfy / LyCORIS 双格式导出。
-- **MOSS (anima_lora)**：保留为独立运行时的备选方案（流程：预缓存文本/VAE → 训 DiT LoRA）。
 
 MOSS-Image 是独立模型家族，不能套用 Anima / AI Toolkit 的模型、缓存或配置；各 MOSS 引擎的配置和缓存也不能混用。
-- `MOSS (anima_lora)` 运行环境在 `extensions/moss/`（钉住上游 [`sorryhyun/anima_lora` @ `moss_lora`](https://github.com/sorryhyun/anima_lora/tree/moss_lora)），与 Anima Fast 分离。
-- 上游为 alpha：不保证每张卡的显存上限或成片质量；ComfyUI 侧 LoRA 回载验收可后续补丁。
 
-训练页默认选择：**模型 = MOSS-Image；引擎 = Kohya；目标 = LoRA**。需要其它流程时可手动切换到 **KohakuMossTrainer** 或 **MOSS (anima_lora)**。
+训练页默认选择：**模型 = MOSS-Image；引擎 = Kohya；目标 = LoRA**。需要其它流程时可手动切换到 **KohakuMossTrainer**。
 
 ### KohakuMossTrainer（可选实验性引擎）
 
-在 MOSS-Image 训练页手动选择 **KohakuMossTrainer**。默认仍是 Kohya；已有 MOSS (anima_lora) 路径不变。此引擎复用 Next Trainer 的训练引擎安装门页、下载源设置、任务日志与状态管理，独立安装到 `extensions/kohaku-moss/`，不另建训练核心或修改其它引擎环境。
+在 MOSS-Image 训练页手动选择 **KohakuMossTrainer**。默认仍是 Kohya。此引擎复用 Next Trainer 的训练引擎安装门页、下载源设置、任务日志与状态管理，独立安装到 `extensions/kohaku-moss/`，不另建训练核心或修改其它引擎环境。
 
 - Windows 和 Linux 使用独立 Python 3.12 / venv，显式安装 `lycoris-lora>=4.1.2` 并锁定 `kohakuvault<1.0`；安装不会下载模型。
 - 安装、修复和卸载均从「设置 → 训练引擎」操作；有运行或排队任务时禁止修改该引擎环境。
 - 原生调用为 `kogine run scripts/train/moss.py --config <生成的配置>`，参数由训练表单映射到上游配置。
+- 首次训练请将图像和文本缓存设为 `online`，在本机按需生成。选择 `offline` 时，启动前会检查缓存目录、构建参数和张量记录。此检查不逐条验证样本。添加图片、修改标注或更换编码器后，请先用 `online` 补齐缓存。
 - 停止条件是 `max_train_steps`，`max_train_epochs` 只作备注。支持导出 `comfy`、`lycoris` 或 `both`（双格式 `.safetensors`）。预览、量化、多卡和显存方案仍受上游支持范围限制。
 - `minimal` 档禁用文本编码器 streaming、训练内存计划及数据批次的 pinned memory；Windows 下若本机 MSVC 编译 Triton 内核失败，LyCORIS 适配器会自动探测并降级回退 PyTorch 实现。
 - Comfy 编码器暂存目录为 `.cache/kohaku-moss/comfy-layout/`，与 MOSS (anima_lora) 隔离；旧 `.cache/moss/` 保留给原引擎，不自动删除或迁移。
@@ -119,100 +117,10 @@ PNG / JPEG / WebP + 同名 `.txt`，可含子目录；**无需** Kohya「重复�
 
 ConvRot INT8 可分别用于 DiT（`convrot_int8`）和文本编码器（`convrot_int8_text_encoder`）以降低基础权重显存。无 Triton 时可回退但更慢；`convrot_int8_bwd=int8` 则必须有 Triton/CUDA。MOSS 不支持 `fp8_base`。
 
-### 4.2 MOSS (anima_lora) 备选引擎
+### 4.2 旧版配置与历史任务
 
-#### 安装引擎
+3.5.0 起停止提供独立的 MOSS (anima_lora) 引擎。原有 `moss-image-anima-lora` 配置仍可打开、查看和导出，历史任务保留日志和训练记录。旧任务不能重新排队。请在新训练中选择 Kohya 或 KohakuMossTrainer，按所选引擎重新填写训练参数。旧安装目录和缓存不会自动删除。
 
-1. 「设置 → 训练引擎」安装 **MOSS (anima_lora)**，或在训练页选中 MOSS-Image 后点安装。  
-2. 走统一任务系统与下载源设置；审计通过后显示「就绪」。  
-3. 环境：`extensions/moss/`（`source/`、`.python/`、`.venv/`）。计划依赖 Python 3.13、PyTorch 2.14.1+cu132、Transformers 5.16.1。  
-4. 修复会重建该引擎三目录；卸载删除整个 `extensions/moss/`。运行中或排队的 MOSS 任务会阻止安装/修复/卸载。
+## 5. 使用训练结果
 
-#### 训练页填写顺序（建议）
-
-1. **模型**：`base` / `sft`；`model_input_mode` = 原生或 Comfy。  
-2. **数据集与预缓存**（`src` 已排在分辨率等选项之前）：填数据集目录；`cache_dir` 可留空（自动 `.cache/moss/<摘要>/`）。  
-3. **保存**：`output_dir` / `output_name`。  
-4. **训练与 LoRA**：短训可用 `epochs=0`、`max_steps=50`、`compile=false`。  
-5. **逐轮预览（可选）**：`preview_every_epochs ≥ 1` 时，在 **`preview_prompt` 文本框**直接写提示词（也可用 `preview_prompt_file`；**文本优先**）。预览仍要求 `blocks_to_swap=0`。
-
-#### 提交前检查
-
-- 用界面「校验 / 检查数据」，或 API dry-run（不会真正开训）：
-
-```sh
-curl -X POST http://127.0.0.1:28000/api/engines/moss/dry-run \
-  -H 'Content-Type: application/json' --data-binary @moss-config.json
-```
-
-- 成功时 `training_started=false`；`model_format` 为 `native-diffusers` 或 `comfyui_files`。Comfy-Org DiT 可为 `dit_layout=fused_qkv`。  
-- 只有 `/api/run`（或界面「开始训练」）会入队。首次物化融合 qkv 的 DiT 可能多花几分钟。
-
-#### 配置示例
-
-原生：
-
-```json
-{
-  "model_train_type": "moss-image-anima-lora",
-  "model_input_mode": "native_directory",
-  "model_dir": "sd-models/moss-image",
-  "model": "base",
-  "src": "train/moss-image",
-  "output_dir": "output/moss",
-  "output_name": "my-moss-lora",
-  "run_preprocess": true,
-  "epochs": 0,
-  "max_steps": 50,
-  "compile": false
-}
-```
-
-Comfy（含 Comfy-Org BF16 DiT）：
-
-```json
-{
-  "model_train_type": "moss-image-anima-lora",
-  "model_input_mode": "comfyui_files",
-  "model": "base",
-  "dit_path": "sd-models/moss-image-comfy/diffusion_models/moss_image_base_bf16.safetensors",
-  "text_encoder_path": "sd-models/moss-image-comfy-bf16/text_encoder.safetensors",
-  "vae_path": "sd-models/moss-image-comfy/vae/flux2-vae.safetensors",
-  "tokenizer_path": "sd-models/moss-image-comfy-bf16/tokenizer",
-  "src": "train/moss-image",
-  "output_dir": "output/moss",
-  "output_name": "my-moss-comfy-lora",
-  "run_preprocess": true,
-  "epochs": 0,
-  "max_steps": 50,
-  "compile": false,
-  "preview_every_epochs": 0,
-  "preview_prompt": ""
-}
-```
-
-#### 训练中与产出
-
-- 任务页看 progress / loss。  
-- 默认倾向：8 epochs、rank 16、`lr=1e-4`、warmup 0.05、LoRA BF16、梯度检查点开、`blocks_to_swap=0`、`compile=false`（Windows 拒绝 compile）。**单卡**；无多卡 / repeats。  
-- 缓存：`*.moss_te.safetensors`、`*_宽x高.moss_latent.safetensors`，以及 `.next-moss-cache.json`。改模型/标注/参数时换新 `cache_dir` 或开 `overwrite_cache`。  
-- 输出：`<output_name>.safetensors` + 同名 `.json`；周期保存 `<output_name>_eN.safetensors`。
-
-当前不支持：断点续训、加载已有 LoRA 续训、全量微调、量化模型训练、图像编辑训练。
-
-## 5. 怎么使用
-
-1. 训练结束后，在 `output_dir` 取最终或 `_eN` 的 `.safetensors`。  
-2. 同名 `.json` 是训练报告（步数、峰值显存、loss 历史等），便于对照参数。  
-3. 推理侧：在支持 MOSS-Image 的工作流中加载该 LoRA（例如 ComfyUI 对应节点）。键名与导出格式随上游；若回载异常，先核对是否用了同一套 Base/SFT 变体。  
-4. 不要把 Anima / 其他引擎的缓存或 LoRA 混进 MOSS 流程。
-
-## 附录
-
-### 常用参数
-
-`epochs`、`max_steps`、`rank`、`alpha`、`lr`、`warmup_ratio`、`caption_dropout`、`lora_dtype`、`targets`、`sigma_*`、`max_grad_norm`、`grad_checkpointing`、`blocks_to_swap`、`compile`、`log_every`、`seed`、`preview_every_epochs`、`preview_prompt`、`preview_prompt_file`。
-
-### 钉版上游
-
-[`sorryhyun/anima_lora` @ `moss_lora`](https://github.com/sorryhyun/anima_lora/tree/moss_lora)，提交 [`1df6181fcea45926932fb63d5924f6f3dfd7c7d0`](https://github.com/sorryhyun/anima_lora/commit/1df6181fcea45926932fb63d5924f6f3dfd7c7d0)。接口见该提交的 `library/moss/requests.py`。升级产品分支不会自动替换钉版。
+在输出目录查找生成的 `.safetensors` 文件。KohakuMossTrainer 在运行目录的 `export/` 下分别保存 Comfy 和 LyCORIS 格式。使用与训练一致的 Base 或 SFT 模型，在对应工作流中加载权重。

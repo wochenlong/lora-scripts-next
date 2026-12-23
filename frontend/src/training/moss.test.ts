@@ -167,15 +167,15 @@ describe("MOSS Kohya training schema", () => {
 })
 
 describe("MOSS module and runtime catalog", () => {
-  it("prefers Kohya while retaining the anima_lora engine", () => {
+  it("prefers Kohya and recognizes legacy anima_lora only for imports", () => {
     expect(resolveModule("moss-image", "kohya", "lora")?.schemaName).toBe("moss-image-lora")
-    expect(resolveModule("moss-image", "moss", "lora")?.schemaName).toBe("moss-image-anima-lora")
+    expect(resolveModule("moss-image", "moss", "lora")).toBeUndefined()
     expect(resolveModule("moss-image", "moss", "finetune")).toBeUndefined()
     expect(moduleForTrainType("moss-image-lora")?.engine).toBe("kohya")
     expect(moduleForTrainType("moss-image-anima-lora")?.engine).toBe("moss")
-    for (const model of TRAINING_MODELS) expect(isEngineSupported(model, "moss")).toBe(model === "moss-image")
-    for (const engine of TRAINING_ENGINES) expect(isEngineSupported("moss-image", engine)).toBe(["kohya", "moss", "kohaku-moss"].includes(engine))
+    for (const model of TRAINING_MODELS) expect(isEngineSupported(model, "moss")).toBe(false)
+    for (const engine of TRAINING_ENGINES) expect(isEngineSupported("moss-image", engine)).toBe(["kohya", "kohaku-moss"].includes(engine))
     expect(recommendedEngineFor("moss-image")).toBe("kohya")
-    expect(engineDefinition("moss")).toMatchObject({ kind: "optional", managesRuntime: true, requiresGpu: true })
+    expect(engineDefinition("moss")).toBeUndefined()
   })
 })

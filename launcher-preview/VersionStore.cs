@@ -47,8 +47,42 @@ sealed class VersionStore {
                     writer.WriteLine(id==null?"":id.ToString());
                 writer.Flush();file.Flush(true);
             }
-            if(File.Exists(FileName))File.Replace(tmp,FileName,null);
+            if(File.Exists(FileName))AtomicFile.Replace(tmp,FileName,null);
             else File.Move(tmp,FileName);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
+    }
+}
+
+static class AtomicFile {
+    // An indexer or antivirus scanner may briefly hold a newly unpacked file.
+    // Never delete the destination or retry a partially completed replacement.
+    public static void Replace(string source,string destination,string backup){
+        for(int attempt=0;;attempt++){
+            try{
+                File.Replace(source,destination,backup);
+                return;
+            }catch(IOException ex){
+                int code=ex.HResult & 0xffff;
+                if((code!=32 && code!=33 && code!=1175) || attempt>=6 ||
+                   !File.Exists(source) || !File.Exists(destination))throw;
+                System.Threading.Thread.Sleep(40 << attempt);
+            }
+        }
+    }
+}
+
+static class DiskSpace {
+    public const long MiB=1024L*1024;
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool GetDiskFreeSpaceEx(string directory,out long free,out long total,out long unused);
+    public static long Available(string directory){
+        long free,total,unused;
+        return GetDiskFreeSpaceEx(directory,out free,out total,out unused)?free:-1;
+    }
+    public static string Format(long bytes){return (bytes/(double)MiB).ToString("0")+" MiB";}
+    public static void Require(string directory,long needed){
+        long free=Available(directory);
+        if(free>=0 && free<needed)
+            throw new IOException("安装盘空间不足，预计需要 "+Format(needed)+"，可用 "+Format(free)+"。请清理后重试。");
     }
 }

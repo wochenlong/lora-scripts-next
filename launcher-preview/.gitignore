@@ -6,6 +6,7 @@
 *.exe
 *.ico
 *.png
+!launcher-icon.png
 *.gif
 /Desktop*.cs
 /actions.ps1

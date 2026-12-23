@@ -9,6 +9,7 @@ import uuid
 from dataclasses import asdict
 from pathlib import Path
 
+from mikazuki.engines.disk_space import require_install_space
 from mikazuki.download_sources import DownloadSources, apply_github_prefix
 from mikazuki.tasks import LANE_MAINTENANCE, TaskStatus, tm
 
@@ -50,6 +51,7 @@ def start_install(runtime, sources=None, repair=False):
     sources = sources or DownloadSources()
     with request_lock:
         assert_idle()
+        require_install_space(runtime.root, existing=runtime.python.exists() and not repair)
         with environment_lock(runtime.root):
             task_id = f"kohaku-moss-install-{uuid.uuid4()}"
             plan_path = runtime.project_root / "config" / "autosave" / f"{task_id}.json"

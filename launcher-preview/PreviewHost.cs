@@ -30,7 +30,7 @@ partial class Preview {
     WebView2 view;
     Process server;
     static void Log(string text){
-        try{File.AppendAllText(Path.Combine(Folder,"desktop.log"),DateTime.Now+" "+text+Environment.NewLine);}catch(IOException){}
+        try{File.AppendAllText(Path.Combine(Folder,"desktop.log"),DateTime.Now+" "+text+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}
     }
     static async Task<bool> Ready(HttpClient http){
         string html;
@@ -81,6 +81,7 @@ partial class Preview {
         button.IsEnabled=gear.IsEnabled=theme.IsEnabled=false;
         button.Content="正在安装，请稍候…";
         try{
+            DiskSpace.Require(Folder,512*DiskSpace.MiB);
             var info=Python("-I packages.py");
             info.RedirectStandardError=true;
             info.RedirectStandardOutput=true;
@@ -282,6 +283,7 @@ partial class Preview {
         w.smoke=Array.IndexOf(args,"--smoke")>=0;
         w.Closed+=delegate{w.closed=true;if(w.view!=null)w.view.Dispose();ReleaseServer();};
         if(w.smoke)w.Loaded+=delegate{w.launch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};
+        if(!w.smoke)w.Loaded+=w.CheckAtStartup;
         app.Run(w);
     }
 }

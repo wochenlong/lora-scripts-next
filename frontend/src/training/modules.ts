@@ -20,7 +20,7 @@ export interface TrainingModule {
 }
 
 export const TRAINING_MODELS: readonly TrainingModel[] = ["anima", "sd15", "sdxl", "flux", "lumina", "krea2", "ideogram4", "klein", "qwen-image-21", "moss-image"]
-export const TRAINING_ENGINES: readonly TrainingEngine[] = ["kohya", "anima-fast", "musubi", "ai-toolkit", "diffsynth", "moss", "kohaku-moss"]
+export const TRAINING_ENGINES: readonly TrainingEngine[] = ["kohya", "anima-fast", "musubi", "ai-toolkit", "diffsynth", "kohaku-moss"]
 export const TRAINING_TARGETS: readonly TrainingTarget[] = ["lora", "finetune"]
 
 /** Scenario → model. Order is the beginner decision path on the training page. */
@@ -66,7 +66,6 @@ export function modelForScenario(scenario: TrainingScenario): TrainingModel {
 // matching the previous single-SD default (schema default was sdxl-lora).
 export const TRAINING_MODULES: readonly TrainingModule[] = [
   { model: "moss-image", engine: "kohya", target: "lora", schemaName: "moss-image-lora" },
-  { model: "moss-image", engine: "moss", target: "lora", schemaName: "moss-image-anima-lora" },
   { model: "moss-image", engine: "kohaku-moss", target: "lora", schemaName: "kohaku-moss-image-lora" },
   { model: "qwen-image-21", engine: "diffsynth", target: "lora", schemaName: "qwen-image-21-lora" },
   { model: "anima", engine: "kohya", target: "lora", schemaName: "sd3-lora" },
@@ -128,7 +127,11 @@ export function resolveModule(model: TrainingModel, engine: TrainingEngine, targ
   return TRAINING_MODULES.find((module) => module.model === model && module.engine === engine && module.target === target)
 }
 
+// Historical TOML and task links must never fall through to a Kohya form.
+const legacyMoss: TrainingModule = { model: "moss-image", engine: "moss", target: "lora", schemaName: "moss-image-anima-lora" }
+
 export function moduleForSchema(schemaName: string): TrainingModule | undefined {
+  if (schemaName === legacyMoss.schemaName) return legacyMoss
   return TRAINING_MODULES.find((module) => module.schemaName === schemaName)
 }
 
@@ -140,6 +143,7 @@ export function moduleForSchema(schemaName: string): TrainingModule | undefined 
 export function moduleForTrainType(trainType: unknown): TrainingModule | undefined {
   if (typeof trainType !== "string" || !trainType) return undefined
   if (["klein-4b-lora", "klein-9b-lora"].includes(trainType)) return moduleForSchema("klein-lora")
+  if (trainType === legacyMoss.schemaName) return legacyMoss
   return TRAINING_MODULES.find((module) => module.defaults?.model_train_type === trainType)
     ?? TRAINING_MODULES.find((module) => module.schemaName === trainType)
 }
@@ -169,7 +173,7 @@ export const ENGINE_PREFERENCE: Readonly<Record<TrainingModel, readonly Training
   ideogram4: ["musubi", "ai-toolkit"],
   klein: ["ai-toolkit"],
   "qwen-image-21": ["diffsynth", "ai-toolkit"],
-  "moss-image": ["kohya", "moss", "kohaku-moss"],
+  "moss-image": ["kohya", "kohaku-moss"],
 }
 
 /** Ideal (first-choice) engine for a model, ignoring install state. */

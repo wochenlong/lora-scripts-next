@@ -66,6 +66,8 @@ def build():
         "mikazuki", "config", "scripts", "vendor", "frontend/dist",
         "LICENSE", "NOTICE.md", "CONTRIBUTORS.md", "train_monitor"
     ], cwd=REPO).decode().strip("\0").split("\0")
+    if "mikazuki/engines/disk_space.py" not in tracked:
+        raise RuntimeError("Stage mikazuki/engines/disk_space.py before packaging the desktop runtime.")
     # Vite writes content-hashed chunks under an ignored directory. A fresh
     # index.html with unstaged chunks would otherwise ship a broken workspace.
     dist = REPO / "frontend/dist"
@@ -75,6 +77,8 @@ def build():
         raise RuntimeError("Frontend assets differ from the Git index. Run npm run check, review frontend/dist "
                            "and stage the generated files with git add -f frontend/dist before packaging.")
     with zipfile.ZipFile(OUT / "app.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        # The 3.4 bootstrap rejects new top-level paths on core upgrades.
+        z.write(REPO / "VERSION", "mikazuki/VERSION")
         z.write(musubi_bundle(), "vendor/vendor-bundle.zip")
         for name in tracked:
             # Manual CUDA 11.x overrides. The installer resolves bitsandbytes itself.

@@ -12,6 +12,7 @@ import threading
 import time
 import uuid
 
+from mikazuki.engines.disk_space import require_install_space
 from mikazuki.download_sources import (
     DownloadSources,
     install_process_env,
@@ -383,6 +384,7 @@ def install_environment(
     task_id: str | None = None,
     progress: ProgressFn | None = None,
 ) -> AuditResult:
+    require_install_space(plan.layout.root, existing=plan.venv_python.exists())
     facts: dict = {"plan": plan.as_dict(), "phase": "source"}
     if task_id:
         facts["task_id"] = task_id

@@ -57,12 +57,12 @@ async function refresh() {
   try {
     resources.value = await systemApi.resources()
   } catch {
-    // Keep the last good snapshot; header stays quiet if never loaded.
+    resources.value = null
   }
 }
 
-onMounted(async () => {
-  await refresh()
+onMounted(() => {
+  void refresh()
   timer = window.setInterval(() => { void refresh() }, 3000)
 })
 

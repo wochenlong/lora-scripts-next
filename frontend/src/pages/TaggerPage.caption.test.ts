@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils"
 import { createPinia } from "pinia"
 import TaggerPage from "./TaggerPage.vue"
@@ -8,7 +8,6 @@ import { llmApi } from "../api/llm"
 import { taggerApi } from "../api/tagger"
 import { schemasApi } from "../api/schemas"
 import { useTaggerStore } from "../stores/tagger"
-import { readPathPickerPreference, writePathPickerPreference } from "../utils/pathPickerPreference"
 import { ElMessageBox } from "element-plus"
 import { defineComponent } from "vue"
 import LlmSettingsDialog from "../components/LlmSettingsDialog.vue"
@@ -65,6 +64,19 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+async function selectImage(page: VueWrapper, path: string) {
+  vi.mocked(schemasApi.uploadPreviewImage).mockResolvedValue({ path })
+  const input = page.get(".trial-drop input")
+  Object.defineProperty(input.element, "files", { value: [new File(["png"], "test.png", { type: "image/png" })], configurable: true })
+  await input.trigger("change")
+}
+
+beforeEach(() => {
+  vi.spyOn(schemasApi, "uploadPreviewImage")
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test")
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+})
+
 async function naturalPage(selectChinese = true, pinia = createPinia()) {
   wrapper = mount(TaggerPage, {
     global: { plugins: [pinia, i18n], stubs: { PathPickerDialog: true, ManagedDatasetPicker: true, LlmSettingsDialog: true } },
@@ -72,7 +84,7 @@ async function naturalPage(selectChinese = true, pinia = createPinia()) {
   await flushPromises()
   await wrapper.get(".tagger-choice-row .tagger-segments").findAll("button")[1].trigger("click")
   await wrapper.get('[data-testid="parameter-toggle"]').trigger("click")
-  await wrapper.get('[data-testid="tab-advanced"]').trigger("click")
+  await wrapper.get('[data-testid="prompt-toggle"]').trigger("click")
   await flushPromises()
   if (selectChinese) {
     await wrapper.get(".caption-preset-select").setValue("builtin-caption-zh")
@@ -82,6 +94,22 @@ async function naturalPage(selectChinese = true, pinia = createPinia()) {
 }
 
 describe("natural-language TaggerPage", () => {
+  it("switches caption focus without losing language or length", async () => {
+    const page = await naturalPage()
+    const tasks = page.findAll('[data-testid="caption-task"] button')
+    const prompt = () => (page.get("textarea").element as HTMLTextAreaElement).value
+    await tasks[1].trigger("click")
+    expect(prompt()).toContain("光影和构图")
+    await page.get("#caption-quick-preset").setValue("style-builtin-caption-zh-brief")
+    expect(prompt()).toContain("一到两句")
+    await tasks[0].trigger("click")
+    expect(prompt()).toContain("发型")
+    expect(prompt()).toContain("一到两句")
+    await tasks[2].trigger("click")
+    expect(prompt()).not.toContain("发型")
+    expect(prompt()).toContain("一到两句")
+  })
+
   it("allows first-time Caption configuration while keeping unverified generation disabled", async () => {
     vi.mocked(taggerApi.models).mockResolvedValueOnce({ models: [
       { id: "wd14-convnextv2-v2", name: "WD", model: "wd14-convnextv2-v2", family: "WD", author: "SmilingWolf", runtime: "local", output: "tag", ready: true, downloaded: false, languages: ["native"], capabilities: ["tag"], parameters: [], profile_id: null },
@@ -97,8 +125,8 @@ describe("natural-language TaggerPage", () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="llm-model-management"]').exists()).toBe(true)
     expect((wrapper.get(".tagger-run > .primary-action").element as HTMLButtonElement).disabled).toBe(true)
-    await wrapper.get('input[placeholder="/data/datasets/images/example.png"]').setValue('D:/sample/a.png')
-    const preview = wrapper.findAll('.tagger-actions button').find(button => button.text().includes('测试当前图片'))!
+    await selectImage(wrapper, "D:/sample/a.png")
+    const preview = wrapper.findAll('.tagger-actions button').find(button => button.text().includes('试标'))!
     expect((preview.element as HTMLButtonElement).disabled).toBe(true)
     await wrapper.get('[data-testid="llm-model-management"]').trigger("click")
     expect(wrapper.findComponent(LlmSettingsDialog).props("modelValue")).toBe(true)
@@ -135,7 +163,8 @@ describe("natural-language TaggerPage", () => {
     expect(page.get('.caption-preset-properties').text()).toContain('English')
     expect(page.get('.caption-preset-properties').text()).toContain('.txt')
     expect((page.get('.caption-system-prompt').element as HTMLTextAreaElement).value).not.toMatch(/[\u3400-\u9fff]/)
-    await page.get('.caption-preset-select').setValue('builtin-caption-en-brief')
+    await page.get('#caption-quick-preset').setValue('builtin-caption-en-brief')
+    expect((page.get('.caption-preset-select').element as HTMLSelectElement).value).toBe('builtin-caption-en-brief')
     await flushPromises()
     expect((page.get('textarea').element as HTMLTextAreaElement).value).toContain('one or two concise sentences')
     await page.get('.caption-preset-select').setValue('builtin-caption-zh-brief')
@@ -152,10 +181,10 @@ describe("natural-language TaggerPage", () => {
   })
   it("preserves the English preset on an incompatible model and blocks generation until a compatible preset is selected", async () => {
     const page = await naturalPage(false)
-    await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue('D:/sample/a.png')
+    await selectImage(page, "D:/sample/a.png")
     expect(page.get('.caption-preset-incompatible').text()).toContain('预设语言')
     expect((page.get('.tagger-run > .primary-action').element as HTMLButtonElement).disabled).toBe(true)
-    const preview = page.findAll('.tagger-actions button').find(button => button.text().includes('测试当前图片'))!
+    const preview = page.findAll('.tagger-actions button').find(button => button.text().includes('试标'))!
     expect((preview.element as HTMLButtonElement).disabled).toBe(true)
     await preview.trigger('click')
     expect(taggerApi.captionPreview).not.toHaveBeenCalled()
@@ -179,8 +208,8 @@ describe("natural-language TaggerPage", () => {
     const saved = vi.mocked(llmApi.savePromptPresets).mock.calls[0][0].presets[0]
     expect(saved).toMatchObject({ language: 'en', output_format: 'plain_text', name: 'My brief preset' })
     await page.get('input[placeholder="/data/datasets/images"]').setValue('D:/sample')
-    await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue('D:/sample/a.png')
-    await page.findAll('.tagger-actions button').find(button => button.text().includes('测试当前图片'))!.trigger('click')
+    await selectImage(page, "D:/sample/a.png")
+    await page.findAll('.tagger-actions button').find(button => button.text().includes('试标'))!.trigger('click')
     await flushPromises()
     await page.get('.tagger-run > .primary-action').trigger('click')
     await flushPromises()
@@ -189,13 +218,13 @@ describe("natural-language TaggerPage", () => {
     expect(configuration).toMatchObject({ language: saved.language, prompt_id: saved.id, prompt: saved.template, system_prompt: saved.system_prompt, max_caption_length: saved.max_length })
     expect(taggerApi.captionStart).toHaveBeenCalledWith(configuration)
   })
-  it("shows active Tag downloads beside the selected model", async () => {
+  it("shows Tag download progress only in the progress meter", async () => {
     const idle = await taggerApi.status()
     vi.mocked(taggerApi.status).mockResolvedValueOnce({ ...idle, phase: "downloading", model: "wd14-convnextv2-v2", download: { ...idle.download, percent: 52, filename: "model.onnx" } })
     wrapper = mount(TaggerPage, { global: { plugins: [createPinia(), i18n], stubs: { PathPickerDialog: true, ManagedDatasetPicker: true, LlmSettingsDialog: true } } })
     await flushPromises()
-    expect(wrapper.get(".tagger-model-row").text()).toContain("52%")
-    expect(wrapper.get(".tagger-model-row").text()).toContain("model.onnx")
+    expect(wrapper.get(".tagger-model-row").text()).not.toContain("52%")
+    expect(wrapper.find('[data-testid="prefetch-model"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="tagger-download-progress"]').text()).toContain("52%")
     expect(wrapper.get('[data-testid="tagger-download-progress"]').text()).toContain("model.onnx")
     expect(wrapper.findComponent({ name: "ElSelect" }).exists()).toBe(true)
@@ -204,11 +233,22 @@ describe("natural-language TaggerPage", () => {
     wrapper = mount(TaggerPage, { global: { plugins: [createPinia(), i18n], stubs: { PathPickerDialog: true, ManagedDatasetPicker: true, LlmSettingsDialog: true } } })
     await flushPromises()
     await wrapper.get('input[placeholder="/data/datasets/images"]').setValue("D:\\samples")
-    await wrapper.get('input[placeholder="/data/datasets/images/example.png"]').setValue("D:/samples/a.png")
+    await wrapper.get('.tagger-configuration input[name="additional_tags"]').setValue("cat, window")
+    await wrapper.get('.tagger-configuration input[name="exclude_tags"]').setValue("watermark")
+    await selectImage(wrapper, "D:/samples/a.png")
     vi.mocked(taggerApi.captionPreview).mockResolvedValueOnce({ caption: "cat, window", tags: ["cat", "window"], language: "native" })
-    await wrapper.findAll(".tagger-actions button").find(button => button.text().includes("测试当前图片"))!.trigger("click")
+    await wrapper.findAll(".tagger-actions button").find(button => button.text().includes("试标"))!.trigger("click")
     await flushPromises()
     expect(wrapper.get(".caption-preview").text()).toContain("cat, window")
+    expect(wrapper.get(".tagger-trial .secondary-action").text()).toBe("重新试标")
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    try {
+      await wrapper.get(".trial-copy").trigger("click")
+      expect(writeText).toHaveBeenCalledWith("cat, window")
+    } finally {
+      vi.unstubAllGlobals()
+    }
     await wrapper.get(".tagger-run > .primary-action").trigger("click")
     await flushPromises()
     const preview = vi.mocked(taggerApi.captionPreview).mock.calls[0][0]
@@ -216,6 +256,7 @@ describe("natural-language TaggerPage", () => {
     const { image_path, ...configuration } = preview
     expect(image_path).toBe("D:/samples/a.png")
     expect(batch).toEqual(configuration)
+    expect(batch).toMatchObject({ additional_tags: "cat, window", exclude_tags: "watermark" })
     expect(batch).toMatchObject({ path: "D:/samples", mode: "tag", runtime: "local", model_id: "wd14-convnextv2-v2", threshold: .35, recursive: true, conflict_action: "ignore" })
     expect(Object.keys(batch)).not.toEqual(expect.arrayContaining(["prompt", "profile_id"]))
     expect(batch).not.toHaveProperty("batch_input_recursive")
@@ -348,27 +389,12 @@ describe("natural-language TaggerPage", () => {
 
   it("previews a single image through the preview endpoint without starting a batch", async () => {
     const page = await naturalPage()
-    await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("D:/sample/a.png")
+    await selectImage(page, "D:/sample/a.png")
     await page.findAll(".tagger-actions .secondary-action").at(-1)!.trigger("click")
     await flushPromises()
     expect(taggerApi.captionPreview).toHaveBeenCalledOnce()
     expect(taggerApi.captionStart).not.toHaveBeenCalled()
     expect(page.get(".caption-preview").text()).toContain("一只猫。")
-  })
-
-  it("browses preview images using the image picker and applies the returned file path", async () => {
-    const previousPreference = readPathPickerPreference()
-    writePathPickerPreference("native")
-    const picked = vi.spyOn(schemasApi, "pickFile").mockResolvedValue({ path: "D:/sample/preview.png" })
-    try {
-      const page = await naturalPage()
-      await page.get(".caption-preview-controls button").trigger("click")
-      await flushPromises()
-      expect(picked.mock.calls[0]?.[0]).toBe("image")
-      expect((page.get('input[placeholder="/data/datasets/images/example.png"]').element as HTMLInputElement).value).toBe("D:/sample/preview.png")
-    } finally {
-      writePathPickerPreference(previousPreference)
-    }
   })
 
   it.each(["local", "api"] as const)("shows preview activity without a download meter for %s inference", async runtime => {
@@ -384,8 +410,8 @@ describe("natural-language TaggerPage", () => {
       await pending
       return { caption: "一只猫。", language: "zh-CN", profile_id: runtime, profile_revision: "rev" }
     })
-    await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("D:/sample/a.png")
-    const button = page.findAll(".tagger-actions button").find(item => item.text().includes("测试当前图片"))!
+    await selectImage(page, "D:/sample/a.png")
+    const button = page.findAll(".tagger-actions button").find(item => item.text().includes("试标"))!
     await button.trigger("click")
     const idle = await taggerApi.status()
     vi.mocked(taggerApi.status).mockResolvedValueOnce({ ...idle, phase: "captioning", message: "正在预览当前图片", download: { ...idle.download, percent: 89, filename: "previous-model.onnx" } })
@@ -401,6 +427,16 @@ describe("natural-language TaggerPage", () => {
     await sharedStatus.refresh()
     await flushPromises()
     expect(page.get(".caption-preview").text()).toContain("一只猫。")
+  })
+
+  it("previews dropped images locally until the user starts a test", async () => {
+    const page = await naturalPage()
+    expect(page.find(".tagger-trial .tagger-actions").exists()).toBe(false)
+    const file = new File(["png"], "sample.png", { type: "image/png" })
+    await page.get(".trial-drop").trigger("drop", { dataTransfer: { files: [file] } })
+    expect(page.get(".trial-drop img").attributes("alt")).toBe("sample.png")
+    expect(schemasApi.uploadPreviewImage).not.toHaveBeenCalled()
+    expect(taggerApi.captionPreview).not.toHaveBeenCalled()
   })
 
   it("saves a named prompt preset and discards later edits", async () => {
@@ -490,8 +526,8 @@ describe("natural-language TaggerPage", () => {
       return { caption: "一只猫。", language: "zh-CN", profile_id: "remote", profile_revision: "rev" }
     })
     const page = await naturalPage()
-    await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("D:/sample/a.png")
-    const button = page.findAll(".tagger-actions button").find(item => item.text().includes("测试当前图片"))!
+    await selectImage(page, "D:/sample/a.png")
+    const button = page.findAll(".tagger-actions button").find(item => item.text().includes("试标"))!
     await button.trigger("click")
     expect((button.element as HTMLButtonElement).disabled).toBe(true)
     await button.trigger("click")

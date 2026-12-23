@@ -281,6 +281,17 @@ class TaskMaintenanceApiTests(unittest.TestCase):
         self._created.append(task_id)
         return task
 
+    def test_log_export_reads_beyond_panel_tail(self):
+        task_id = "api-export"
+        self._api_task(task_id)
+        hub.start_task(task_id)
+        for i in range(2010):
+            hub.append_line(task_id, str(i))
+        hub.mark_done(task_id)
+        data = asyncio.run(api.train_log_tail(task_id, limit=15000)).data
+        self.assertEqual(data["lines"], [str(i) for i in range(2010)])
+        self.assertEqual(len(asyncio.run(api.train_log_tail(task_id)).data["lines"]), 240)
+
     def test_delete_endpoint(self):
         self._api_task("api-del")
         response = asyncio.run(api.delete_task("api-del"))

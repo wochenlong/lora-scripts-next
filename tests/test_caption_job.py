@@ -199,3 +199,38 @@ def test_changed_source_image_during_inference_cannot_write_stale_caption(tmp_pa
     assert manager.status()["failed"] == 1
     assert manager.status()["errors"][0]["code"] == "caption_conflict"
     assert not image.with_suffix(".txt").exists()
+
+
+def test_batch_preview_scoped_to_job_index_and_written_text(tmp_path, monkeypatch):
+    import json
+    from PIL import Image
+    from fastapi import HTTPException
+    from mikazuki.tagger import caption_api
+
+    manager = CaptionJobManager(FakeVisionService())
+    monkeypatch.setattr(caption_api, "caption_job_manager", manager)
+    for name in ["one", "two"]:
+        folder = tmp_path / name
+        folder.mkdir()
+        Image.new("RGB", (40, 40), "red" if name == "one" else "blue").save(folder / "cat.png")
+    manager.start({"path": str(tmp_path), "recursive": True, "mode": "natural", "language": "zh-CN",
+                   "prompt": "describe", "conflict_action": "copy"})
+    deadline = time.time() + 5
+    while manager.is_busy() and time.time() < deadline:
+        time.sleep(0.02)
+    status = manager.status()
+    job_id = status["job_id"]
+    assert status["succeeded"] == 2
+    assert "active_index" not in status
+    assert status["latest_index"] in (0, 1)
+    def preview(index):
+        return json.loads(caption_api.caption_item_preview(job_id, index).body)["data"]
+    assert preview(0)["thumbnail"] != preview(1)["thumbnail"]
+    assert preview(1)["caption"] == "一只猫。"
+    for target in tmp_path.glob("*/*.txt"):
+        target.write_text("later edit", encoding="utf-8")
+    assert preview(0)["caption"] == ""
+    for other, index in [(job_id, -1), (job_id, 2), ("other", 0)]:
+        with pytest.raises(HTTPException) as exc:
+            caption_api.caption_item_preview(other, index)
+        assert exc.value.status_code == 404

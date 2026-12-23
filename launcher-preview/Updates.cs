@@ -20,6 +20,7 @@ partial class Preview {
         public long size{get;set;}
     }
     public class Release {
+        public string body{get;set;}
         public bool draft{get;set;}
         public bool prerelease{get;set;}
         public string tag_name{get;set;}
@@ -62,7 +63,13 @@ partial class Preview {
     static VersionStore Versions(){return new VersionStore(Folder);}
     string CurrentVersion(){
         var id=Portable?Versions().Active:null;
-        return id==null?"v3.4.0":id.Tag;
+        if(id!=null)return id.Tag;
+        try {
+            string version=File.ReadAllText(System.IO.Path.Combine(SourceRoot(),"VERSION")).Trim();
+            if(Regex.IsMatch(version,@"\Av?\d+\.\d+\.\d+(?:-[\w.-]+)?\z"))
+                return "v"+version.TrimStart('v');
+        } catch(IOException){} catch(UnauthorizedAccessException){}
+        return "未知";
     }
     static void Rebuild(Stream source,string patch,string output,long size){
         using(var input=File.OpenRead(patch))
@@ -157,7 +164,7 @@ partial class Preview {
             }
             using(var stream=File.OpenRead(tmp))
                 if(ReleaseId.Hash(stream)!=next.Digest)throw new IOException("更新包校验失败，当前版本未改变。");
-            if(File.Exists(file))File.Replace(tmp,file,null);
+            if(File.Exists(file))AtomicFile.Replace(tmp,file,null);
             else File.Move(tmp,file);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
@@ -228,6 +235,7 @@ partial class Preview {
                 string prompt=offline?"离线包会运行程序代码，请确认来源可信。":"本地模型、数据集和配置将保留。";
                 if(previews.Contains(next.Digest))prompt="这是预览版，建议先备份重要配置。\n"+prompt;
                 if(!await ConfirmInline("切换到 "+next.Tag+"？",prompt,local || offline?"确认切换":"下载并切换"))return;
+                if(!local)DiskSpace.Require(Folder,3*transfers[next].Size+128*DiskSpace.MiB);
                 if(!local){
                     note.Text=offline?"正在校验离线包…":"正在下载…";
                     var progress=new Progress<int>(p=>note.Text="正在下载  "+p+"%");
@@ -293,18 +301,21 @@ partial class Preview {
         return button;
     }
     void SettingsPage(StackPanel center){
-        var title=Label(versionPage?"切换版本":"设置",20,Ink,true);
+        var title=Label(aboutPage?"关于与反馈":updatePage?"启动器更新":versionPage?"切换训练器版本":"设置",20,Ink,true);
         title.Margin=new Thickness(4,0,0,16);
         center.Children.Add(title);
         if(!Portable){
             center.Children.Add(Label("关闭窗口后，本地服务继续运行",14,Muted));return;
         }
+        if(aboutPage){About(center);return;}
+        if(updatePage){LauncherSettings(center);return;}
         var panel=new StackPanel();
         center.Children.Add(new Border{Child=panel,Width=316,Padding=new Thickness(5),
             CornerRadius=new CornerRadius(15),Background=ColorOf(dark?"#303037":"#FDFDFE")});
         var store=Versions();
         if(!versionPage){
-            if(store.Active!=null)panel.Children.Add(Option("\uE895","切换版本",store.Active.Tag,delegate{versionPage=true;Display();}));
+            if(File.Exists(Boot))panel.Children.Add(Option("\uE777","启动器更新",available==null?"检查更新":available.tag_name,delegate{updatePage=true;Display();}));
+            if(store.Active!=null)panel.Children.Add(Option("\uE895","切换训练器版本",store.Active.Tag,delegate{versionPage=true;Display();}));
             panel.Children.Add(Option("\uE768","启动模式","重新选择",delegate{
                 settings=false;setup=true;loading=true;failed=false;Display();
             }));
@@ -340,6 +351,8 @@ partial class Preview {
                 };
                 panel.Children.Add(repair);
             }
+            panel.Children.Add(Option("\uE946","关于与反馈","导出诊断",delegate{aboutPage=true;Display();}));
+            foreach(FrameworkElement item in panel.Children)item.Height=34;
             return;
         }
         var note=Label("",12,Muted);

@@ -2,6 +2,8 @@ import { apiData } from "./client"
 
 export interface VersionData {
   version: string
+  launcher_version?: string
+  commit?: string
 }
 
 export interface UpdateCheckData {

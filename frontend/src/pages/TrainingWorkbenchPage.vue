@@ -87,6 +87,7 @@ function applyAutoEngine(next: TrainingModel = model.value) {
 
 function initFromQuery() {
   const query = route.query
+  if (query.engine === "moss" || query.schema === "moss-image-anima-lora") { enginePinned.value = true; return }
   const fromSchema = typeof query.schema === "string" ? moduleForSchema(query.schema) : undefined
   if (fromSchema) {
     model.value = fromSchema.model
@@ -178,7 +179,10 @@ watch([model, engine, target], () => {
 
 <template>
   <div class="workbench-page">
-    <div v-if="!resolved" class="workbench-fallback">
+    <MossGatePage v-if="route.query.engine === 'moss' || route.query.schema === 'moss-image-anima-lora'" bare>
+      <template #form-top><WorkbenchHeader /></template>
+    </MossGatePage>
+    <div v-else-if="!resolved" class="workbench-fallback">
       <WorkbenchHeader />
       <TrainingSelector v-model:model="model" v-model:engine="engine" v-model:target="target" @engine-picked="onEnginePickedByUser" />
       <div class="unsupported-hint"><strong>{{ t("training.selector.unsupported") }}</strong></div>
@@ -189,12 +193,6 @@ watch([model, engine, target], () => {
         <TrainingSelector v-model:model="model" v-model:engine="engine" v-model:target="target" @engine-picked="onEnginePickedByUser" />
       </template>
     </AnimaFastPage>
-    <MossGatePage v-else-if="resolved.engine === 'moss'" bare>
-      <template #form-top>
-        <WorkbenchHeader />
-        <TrainingSelector v-model:model="model" v-model:engine="engine" v-model:target="target" @engine-picked="onEnginePickedByUser" />
-      </template>
-    </MossGatePage>
     <KohakuMossPage v-else-if="resolved.engine === 'kohaku-moss'" bare>
       <template #form-top>
         <WorkbenchHeader />

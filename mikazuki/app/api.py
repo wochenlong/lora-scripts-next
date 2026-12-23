@@ -922,6 +922,8 @@ async def retry_task(task_id: str):
     """Re-queue a finished/failed/terminated training task (stage groups are
     rebuilt as a whole)."""
     original = tm.tasks.get(task_id)
+    if original and (original.metadata.get("backend") == "moss" or original.metadata.get("train_type") == "moss-image-anima-lora"):
+        return APIResponseFail(message="旧版 MOSS 引擎已下架，请导出配置后在 Kohya 或 KohakuMossTrainer 中重新配置。")
     if original and original.metadata.get("kind") == "dataset_caption":
         from mikazuki.tagger.caption_job import caption_job_manager
         try:
@@ -1084,6 +1086,9 @@ def _pack_progress_reader(backend: str):
     kohya-style stdout parser."""
     if not backend or backend == "standard":
         return None
+    if backend == "moss":
+        from mikazuki.engines.moss.progress import read_progress
+        return read_progress
     pack = registry.get_pack(backend)
     if pack is None:
         return None
@@ -1231,7 +1236,8 @@ async def train_log_tail(task_id: str, limit: int = 240):
     if task_id not in tm.tasks:
         raise HTTPException(status_code=404, detail="Unknown task_id")
 
-    limit = max(1, min(limit, 2000))
+    # snapshot_from is already bounded by the log hub ring buffer.
+    limit = max(1, limit)
     lines, total, done = train_log_hub.snapshot_from(task_id, 0)
     return APIResponseSuccess(data={
         "task_id": task_id,
@@ -1250,17 +1256,16 @@ async def list_train_tasks():
 @router.get("/check_update")
 async def check_update(force: bool = False):
     """Update check against GitHub Releases (stable channel only)."""
-    from mikazuki.update_check import get_cached_result, check_update as do_check
-    result = None if force else get_cached_result()
-    if result is None:
-        result = await asyncio.to_thread(do_check, force=force)
+    from mikazuki.update_check import check_update as do_check
+    # The disk cache expires and compares against the current installation on each read.
+    result = await asyncio.to_thread(do_check, force=force)
     return APIResponseSuccess(data=result)
 
 
 @router.get("/version")
 async def get_version():
-    from mikazuki.update_check import local_version
-    return APIResponseSuccess(data={"version": local_version()})
+    from mikazuki.update_check import version_info
+    return APIResponseSuccess(data=await asyncio.to_thread(version_info))
 
 
 @router.get("/system/resources")
