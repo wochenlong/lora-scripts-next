@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from .config import LLMContractError, validate_caption_translation_settings
 from .contracts import LLMConfigConflict
+from .http import provider_models
 from .runtime import llm_service, get_local_vision_service, caption_cache
 
 
@@ -101,6 +102,14 @@ async def list_llm_profiles():
 async def tagger_models():
     from mikazuki.tagger.catalog import model_catalog
     return _success({"models": model_catalog(_configuration(), get_local_vision_service().status())})
+
+
+@router.post("/llm/provider-models")
+async def list_provider_models(payload: dict):
+    provider, key = payload.get("provider"), payload.get("api_key")
+    if not isinstance(provider, str) or not isinstance(key, str):
+        return _success({"models": []})
+    return _success({"models": await provider_models(provider, key.strip())})
 
 
 @router.get("/llm/config")

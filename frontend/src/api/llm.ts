@@ -100,6 +100,8 @@ export const llmApi = {
   captionTranslationSettings: () => apiData<CaptionTranslationSettingsResponse>("/api/llm/caption-translation/settings"),
   saveCaptionTranslationSettings: (settings: CaptionTranslationSettings, revision: string) => apiData<CaptionTranslationSettingsResponse>("/api/llm/caption-translation/settings", { method: "PUT", body: JSON.stringify({ settings, revision }) }),
   profiles: (signal?: AbortSignal) => apiData<LlmConfig>("/api/llm/profiles", { signal }),
+  providerModels: (provider: string, api_key: string, signal: AbortSignal) =>
+    apiData<{ models: string[] }>("/api/llm/provider-models", { method: "POST", body: JSON.stringify({ provider, api_key }), signal }),
   config: () => apiData<LlmConfig>("/api/llm/config"),
   saveConfig: (body: Partial<LlmConfig>) => apiData<LlmConfig>("/api/llm/config", { method: "PUT", body: JSON.stringify(body) }),
   promptPresets: (signal?: AbortSignal) => apiData<CaptionPromptPresetDocument>("/api/llm/prompt-presets", { signal }),

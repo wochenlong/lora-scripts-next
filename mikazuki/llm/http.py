@@ -72,3 +72,36 @@ async def chat_completion(
                 raise LLMRequestError("LLM endpoint is unreachable", "llm_unreachable", retryable=True) from exc
         await asyncio.sleep(min(2 ** attempt, 8))
     raise LLMRequestError(str(last_error or "LLM request failed"), "llm_request_failed", retryable=True)
+
+
+_MODEL_URLS = {
+    "OpenAI": "https://api.openai.com/v1/models",
+    "Gemini": "https://generativelanguage.googleapis.com/v1beta/openai/models",
+}
+
+
+async def provider_models(provider: str, key: str) -> list[str]:
+    """Discover IDs without storing the draft key or forwarding it to arbitrary hosts."""
+    url = _MODEL_URLS.get(provider)
+    if not url or not key or len(key) > 8192 or not key.isascii() or not key.isprintable():
+        return []
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8), trust_env=True) as session:
+            async with session.get(url, headers={"Authorization": f"Bearer {key}"}, allow_redirects=False) as response:
+                if response.status != 200:
+                    return []
+                payload = await response.json()
+    except (asyncio.TimeoutError, aiohttp.ClientError, ValueError):
+        return []
+    rows = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        return []
+    ids = {}
+    for row in rows:
+        model = row.get("id") if isinstance(row, dict) else None
+        if not isinstance(model, str) or not model.isprintable() or key in model:
+            continue
+        model = model.strip().removeprefix("models/") if provider == "Gemini" else model.strip()
+        if model and len(model) <= 256:
+            ids[model] = None
+    return list(ids)

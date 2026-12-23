@@ -97,3 +97,41 @@ def test_preset_length_limit_changes_server_computed_revision(client):
     before = http.get("/api/llm/config").json()["data"]
     assert http.put("/api/llm/config", json={"prompt_presets": [{**preset, "max_length": False}], "revision": before["revision"]}).status_code == 400
     assert http.get("/api/llm/config").json()["data"] == before
+
+
+@pytest.mark.parametrize("provider,host", [
+    ("OpenAI", "https://api.openai.com/v1/models"),
+    ("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/models"),
+])
+def test_provider_models(client, monkeypatch, provider, host):
+    http, _ = client
+    calls = []
+
+    class Response:
+        status = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def json(self):
+            model = "models/new" if provider == "Gemini" else "new"
+            return {"data": [{"id": model}, {"id": model}, None, {"id": "test-secret"}]}
+
+    def get(self, url, **kwargs):
+        calls.append(url)
+        assert kwargs["allow_redirects"] is False
+        assert kwargs["headers"]["Authorization"] == "Bearer test-secret"
+        return Response()
+
+    monkeypatch.setattr("mikazuki.llm.http.aiohttp.ClientSession.get", get)
+    def discover(name):
+        return http.post("/api/llm/provider-models", json={"provider": name, "api_key": "test-secret"}).json()["data"]["models"]
+
+    assert discover("https://other.invalid") == []
+    assert discover(provider) == ["new"]
+    Response.status = 401
+    assert discover(provider) == []
+    assert calls == [host, host]

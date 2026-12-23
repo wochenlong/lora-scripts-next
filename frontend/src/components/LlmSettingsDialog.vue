@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { ElDialog, ElMessageBox } from "element-plus"
 import { useI18n } from "vue-i18n"
 import { isVerifiedProfile, llmApi, type LlmConfig, type LlmProfile, type LocalVisionStatus } from "../api/llm"
+import ProviderModelField from "./ProviderModelField.vue"
 import ManagedVisionModel from "./ManagedVisionModel.vue"
 import { useTagTranslations } from "../composables/useTagTranslations"
 
@@ -367,12 +368,7 @@ watch(() => props.modelValue, async open => {
               <label>{{ t("llm.endpoint") }}<input v-model.trim="pending.endpoint" placeholder="https://…/chat/completions" @input="pending.api_key = ''" /></label>
             </template>
             <label>API Key<input :key="provider?.name" v-model.trim="pending.api_key" type="password" autocomplete="new-password" placeholder="API Key" /></label>
-            <label>{{ t("llm.model") }}
-              <select v-if="provider?.name" v-model="pending.model" class="llm-model-preset" @change="pending.name = pending.model">
-                <option v-for="model in provider.models" :key="model">{{ model }}</option>
-              </select>
-              <input v-else v-model.trim="pending.model" placeholder="Model ID" @input="pending.name = ($event.target as HTMLInputElement).value.trim()" />
-            </label>
+            <ProviderModelField :key="pending.id" :disabled="saving" :provider="provider" :credential="pending.api_key" :model-value="pending.model" fresh @update:model-value="pending.model = pending.name = $event" />
             <small>{{ t("llm.sessionHint") }}</small>
           </template>
           <template v-else>
@@ -388,12 +384,7 @@ watch(() => props.modelValue, async open => {
         <details v-for="profile in existing" :key="profile.id" class="llm-profile-card" :data-profile-id="profile.id">
           <summary><strong>{{ profile.name || profile.id }}</strong><label class="llm-profile-enabled" @click.stop><input v-model="profile.enabled" type="checkbox" />{{ t("llm.enabled") }}</label></summary>
           <label>API Key<input v-model="profile.api_key" type="password" autocomplete="new-password" :disabled="profile.source === 'managed-local'" /></label>
-          <label class="profile-model">{{ t("llm.model") }}
-            <input v-model="profile.model" :list="'models-' + profile.id" :disabled="profile.source === 'managed-local'" />
-            <datalist :id="'models-' + profile.id">
-              <option v-for="model in providers.find(item => item.endpoint === profile.endpoint)?.models" :key="model" :value="model" />
-            </datalist>
-          </label>
+          <ProviderModelField v-model="profile.model" class="profile-model" :provider="providers.find(item => item.endpoint === profile.endpoint)" :credential="profile.api_key" :disabled="profile.source === 'managed-local'" />
           <details class="profile-options"><summary>{{ t("llm.advancedSettings") }}</summary>
           <div class="llm-profile-fields">
             <label>{{ t("llm.name") }}<input v-model="profile.name" class="llm-profile-name" /></label>

@@ -11,7 +11,7 @@ const configureCache = vi.hoisted(() => vi.fn())
 vi.mock("../composables/useTagTranslations", () => ({ useTagTranslations: () => ({ configureCache }) }))
 
 vi.mock("../api/llm", () => ({
-  llmApi: { config: vi.fn(), saveConfig: vi.fn(), connectionTest: vi.fn(), localVisionStatus: vi.fn(), localVisionAction: vi.fn() },
+  llmApi: { providerModels: vi.fn(), config: vi.fn(), saveConfig: vi.fn(), connectionTest: vi.fn(), localVisionStatus: vi.fn(), localVisionAction: vi.fn() },
   isVerifiedProfile: (profile: { enabled: boolean; ready: boolean; capabilities: string[]; verified_capabilities?: string[] }, capability: string) => Boolean(profile.enabled && profile.ready && profile.capabilities.includes(capability) && profile.verified_capabilities?.includes(capability)),
 }))
 const Dialog = defineComponent({ props: { modelValue: { type: Boolean, required: true } }, template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>' })
@@ -481,4 +481,25 @@ it.each([
   const added = profiles[profiles.length - 1]!
   expect(added).toMatchObject({ model, endpoint, api_key: "fixture", ready: false })
   expect(llmApi.connectionTest).toHaveBeenCalledWith({ profile_id: added.id })
+})
+
+it("debounces discovery and preserves a manual ID across a late response and failure", async () => {
+  const wrapper = await open()
+  await wrapper.get(".llm-add-profile").trigger("click")
+  await wrapper.get(".provider-row button").trigger("click")
+  vi.useFakeTimers()
+  const key = wrapper.get('.quick-api input[type="password"]')
+  const model = wrapper.get('.quick-api input[placeholder="Model ID"]')
+  vi.mocked(llmApi.providerModels).mockResolvedValueOnce({ models: ["new-model"] }).mockRejectedValueOnce(new Error("offline"))
+  await key.setValue("partial")
+  await key.setValue("fixture")
+  await model.setValue("manual-id")
+  await vi.advanceTimersByTimeAsync(850)
+  expect(llmApi.providerModels).toHaveBeenCalledTimes(1)
+  expect(wrapper.get(".llm-model-preset").text()).toBe("new-model")
+  expect((model.element as HTMLInputElement).value).toBe("manual-id")
+  await key.setValue("replacement")
+  await vi.advanceTimersByTimeAsync(850)
+  expect(wrapper.get(".llm-model-preset").text()).toContain("gpt-6-luna")
+  expect((model.element as HTMLInputElement).value).toBe("manual-id")
 })

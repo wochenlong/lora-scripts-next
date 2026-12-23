@@ -34,6 +34,7 @@ export default {
     download: "Recommended for LoRA. Requires several GB of dependencies. Model weights are separate.",
   },
   llm: {
+    fetchingModels: "Loading models…", builtinModels: "Using built-in models. You can also type a model ID.",
     provider: "Provider", custom: "Custom", pickFirst: "Select a provider first", sessionHint: "Keys expire on server restart. Saving tests translation and vision capabilities.", saveTest: "Save and test",
     text: "Text", vision: "Vision", reasoning: "Translation reasoning effort", reasoningDisabled: "Disabled", reasoningHigh: "High", reasoningMax: "Maximum",
     translationCache: "Use translation result cache", captionCache: "Use caption result cache",
