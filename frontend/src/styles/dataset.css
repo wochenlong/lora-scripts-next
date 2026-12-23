@@ -16,12 +16,7 @@
   grid-template-columns: minmax(0, 1fr) 320px;
 }
 
-.dataset-page:not(.tool-panel-open) .dataset-tool-panel {
-  visibility: hidden;
-  opacity: 0;
-  transform: translateX(20px);
-  transition: opacity 160ms ease, transform 240ms ease, visibility 0s linear 240ms;
-}
+.dataset-page:not(.tool-panel-open) .dataset-tool-panel { display: none; }
 
 .dataset-page.tool-panel-open .dataset-tool-panel {
   visibility: visible;
@@ -412,7 +407,8 @@
 }
 
 .dataset-tool-panel .caption-panel {
-  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 14px 16px;
 }
 
 .dataset-side {
@@ -656,6 +652,8 @@
 }
 
 .caption-panel > div {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 13px;
 }
@@ -691,38 +689,7 @@
   font-size: 12px;
 }
 
-@media (max-width: 1100px) {
-  .dataset-page {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-  }
-}
 
-@media (max-width: 1100px) {
-  .caption-panel {
-    grid-column: 1/-1;
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
-}
-
-@media (max-width: 1100px) {
-  .caption-panel > div {
-    grid-template-columns: 180px 1fr;
-  }
-}
-
-@media (max-width: 1100px) {
-  .caption-panel img {
-    grid-row: 1/4;
-  }
-}
-
-@media (max-width: 700px) {
-  .dataset-page {
-    display: block;
-    height: auto;
-  }
-}
 
 @media (max-width: 700px) {
   .dataset-side,
@@ -860,6 +827,7 @@
 
 .dataset-pager {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 7px;

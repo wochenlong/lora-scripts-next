@@ -652,6 +652,10 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
             <select v-if="mode === 'tag'" id="tagger-conflict" v-model="form.batch_output_action_on_conflict" :disabled="controlsLocked" class="tagger-conflict-select"><option value="ignore">{{ t("tagger.conflict.ignore") }}</option><option value="copy">{{ t("tagger.conflict.copy") }}</option><option value="prepend">{{ t("tagger.conflict.prepend") }}</option><option value="append">{{ t("tagger.conflict.append") }}</option></select>
             <select v-else id="tagger-conflict" v-model="captionForm.conflict_action" :disabled="controlsLocked" class="tagger-conflict-select"><option value="ignore">{{ t("tagger.conflict.ignore") }}</option><option value="copy">{{ t("tagger.conflict.copy") }}</option></select>
           </div>
+          <div v-if="mode === 'tag'" class="tagger-grid tagger-keywords">
+            <label>{{ t("tagger.additionalTagsLabel") }}<input v-model="form.additional_tags" name="additional_tags" :disabled="controlsLocked" /></label>
+            <label>{{ t("tagger.excludeTagsLabel") }}<input v-model="form.exclude_tags" name="exclude_tags" :disabled="controlsLocked" /></label>
+          </div>
         </div>
         <button v-if="busy && !captionBusy" class="danger-action tagger-start" :disabled="submitting" @click="invoke('cancel')">{{ t("tagger.cancel") }}</button>
         <button v-else-if="captionBusy" class="danger-action tagger-start" :disabled="captionSubmitting" @click="captionAction('cancel')">{{ t("tagger.cancel") }}</button>
@@ -700,7 +704,6 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
         <template v-if="mode === 'tag'">
           <div class="tagger-grid setting-numbers">
             <label>{{ t("tagger.thresholdLabel") }}<input v-model.number="form.threshold" type="number" min="0" max="1" step="0.05" /></label><label>{{ t("tagger.characterThresholdLabel") }}<input v-model.number="form.character_threshold" type="number" min="0" max="1" step="0.05" /></label></div>
-          <div class="tagger-grid setting-text"><label>{{ t("tagger.additionalTagsLabel") }}<input v-model="form.additional_tags" /></label><label>{{ t("tagger.excludeTagsLabel") }}<input v-model="form.exclude_tags" /></label></div>
           <div class="setting-toggles"><label><input v-model="form.replace_underscore" type="checkbox" role="switch" />{{ t("tagger.replaceUnderscore") }}</label><label><input v-model="form.escape_tag" type="checkbox" role="switch" />{{ t("tagger.escapeTag") }}</label><label><input v-model="form.add_rating_tag" type="checkbox" role="switch" />{{ t("tagger.addRatingTag") }}</label><label><input v-model="form.add_model_tag" type="checkbox" role="switch" />{{ t("tagger.addModelTag") }}</label></div>
           <details v-if="form.replace_underscore" class="setting-fold">
             <summary>{{ t("tagger.batch.exceptions") }}</summary>

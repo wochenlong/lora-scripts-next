@@ -233,6 +233,8 @@ describe("natural-language TaggerPage", () => {
     wrapper = mount(TaggerPage, { global: { plugins: [createPinia(), i18n], stubs: { PathPickerDialog: true, ManagedDatasetPicker: true, LlmSettingsDialog: true } } })
     await flushPromises()
     await wrapper.get('input[placeholder="/data/datasets/images"]').setValue("D:\\samples")
+    await wrapper.get('.tagger-configuration input[name="additional_tags"]').setValue("cat, window")
+    await wrapper.get('.tagger-configuration input[name="exclude_tags"]').setValue("watermark")
     await selectImage(wrapper, "D:/samples/a.png")
     vi.mocked(taggerApi.captionPreview).mockResolvedValueOnce({ caption: "cat, window", tags: ["cat", "window"], language: "native" })
     await wrapper.findAll(".tagger-actions button").find(button => button.text().includes("试标"))!.trigger("click")
@@ -254,6 +256,7 @@ describe("natural-language TaggerPage", () => {
     const { image_path, ...configuration } = preview
     expect(image_path).toBe("D:/samples/a.png")
     expect(batch).toEqual(configuration)
+    expect(batch).toMatchObject({ additional_tags: "cat, window", exclude_tags: "watermark" })
     expect(batch).toMatchObject({ path: "D:/samples", mode: "tag", runtime: "local", model_id: "wd14-convnextv2-v2", threshold: .35, recursive: true, conflict_action: "ignore" })
     expect(Object.keys(batch)).not.toEqual(expect.arrayContaining(["prompt", "profile_id"]))
     expect(batch).not.toHaveProperty("batch_input_recursive")

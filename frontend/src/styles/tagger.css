@@ -274,7 +274,9 @@
   display: grid;
   gap: 18px;
 }
-.tagger-configuration > .tagger-choice-row { font-size: 13px; color: var(--text-label); }
+.tagger-keywords { gap: 12px; margin: 0; }
+.tagger-keywords input { box-sizing: border-box; font: inherit; background: var(--surface); }
+.tagger-configuration .tagger-keywords label, .tagger-configuration > .tagger-choice-row { font-size: 13px; color: var(--text-label); }
 .tagger-model-row { display: flex; align-items: end; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .tagger-model-field { min-width: min(180px, 100%); flex: 1; }
 .tagger-model-state { font-size: 12px; color: var(--text-faint); line-height: 38px; }
@@ -411,7 +413,7 @@
 .settings-body .tagger-grid label { font-size: 13px; color: var(--text); }
 .settings-body .tagger-grid :is(input, select, textarea) { min-height: 34px; background: var(--surface-soft); color: var(--text); font: inherit; box-sizing: border-box; }
 .settings-body .tagger-grid textarea { line-height: 1.6; padding: 10px 12px; }
-.settings-body .setting-numbers, .settings-body .setting-text, .setting-toggles { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.settings-body .setting-numbers, .setting-toggles { padding: 14px 0; border-bottom: 1px solid var(--border); }
 .settings-body .setting-numbers label { display: flex; align-items: center; justify-content: space-between; }
 .settings-body .setting-numbers input[type=number] { width: 92px; text-align: right; }
 .setting-toggles { display: grid; gap: 16px; }
