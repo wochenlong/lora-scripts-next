@@ -11,7 +11,7 @@ const configureCache = vi.hoisted(() => vi.fn())
 vi.mock("../composables/useTagTranslations", () => ({ useTagTranslations: () => ({ configureCache }) }))
 
 vi.mock("../api/llm", () => ({
-  llmApi: { providerModels: vi.fn(), config: vi.fn(), saveConfig: vi.fn(), connectionTest: vi.fn(), localVisionStatus: vi.fn(), localVisionAction: vi.fn() },
+  llmApi: { providerModels: vi.fn(), config: vi.fn(), saveConfig: vi.fn(), connectionTest: vi.fn(), localVisionStatus: vi.fn(), selectLocalModel: vi.fn(), localVisionAction: vi.fn() },
   isVerifiedProfile: (profile: { enabled: boolean; ready: boolean; capabilities: string[]; verified_capabilities?: string[] }, capability: string) => Boolean(profile.enabled && profile.ready && profile.capabilities.includes(capability) && profile.verified_capabilities?.includes(capability)),
 }))
 const Dialog = defineComponent({ props: { modelValue: { type: Boolean, required: true } }, template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>' })
@@ -85,7 +85,7 @@ describe("shared LLM settings", () => {
   })
   it("allows text-only translation while the caption route contains only vision", async () => {
     const wrapper = await open()
-    const selectors = wrapper.findAll(".llm-advanced-settings select")
+    const selectors = wrapper.findAll(".model-routes select")
     expect(selectors[0].findAll("option").map(option => option.attributes("value"))).toEqual(["", "text", "vision"])
     expect(selectors[1].findAll("option").map(option => option.attributes("value"))).toEqual(["", "vision"])
     const textCard = wrapper.get('[data-profile-id="text"]')
@@ -131,10 +131,26 @@ describe("shared LLM settings", () => {
     expect(wrapper.text()).toContain("请先保存修改")
   })
 
+  it("selects another managed model without downloading in the background", async () => {
+    vi.useFakeTimers()
+    const wrapper = await open()
+    const status = { state: "missing" as const, installed: false, downloaded_bytes: 0, total_bytes: 0, model_id: "first",
+      models: ["first", "second"].map(id => ({ id, name: id, size_bytes: 123, capabilities: ["text"] })) }
+    vi.mocked(llmApi.localVisionStatus).mockResolvedValue(status)
+    vi.mocked(llmApi.selectLocalModel).mockResolvedValue({ ...status, model_id: "second" })
+    vi.advanceTimersByTime(1200)
+    await flushPromises()
+    await wrapper.get(".gguf-picker select").setValue("second")
+    await wrapper.get(".gguf-picker button").trigger("click")
+    await flushPromises()
+    expect(llmApi.selectLocalModel).toHaveBeenCalledWith({ expected_id: "first", model_id: "second" })
+    expect(llmApi.localVisionAction).not.toHaveBeenCalled()
+  })
+
   it("shares the vision asset controls with translation without an automatic download", async () => {
     vi.useFakeTimers()
     const wrapper = await open()
-    expect(wrapper.get(".llm-managed-profile").text()).toContain("Qwen3.5-2B")
+    expect(wrapper.get(".llm-managed-profile").text()).toContain(i18n.global.t("tagger.caption.localRuntimeTitle"))
     expect(llmApi.localVisionAction).not.toHaveBeenCalled()
     vi.mocked(llmApi.localVisionStatus).mockImplementation(() => new Promise(() => {}))
     vi.advanceTimersByTime(1200)
@@ -156,7 +172,7 @@ describe("shared LLM settings", () => {
     await flushPromises()
     expect((wrapper.get(".llm-save").element as HTMLButtonElement).disabled).toBe(true)
     await wrapper.get('[data-profile-id="text"] .llm-profile-name').setValue("Draft typed during refresh")
-    await wrapper.get(".llm-advanced-settings select").setValue("vision")
+    await wrapper.get(".model-routes select").setValue("vision")
     await wrapper.get(".llm-caption-cache").setValue(false)
     await wrapper.get(".llm-local-fallback").setValue(false)
     const ready = config()
@@ -300,7 +316,7 @@ describe("shared LLM settings", () => {
 
   it("keeps local route and cache edits while adopting a runtime-only configuration update", async () => {
     const wrapper = await open()
-    await wrapper.get(".llm-advanced-settings select").setValue("vision")
+    await wrapper.get(".model-routes select").setValue("vision")
     await wrapper.get(".llm-translation-cache").setValue(false)
     await wrapper.get(".llm-local-fallback").setValue(false)
     const updated = config()
@@ -431,7 +447,7 @@ describe("shared LLM settings", () => {
     await wrapper.get('[data-profile-id="text"]').findAll("button")[0].trigger("click")
     await flushPromises()
     expect(llmApi.connectionTest).toHaveBeenCalledWith({ profile_id: "text" })
-    expect(wrapper.findAll(".llm-advanced-settings select")[1].findAll("option").map(option => option.attributes("value"))).toContain("text")
+    expect(wrapper.findAll(".model-routes select")[1].findAll("option").map(option => option.attributes("value"))).toContain("text")
   })
 
   it("reports a text-only detection as unavailable for image captioning", async () => {
@@ -524,3 +540,20 @@ it.each(["https://relay.test", "https://relay.test/v1/", "https://relay.test/v1/
     )
   },
 )
+
+it("discovers keyless local models and saves one shared local endpoint", async () => {
+  const wrapper = await open()
+  await wrapper.get(".llm-add-profile").trigger("click")
+  await wrapper.findAll(".provider-row button")[3]!.trigger("click")
+  vi.useFakeTimers()
+  vi.mocked(llmApi.providerModels).mockResolvedValue({ models: ["local-vl"] })
+  await wrapper.get(".local-services button").trigger("click")
+  await vi.advanceTimersByTimeAsync(850)
+  const endpoint = "http://127.0.0.1:11434/v1/chat/completions"
+  expect(llmApi.providerModels).toHaveBeenCalledWith("local", "", expect.anything(), endpoint)
+  vi.mocked(llmApi.saveConfig).mockResolvedValue(config())
+  await wrapper.get(".llm-save").trigger("click")
+  expect(vi.mocked(llmApi.saveConfig).mock.calls[0]![0].profiles).toContainEqual(
+    expect.objectContaining({ endpoint, model: "local-vl", source: "local-endpoint", api_key: "" }),
+  )
+})

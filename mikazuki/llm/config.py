@@ -94,6 +94,8 @@ def validate_profile(raw: dict, previous: dict | None = None, *, stored=False) -
     if not languages or len(languages) > 32 or any(item != "*" and not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", item) for item in languages):
         raise LLMContractError("profile.languages is invalid")
     api_key = _string(raw.get("api_key", previous.get("api_key", "") if previous else ""), "profile.api_key", 1000)
+    if previous and endpoint != previous.get("endpoint") and ("api_key" not in raw or api_key == SECRET_MASK):
+        api_key = ""
     if api_key == SECRET_MASK and previous:
         api_key = str(previous.get("api_key", ""))
     elif api_key == SECRET_MASK:
@@ -440,6 +442,8 @@ class UnifiedConfigStore:
                 routes.pop(route_name, None)
                 continue
             selected = routes.get(route_name)
+            if selected == "":
+                continue  # Explicit automatic routing, including when no remote is ready.
             if selected not in ids:
                 routes[route_name] = remote_ids[0] if remote_ids else profiles[0]["id"]
         config = {
@@ -528,7 +532,7 @@ class UnifiedConfigStore:
         selected = next((profile for profile in remotes if profile["id"] == selected_id), None)
         if selected is None and remotes:
             selected = remotes[0]
-            routes["translation"] = selected["id"]
+            # The legacy remote-only view must never override a shared local route.
         if selected is None:
             if not remotes:
                 document["remote_profiles"] = copy.deepcopy(DEFAULT_CONFIG["remote_profiles"])

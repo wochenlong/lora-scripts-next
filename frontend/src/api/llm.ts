@@ -69,7 +69,12 @@ export interface CaptionPromptPresetDocument {
   settings: { default_caption_preset_id?: string | null; legacy_imported?: boolean }
 }
 
+export interface GgufCatalog { repository: string; revision: string; files: [string, number, string][] }
+export interface LocalSelection { expected_id: string; model_id?: string; repository?: string; revision?: string; weights?: string; projector?: string }
 export interface LocalVisionStatus {
+  models?: Array<{ id: string; name: string; capabilities: string[]; size_bytes: number }>
+  model_name?: string
+  capabilities?: string[]
   state: string
   model_id?: string
   model_filename?: string
@@ -109,6 +114,8 @@ export const llmApi = {
   importLegacyPromptPresets: (revision: string) => apiData<CaptionPromptPresetDocument>("/api/llm/prompt-presets/import-legacy", { method: "POST", body: JSON.stringify({ confirmed: true, revision }) }),
   connectionTest: (body: { capability?: "text" | "vision"; profile_id?: string; image_path?: string; prompt?: string; language?: string }) =>
     apiData<Record<string, unknown>>("/api/llm/connection-test", { method: "POST", body: JSON.stringify(body) }),
+  discoverGguf: (repository: string) => apiData<GgufCatalog>("/api/llm/local-vision/catalog?repository=" + encodeURIComponent(repository)),
+  selectLocalModel: (body: LocalSelection) => apiData<LocalVisionStatus>("/api/llm/local-vision/select", { method: "POST", body: JSON.stringify(body) }),
   localVisionManifest: () => apiData<Record<string, unknown>>("/api/llm/local-vision/manifest"),
   localVisionStatus: (signal?: AbortSignal) => apiData<LocalVisionStatus>("/api/llm/local-vision/status", { signal }),
   localVisionAction: (action: "setup" | "start" | "stop" | "cancel") =>

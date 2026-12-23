@@ -81,12 +81,13 @@ def test_late_verification_cannot_verify_changed_endpoint(store):
     assert store.load()["profiles"][0]["verified_capabilities"] == []
 
 
-def test_remote_credentials_are_runtime_only_and_required_after_restart(store, monkeypatch):
+def test_remote_credentials_required_after_restart_without_user_vault(store, monkeypatch):
     trusted(store, "remote")
     assert store.load()["profiles"][0]["ready"]
     assert "runtime-test-key" not in store.path.read_text()
     from mikazuki.llm import secrets
     monkeypatch.setattr(secrets, "_credentials", {})
+    monkeypatch.setattr(secrets.vault, "ENABLED", False)
     assert not store.load()["profiles"][0]["ready"]
     with pytest.raises(LLMRouteError):
         UnifiedLLMService(store).resolve("text")
@@ -170,3 +171,21 @@ def test_global_fallback_never_changes_remote_first_policy(store):
     trusted(store, "remote")
     trusted(store, "local")
     assert UnifiedLLMService(store).resolve("text", profile_id="local").id == "remote"
+
+
+@pytest.mark.parametrize("destination", ["local", "remote"])
+def test_both_features_use_one_saved_profile(store, destination):
+    local = profile("local", source="local-endpoint", api_key="", endpoint="http://127.0.0.1:18080/v1/chat/completions")
+    store.save({"profiles": [profile(), local], "local_fallback_enabled": False,
+                "routes": {"translation": destination, "caption": destination}})
+    trusted(store, "remote")
+    trusted(store, "local")
+    service = UnifiedLLMService(store)
+    for capability in ("text", "vision"):
+        assert [item.id for item in service.candidates(capability)] == [destination]
+    assert "runtime-test-key" not in store.path.read_text(encoding="utf-8")
+    if destination == "local":
+        store.save({"profiles": [profile(), {**local, "enabled": False}]})
+        for capability in ("text", "vision"):
+            with pytest.raises(LLMRouteError):
+                service.candidates(capability)

@@ -1,4 +1,4 @@
-"""Qwen3.5 图文资产和进程唯一管理器；不消费旧 local 配置。"""
+"""GGUF 图文资产和进程唯一管理器；不消费旧 local 配置。"""
 from __future__ import annotations
 
 import asyncio
@@ -66,12 +66,16 @@ def write_json(path, value):
 class ManagedModelService:
     def __init__(self, translation_root, unified_config_store, *, files=None, scheduler=None):
         self.translation_root = safe_path(translation_root)
-        self.root = self.translation_root / "models" / locked.ASSET_ID / locked.REVISION
-        safe_path(self.root, self.translation_root).mkdir(parents=True, exist_ok=True)
-        self.files = tuple(files or locked.FILES)
-        self.model_path = self.root / self.files[0][0]
-        self.mmproj_path = self.root / self.files[1][0]
-        self.metadata_path = self.root / "local-model.json"
+        self.selection_path = safe_path(self.translation_root / "models" / "selection.json", self.translation_root)
+        self.models = {item.id: item for item in locked.BUILTINS}
+        selected = locked.DEFAULT
+        if self.selection_path.is_file():
+            data = json.loads(self.selection_path.read_text(encoding="utf-8"))
+            for entry in data["custom"]:
+                item = locked.custom_model(entry["repository"], entry["revision"], entry["files"])
+                self.models[item.id] = item
+            selected = self.models[data["active"]]
+        self._bind_model(selected, files)
         self.runtime_root = self.translation_root / "models" / "llama-runtime" / locked.RUNTIME_VERSION / locked.RUNTIME_SHA256[:16]
         self.archive_path = self.runtime_root.parent / locked.RUNTIME_FILENAME
         self.runtime_executable = self.runtime_root / "llama-server.exe"
@@ -85,8 +89,43 @@ class ManagedModelService:
         self._runtime_port = None
         self._verified = self._installed_verified = self._runtime_verified = False
         self._file_signatures = None
-        self._runtime = {"state": "missing", "downloaded_bytes": 0, "total_bytes": sum(item[1] for item in self.files), "error": None}
         self._runtime_install = {"state": "missing", "downloaded_bytes": 0, "total_bytes": locked.RUNTIME_SIZE, "error": None}
+
+    def _bind_model(self, model, files=None):
+        root = self.translation_root / "models" / model.id / model.revision
+        safe_path(root, self.translation_root).mkdir(parents=True, exist_ok=True)
+        self.root, self.model = root, model
+        self.files = tuple(files or model.files)
+        self.model_path = root / self.files[0][0]
+        self.mmproj_path = root / self.files[1][0] if len(self.files) > 1 else None
+        self.metadata_path = root / "local-model.json"
+        self._installed_verified = self._verified = False
+        self._file_signatures = None
+        self._runtime = {"state": "missing", "downloaded_bytes": 0, "total_bytes": sum(item[1] for item in self.files), "error": None}
+
+    async def select_model(self, model, expected_id):
+        with self._operation(), self.scheduler.idle_guard():
+            if self.model.id != expected_id or self._live():
+                raise LLMRequestError("请先停止当前本地模型并刷新状态", "llm_local_busy")
+            models = {**self.models, model.id: model}
+            if len(models) > 24:
+                raise ValueError("model limit reached")
+            root = self.translation_root / "models" / model.id / model.revision
+            safe_path(root, self.translation_root).mkdir(parents=True, exist_ok=True)
+            write_json(self.selection_path, {"active": model.id, "custom": [
+                item.summary() for item in models.values() if item not in locked.BUILTINS]})
+            with self._state_lock:
+                self.models = models
+                self._bind_model(model)
+                self._runtime_install["error"] = None
+                self._runtime.update(state="checking")
+            try:
+                await asyncio.to_thread(self._validate_model_install)
+                await asyncio.to_thread(self._validate_runtime_install)
+                self._runtime.update(state="ready")
+            except (RuntimeError, OSError, ValueError):
+                self._runtime.update(state="missing")
+            return self.status()
 
     @contextmanager
     def _operation(self):
@@ -129,10 +168,11 @@ class ManagedModelService:
             elif state == "running":
                 state = "error"
             return {
-                "model_id": locked.ASSET_ID, "asset_id": locked.ASSET_ID, "revision": locked.REVISION,
+                "models": [item.summary() for item in self.models.values()], "model_name": self.model.name,
+                "model_id": self.model.id, "asset_id": self.model.id, "revision": self.model.revision,
                 "runtime_version": locked.RUNTIME_VERSION, "model_filename": self.files[0][0],
-                "model_url": f"https://huggingface.co/{locked.REPOSITORY}/resolve/{locked.REVISION}/{self.files[0][0]}",
-                "model_path": str(self.model_path), "mmproj_path": str(self.mmproj_path),
+                "model_url": f"https://huggingface.co/{self.model.repository}/resolve/{self.model.revision}/{self.files[0][0]}",
+                "model_path": str(self.model_path), "mmproj_path": str(self.mmproj_path) if self.mmproj_path else None,
                 "state": state, "ready": self._verified and self._live(), "installed": self._installed_verified,
                 "size_bytes": sum((self.root / name).stat().st_size for name, _, _ in self.files if (self.root / name).is_file()),
                 "downloaded_bytes": self._runtime["downloaded_bytes"], "total_bytes": self._runtime["total_bytes"],
@@ -140,7 +180,7 @@ class ManagedModelService:
                 "runtime_state": self._runtime_install["state"], "runtime_downloaded_bytes": self._runtime_install["downloaded_bytes"],
                 "runtime_total_bytes": self._runtime_install["total_bytes"], "endpoint": self.upstream_endpoint(),
                 "port": self._runtime_port or 0, "pid": self._process.pid if self._live() else None,
-                "capabilities": list(locked.CAPABILITIES), "languages": list(locked.LANGUAGES),
+                "capabilities": list(self.model.capabilities), "languages": list(locked.LANGUAGES),
                 "estimated_peak_rss_bytes": None, "supported": locked.platform_supported(),
                 "queue": self.scheduler.snapshot(), "error": self._runtime["error"] or self._runtime_install["error"],
             }
@@ -177,7 +217,7 @@ class ManagedModelService:
             progress["downloaded_bytes"] += size
             return
         self._ensure_space(size)
-        fd, temporary = tempfile.mkstemp(prefix=".qwen-", suffix=".download", dir=target.parent)
+        fd, temporary = tempfile.mkstemp(prefix=".gguf-", suffix=".download", dir=target.parent)
         os.close(fd)
         prior = progress["downloaded_bytes"]
         try:
@@ -216,9 +256,9 @@ class ManagedModelService:
         mirrors = [configured] if configured in {"https://huggingface.co", "https://hf-mirror.com"} else []
         mirrors.extend(["https://huggingface.co", "https://hf-mirror.com"])
         for name, size, sha in self.files:
-            await self._fetch_file(self.root / name, size, sha, [f"{host}/{locked.REPOSITORY}/resolve/{locked.REVISION}/{name}" for host in mirrors], self._runtime)
+            await self._fetch_file(self.root / name, size, sha, [f"{host}/{self.model.repository}/resolve/{self.model.revision}/{name}" for host in mirrors], self._runtime)
         await asyncio.to_thread(self._validate_model_install)
-        write_json(self.metadata_path, {"asset_id": locked.ASSET_ID, "revision": locked.REVISION,
+        write_json(self.metadata_path, {"asset_id": self.model.id, "revision": self.model.revision,
                                        "files": [{"name": name, "size_bytes": size, "sha256": sha} for name, size, sha in self.files]})
         self._runtime.update(state="ready", error=None)
 
@@ -403,7 +443,8 @@ class ManagedModelService:
                 self._runtime.update(state="error", error=getattr(error, "code", "llm_local_install_failed"))
 
     def _runtime_extra_arguments(self):
-        return ["--mmproj", str(self.mmproj_path), "--no-mmproj-offload", "-ngl", "0", "-t", "4", "-tb", "4", "--parallel", "1", "-c", "4096"]
+        vision = ["--mmproj", str(self.mmproj_path), "--no-mmproj-offload"] if self.mmproj_path else []
+        return vision + ["-ngl", "0", "-t", "4", "-tb", "4", "--parallel", "1", "-c", "4096"]
 
     async def _drain_stderr(self):
         try:
@@ -416,8 +457,8 @@ class ManagedModelService:
             pass
 
     def _profile(self):
-        return LLMProfile(id=locked.ASSET_ID, name="Qwen3.5-2B 本地共享模型", endpoint=self.upstream_endpoint(), model=locked.ASSET_ID,
-                          source="managed-local", capabilities=locked.CAPABILITIES, languages=locked.LANGUAGES, asset_id=locked.ASSET_ID, revision=locked.REVISION)
+        return LLMProfile(id=self.model.id, name=self.model.name, endpoint=self.upstream_endpoint(), model=self.model.id,
+                          source="managed-local", capabilities=self.model.capabilities, languages=locked.LANGUAGES, asset_id=self.model.id, revision=self.model.revision)
 
     async def _diagnostics(self):
         profile = self._profile()
@@ -433,6 +474,8 @@ class ManagedModelService:
         text = parse_json_content(content)
         if envelope.get("choices", [{}])[0].get("finish_reason") == "length" or set(text) != {"translation", "language"} or text.get("language") != "zh-CN" or not isinstance(text.get("translation"), str) or "红" not in text["translation"] or not any(word in text["translation"] for word in ("盒", "箱")):
             raise RuntimeError("managed_text_diagnostic_failed")
+        if not self.mmproj_path:
+            return
         image = Image.new("RGB", (128, 128), "red")
         image.paste(Image.new("RGB", (64, 128), "blue"), (64, 0))
         output = io.BytesIO()
@@ -449,25 +492,30 @@ class ManagedModelService:
     def _register_verified(self):
         with configuration_lock(self.unified_config_store.path):
             config = self.unified_config_store.load()
-            previous = next((item for item in config["profiles"] if item["id"] == locked.ASSET_ID), {})
-            profiles = [item for item in config["profiles"] if item["id"] != locked.ASSET_ID]
-            profiles.append({"id": locked.ASSET_ID, "name": previous.get("name", "Qwen3.5-2B 本地共享模型"), "source": "managed-local",
-                            "endpoint": self.upstream_endpoint(), "model": locked.ASSET_ID, "asset_id": locked.ASSET_ID, "revision": locked.REVISION,
-                            "capabilities": list(locked.CAPABILITIES), "languages": list(locked.LANGUAGES), "enabled": previous.get("enabled", True),
+            previous = next((item for item in config["profiles"] if item["id"] == self.model.id), {})
+            profiles = [item for item in config["profiles"] if item["id"] != self.model.id]
+            profiles.append({"id": self.model.id, "name": previous.get("name", self.model.name), "source": "managed-local",
+                            "endpoint": self.upstream_endpoint(), "model": self.model.id, "asset_id": self.model.id, "revision": self.model.revision,
+                            "capabilities": list(self.model.capabilities), "languages": list(locked.LANGUAGES), "enabled": previous.get("enabled", True),
                             "metadata": previous.get("metadata", {}), "ready": False})
-            self.unified_config_store.save({"profiles": profiles})
-            selected = next(item for item in self.unified_config_store.load()["profiles"] if item["id"] == locked.ASSET_ID)
-            for capability in locked.CAPABILITIES:
-                self.unified_config_store.record_verification(locked.ASSET_ID, config_revision(selected), capability, successful=True)
+            # Keep explicit choices attached to the managed slot, never to a different server.
+            routes = dict(config.get("routes", {}))
+            for route, capability in (("translation", "text"), ("caption", "vision")):
+                if routes.get(route) in self.models and capability in self.model.capabilities:
+                    routes[route] = self.model.id
+            self.unified_config_store.save({"profiles": profiles, "routes": routes})
+            selected = next(item for item in self.unified_config_store.load()["profiles"] if item["id"] == self.model.id)
+            for capability in self.model.capabilities:
+                self.unified_config_store.record_verification(self.model.id, config_revision(selected), capability, successful=True)
 
     def _invalidate(self):
         self._verified = False
         try:
             with configuration_lock(self.unified_config_store.path):
-                profile = next((item for item in self.unified_config_store.load()["profiles"] if item["id"] == locked.ASSET_ID), None)
+                profile = next((item for item in self.unified_config_store.load()["profiles"] if item["id"] == self.model.id), None)
                 if profile:
-                    for capability in locked.CAPABILITIES:
-                        self.unified_config_store.record_verification(locked.ASSET_ID, config_revision(profile), capability, successful=False)
+                    for capability in self.model.capabilities:
+                        self.unified_config_store.record_verification(self.model.id, config_revision(profile), capability, successful=False)
         except (LLMConfigConflict, LLMContractError, OSError, ValueError):
             # Runtime cleanup remains authoritative even if a concurrent config
             # edit made the verification fingerprint stale.
@@ -482,7 +530,7 @@ class ManagedModelService:
         await asyncio.to_thread(self._validate_model_install)
         await asyncio.to_thread(self._validate_runtime_install)
         self._runtime_port = self._allocate_loopback_port()
-        command = [str(self.runtime_executable), "-m", str(self.model_path), "--alias", locked.ASSET_ID, "--host", "127.0.0.1", "--port", str(self._runtime_port),
+        command = [str(self.runtime_executable), "-m", str(self.model_path), "--alias", self.model.id, "--host", "127.0.0.1", "--port", str(self._runtime_port),
                    "--jinja", "--reasoning", "off", "--reasoning-budget", "0", "--chat-template-kwargs", '{"enable_thinking":false}', "--slots"]
         command.extend(self._runtime_extra_arguments())
         self._process_loop = asyncio.get_running_loop()

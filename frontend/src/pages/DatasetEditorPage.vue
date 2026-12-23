@@ -84,10 +84,10 @@ const translationSettingsLoading = ref(false)
 const translationSettingsError = ref("")
 const translationReadinessLoaded = ref(false)
 const llmProfiles = ref<LlmProfile[]>([])
-const activeRemoteId = ref("default")
+const translationRoute = ref("default")
 const llmMode = ref<"remote" | "local">("remote")
 const committedLlmProfiles = ref<LlmProfile[]>([])
-const committedActiveRemoteId = ref("default")
+const committedTranslationRoute = ref("default")
 const committedLlmMode = ref<"remote" | "local">("remote")
 const translationCacheCount = ref(0)
 const dictionaryStatus = ref<TagDictionaryStatus>({ state: "missing", installed: false, row_count: 0, size_bytes: 0, error: null })
@@ -266,7 +266,7 @@ async function onLlmModeChange(value: "remote" | "local") {
       ...current,
       revision: sharedConfigRevision.value || current.revision,
       local_fallback_enabled: value === "local",
-      routes: { ...current.routes, translation: activeRemoteId.value },
+      routes: current.routes,
     })
     sharedConfigRevision.value = saved.revision || ""
   } catch {
@@ -306,13 +306,13 @@ function cloneProfiles(profiles: LlmProfile[]) {
 
 function snapshotTranslationSettings() {
   committedLlmProfiles.value = cloneProfiles(llmProfiles.value)
-  committedActiveRemoteId.value = activeRemoteId.value
+  committedTranslationRoute.value = translationRoute.value
   committedLlmMode.value = llmMode.value
 }
 
 function restoreTranslationSettings() {
   llmProfiles.value = cloneProfiles(committedLlmProfiles.value)
-  activeRemoteId.value = committedActiveRemoteId.value
+  translationRoute.value = committedTranslationRoute.value
   llmMode.value = committedLlmMode.value
 }
 
@@ -322,9 +322,7 @@ function applyTranslationSettings(config: LlmConfig) {
   sharedLocalTextReady.value = config.profiles.some(profile => profile.source !== "remote" && translationProfileReady(profile))
   llmProfiles.value = config.profiles
   const configuredRoute = config.routes.translation
-  activeRemoteId.value = config.profiles.some(profile => profile.source === "remote" && profile.id === configuredRoute)
-    ? configuredRoute
-    : config.profiles.find(profile => profile.source === "remote")?.id || "default"
+  translationRoute.value = configuredRoute || ""
   llmMode.value = config.local_fallback_enabled ? "local" : "remote"
   snapshotTranslationSettings()
 }
@@ -378,23 +376,24 @@ function translationProfileReady(profile: LlmProfile) {
     profile.verified_capabilities?.includes("text") &&
     (profile.languages.includes("zh-CN") || profile.languages.includes("*")))
 }
-const remoteProfileConfigured = computed(() => llmProfiles.value.some(profile => {
+const explicitLocal = computed(() => llmProfiles.value.some(profile => profile.id === translationRoute.value && profile.source !== "remote"))
+const remoteProfileConfigured = computed(() => !explicitLocal.value && llmProfiles.value.some(profile => {
   if (profile.source !== "remote" || !translationProfileReady(profile)) return false
   const endpoint = profile.endpoint.trim().toLowerCase()
   return Boolean(profile.api_key_configured || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//.test(endpoint))
 }))
-const localTranslationReady = computed(() => llmProfiles.value.some(profile => translationProfileReady(profile) && (
+const localTranslationReady = computed(() => llmProfiles.value.some(profile => (!explicitLocal.value || translationRoute.value === profile.id) && translationProfileReady(profile) && (
   profile.source === "local-endpoint" ||
   (profile.source === "managed-local" && localModelStatus.value.state === "running" && localModelStatus.value.installed)
 )))
-const translationAvailable = computed(() => Boolean(translationProvider.value === "mymemory" || dictionaryStatus.value.installed || remoteProfileConfigured.value || (llmMode.value === "local" && localTranslationReady.value)))
+const translationAvailable = computed(() => Boolean(translationProvider.value === "mymemory" || dictionaryStatus.value.installed || remoteProfileConfigured.value || ((llmMode.value === "local" || explicitLocal.value) && localTranslationReady.value)))
 const translationUnavailableHint = computed(() => t("datasetEditor.caption.translationUnavailable"))
 
 async function ensureLlmReady() {
   const lifecycle = editorLifecycleGeneration
   await Promise.all([loadTranslationSettings(true), loadLocalModelStatus()])
   if (!editorActive || lifecycle !== editorLifecycleGeneration) return false
-  const ready = dictionaryStatus.value.installed || remoteProfileConfigured.value || (llmMode.value === "local" && localTranslationReady.value)
+  const ready = dictionaryStatus.value.installed || remoteProfileConfigured.value || ((llmMode.value === "local" || explicitLocal.value) && localTranslationReady.value)
   if (!ready) {
     const message = llmMode.value === "local"
       ? t("datasetEditor.caption.translationLocalUnavailable")

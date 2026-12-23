@@ -70,6 +70,13 @@ class UnifiedLLMService:
         allow_local_fallback: bool | None = None,
     ) -> LLMProfile:
         config = self.config(masked=False)
+        # An explicitly configured local translator is independent of the
+        # automatic remote-first fallback switch. Never send its text elsewhere.
+        if capability == "text":
+            route = config.get("routes", {}).get("translation")
+            local = next((p for p in config["profiles"] if p["id"] == route and p["source"] != "remote"), None)
+            if local and (not profile_id or profile_id == route):
+                return choose_profile([local], capability, language=language, allow_local_fallback=True)
         if capability == "vision" and not profile_id:
             # A stored local destination must never participate in remote-first ranking.
             route = config.get("routes", {}).get("caption")
@@ -103,7 +110,7 @@ class UnifiedLLMService:
     def candidates(self, capability, *, language=None, profile_id=None, allow_local_fallback=None):
         # Automatic routes and translation retain their existing fallback policy.
         resolved = self.resolve(capability, language=language, profile_id=profile_id, allow_local_fallback=allow_local_fallback)
-        if capability == "vision" and not resolved.is_remote:
+        if not resolved.is_remote:
             return [resolved]
         if capability == "vision" and profile_id:
             if allow_local_fallback is not True:

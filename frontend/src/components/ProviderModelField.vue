@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
-import { chatEndpoint } from "../api/chatEndpoint"
+import { chatEndpoint, isLoopback } from "../api/chatEndpoint"
 import { llmApi } from "../api/llm"
 
 const props = defineProps<{
@@ -11,6 +11,7 @@ const props = defineProps<{
   modelValue: string
   disabled?: boolean
   fresh?: boolean
+  local?: boolean
 }>()
 const emit = defineEmits<{ "update:modelValue": [model: string] }>()
 const { t } = useI18n()
@@ -24,17 +25,18 @@ function choose(value: string) {
   emit("update:modelValue", value.trim())
 }
 
-watch(() => [props.provider?.name, props.credential, props.endpoint] as const, ([name, raw, address], _, cleanup) => {
+watch(() => [props.provider?.name, props.credential, props.endpoint, props.local] as const, ([name, raw, address, local], _, cleanup) => {
   fetched.value = []
   state.value = ""
   const key = (raw || "").trim()
-  const endpoint = name ? undefined : chatEndpoint(address)
-  if ((!name && !endpoint) || !key || key.includes("*") || props.disabled) return
+  const endpoint = local || !name ? chatEndpoint(address) : undefined
+  if (local && !isLoopback(address)) return
+  if ((!name && !endpoint) || (!local && !key) || key.includes("*") || props.disabled) return
   const controller = new AbortController()
   const timer = setTimeout(async () => {
     state.value = "fetchingModels"
     try {
-      const { models } = await llmApi.providerModels(name || "custom", key, controller.signal, endpoint)
+      const { models } = await llmApi.providerModels(local ? "local" : name || "custom", key, controller.signal, endpoint)
       if (controller.signal.aborted || !models?.length) return
       fetched.value = models
       if (props.fresh && !props.disabled && !edited && !models.includes(props.modelValue)) {
@@ -43,7 +45,7 @@ watch(() => [props.provider?.name, props.credential, props.endpoint] as const, (
     } catch {
       // Never surface a transport error that might include request details.
     } finally {
-      if (!controller.signal.aborted) state.value = fetched.value.length ? "" : name ? "builtinModels" : "manualModel"
+      if (!controller.signal.aborted) state.value = fetched.value.length ? "" : name && !local ? "builtinModels" : "manualModel"
     }
   }, 800)
   cleanup(() => { clearTimeout(timer); controller.abort() })

@@ -42,6 +42,10 @@ def model_catalog(config: dict, local_status: dict) -> list[dict]:
     for profile in config.get("profiles", []):
         if not profile.get("enabled", True) or "vision" not in profile.get("capabilities", []):
             continue
+        if profile.get("source") == "managed-local" and local_status.get("model_id") and profile["id"] != local_status["model_id"]:
+            continue
+        if profile.get("verified_capabilities") and "vision" not in profile["verified_capabilities"]:
+            continue
         model_name = str(profile.get("model") or "")
         remote = profile.get("source") == "remote"
         models.append({
@@ -54,12 +58,14 @@ def model_catalog(config: dict, local_status: dict) -> list[dict]:
             "ready": bool(profile.get("ready", False)), "profile_id": profile["id"],
             "parameters": list(CAPTION_PARAMETERS),
         })
-    from mikazuki.llm.model_manifest import ASSET_ID, FILES
-    local_id = ASSET_ID
-    if not any(item.get("profile_id") == local_id for item in models):
+    from mikazuki.llm.model_manifest import DEFAULT
+    local_id = local_status.get("model_id") or DEFAULT.id
+    if ("vision" in local_status.get("capabilities", DEFAULT.capabilities)
+            and not any(item.get("profile_id") == local_id for item in models)):
         models.append({
-            "id": "llm:" + local_id, "name": "Qwen3.5-2B", "model": FILES[0][0],
-            "family": "Qwen", "author": "Qwen", "runtime": "local", "output": "natural",
+            "id": "llm:" + local_id, "name": local_status.get("model_name") or DEFAULT.name,
+            "model": local_status.get("model_filename") or DEFAULT.files[0][0],
+            "family": "Vision LLM", "author": "", "runtime": "local", "output": "natural",
             "capabilities": ["caption", "vision"], "languages": ["zh-CN", "en"],
             "downloaded": bool(local_status.get("installed")), "ready": False,
             "profile_id": local_id, "parameters": list(CAPTION_PARAMETERS),

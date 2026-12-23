@@ -84,21 +84,24 @@ _MODEL_URLS = {
 async def provider_models(provider: str, key: str, endpoint: str = "") -> list[str]:
     """Use the same endpoint policy as inference. Never follow redirects with a draft key."""
     url = _MODEL_URLS.get(provider)
-    if provider == "custom":
+    if provider in {"custom", "local"}:
         if len(endpoint) > 500 or any(c in endpoint for c in "\\?#") or any(c.isspace() for c in endpoint):
             return []
         try:
             _validate_endpoint(endpoint)
         except LLMContractError:
             return []
+        if provider == "local" and urlparse(endpoint).hostname not in {"127.0.0.1", "localhost", "::1"}:
+            return []
         if not endpoint.endswith("/chat/completions"):
             return []
         url = endpoint.removesuffix("/chat/completions") + "/models"
-    if not url or not key or len(key) > 8192 or not key.isascii() or not key.isprintable():
+    if not url or (not key and provider != "local") or len(key) > 8192 or not key.isascii() or not key.isprintable():
         return []
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8), trust_env=provider != "custom") as session:
-            async with session.get(url, headers={"Authorization": f"Bearer {key}"}, allow_redirects=False) as response:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8), trust_env=provider in _MODEL_URLS) as session:
+            headers = {"Authorization": f"Bearer {key}"} if key else {}
+            async with session.get(url, headers=headers, allow_redirects=False) as response:
                 if response.status != 200:
                     return []
                 payload = await response.json()
@@ -110,7 +113,7 @@ async def provider_models(provider: str, key: str, endpoint: str = "") -> list[s
     ids = {}
     for row in rows:
         model = row.get("id") if isinstance(row, dict) else None
-        if not isinstance(model, str) or not model.isprintable() or key in model:
+        if not isinstance(model, str) or not model.isprintable() or (key and key in model):
             continue
         model = model.strip().removeprefix("models/") if provider == "Gemini" else model.strip()
         if model and len(model) <= 256:

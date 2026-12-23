@@ -91,6 +91,9 @@ def validate_config(raw_config, current_config=None):
     if not isinstance(raw_deepseek, dict):
         raise ValueError("deepseek must be an object")
 
+    if ("endpoint" in raw_deepseek and raw_deepseek["endpoint"] != config["deepseek"].get("endpoint")
+            and raw_deepseek.get("api_key", SECRET_MASK) == SECRET_MASK):
+        config["deepseek"]["api_key"] = ""
     _apply_secret(config["deepseek"], raw_deepseek, "api_key")
     for key, maximum_length in (("endpoint", 500), ("model", 200), ("system_prompt", 20_000)):
         if key not in raw_deepseek:
@@ -213,7 +216,7 @@ def _validate_remote_profile(raw, previous=None):
     model = _validate_string(raw.get("model", ""), "remote_profiles.model", 200).strip()
     api_key = _validate_string(raw.get("api_key", ""), "remote_profiles.api_key", 1000).strip()
     if api_key == SECRET_MASK and previous:
-        api_key = str(previous.get("api_key", ""))
+        api_key = str(previous.get("api_key", "")) if endpoint == previous.get("endpoint") else ""
     system_prompt = _validate_string(raw.get("system_prompt", DEFAULT_SYSTEM_PROMPT), "remote_profiles.system_prompt", 20_000).strip()
     if not profile_id or not name or not endpoint or not model:
         raise ValueError("remote profile id, name, endpoint, and model are required")
@@ -339,7 +342,8 @@ class OnlineServiceConfig:
                                  "reasoning_effort": remote["reasoning_effort"]},
                 })
             profiles = shared_remote + [profile for profile in profiles if profile.get("source") != "remote"]
-            routes["translation"] = config["active_remote_id"]
+            if not any(p["id"] == routes.get("translation") and p["source"] != "remote" for p in profiles):
+                routes["translation"] = config["active_remote_id"]
             if routes.get("caption") not in {profile["id"] for profile in profiles}:
                 routes.pop("caption", None)
         fallback = shared.get("local_fallback_enabled", True)

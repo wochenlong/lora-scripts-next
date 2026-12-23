@@ -215,9 +215,14 @@ function selectModel(identifier: string) {
   previewResult.value = ""
 }
 
+function preferredCaption(model: TaggerModel) {
+  return model.output === "natural" && model.profile_id && model.profile_id === llmProfiles.config.value.routes?.caption
+}
+
 function selectRuntime(next: "local" | "api") {
   if (next === "api" && !apiAvailable.value) return
   const selected = catalog.value.find(model => model.runtime === next && model.output === mode.value && model.id === selectedModelId.value)
+    || catalog.value.find(model => model.runtime === next && model.output === mode.value && preferredCaption(model))
     || catalog.value.find(model => model.runtime === next && model.output === mode.value && model.ready)
     || catalog.value.find(model => model.runtime === next && model.output === mode.value)
   if (selected) selectModel(selected.id)
@@ -226,8 +231,7 @@ function selectRuntime(next: "local" | "api") {
 function selectMethod(next: "tag" | "natural") {
   if (controlsLocked.value || next === mode.value) return
   const candidates = catalog.value.filter(model => model.output === next && (next === "tag" || model.capabilities.includes("vision")))
-  // Natural-language default follows the shared remote-first policy.
-  const selected = (next === "tag" ? candidates.find(model => model.id === form.interrogator_model) : undefined)
+  const selected = (next === "tag" ? candidates.find(model => model.id === form.interrogator_model) : candidates.find(preferredCaption))
     || candidates.find(model => model.runtime === "api" && model.ready)
     || candidates.find(model => model.runtime === "local" && model.ready)
     || candidates.find(model => model.runtime === "api") || candidates[0]
@@ -357,6 +361,7 @@ async function savePreset(remove = false, saveAs = false) {
 }
 
 async function loadLlmProfiles() {
+  const previous = llmProfiles.config.value.routes?.caption
   const revision = refreshGeneration
   await llmProfiles.load()
   if (llmProfiles.error.value) { captionError.value = llmProfiles.error.value; return }
@@ -375,9 +380,10 @@ async function loadLlmProfiles() {
       catalog.value = modelDocument.models
       const selected = catalog.value.find(model => model.id === selectedModelId.value)
       if (selected?.output === "natural") captionForm.profile_id = selected.profile_id || undefined
-      if (!selected || (mode.value === "natural" && !selected.ready)) {
+      if (!selected || (mode.value === "natural" && (previous !== llmProfiles.config.value.routes?.caption || !selected.ready))) {
         const candidates = catalog.value.filter(model => model.output === mode.value && (mode.value === "tag" || model.capabilities.includes("vision")))
-        const replacement = candidates.find(model => model.runtime === "api" && model.ready)
+        const replacement = candidates.find(preferredCaption)
+          || candidates.find(model => model.runtime === runtime.value && model.ready)
           || candidates.find(model => model.runtime === "local" && model.ready)
           || candidates.find(model => model.runtime === runtime.value) || candidates[0]
         if (replacement) selectModel(replacement.id)
