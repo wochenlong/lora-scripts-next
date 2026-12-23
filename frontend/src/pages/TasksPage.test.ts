@@ -111,30 +111,28 @@ function mountTasks(fetchImpl: (url: string, init?: RequestInit) => unknown) {
   })
 }
 
-it("keeps history list to the latest five tasks", async () => {
+it("keeps active jobs above the last five completions and includes every completion in history", async () => {
   const base = Math.floor(new Date(2026, 9, 14, 12).getTime() / 1000)
-  const wrapper = mountTasks((url) => {
-    if (url === "/api/tasks/auto_retry") return { auto_retry_max: 0 }
-    return {
-      tasks: Array.from({ length: 7 }, (_, index) => ({
-        id: `task-${index}`,
-        status: "FINISHED",
-        metadata: {
-          train_type: "sdxl-lora",
-          created_at: base - index * 3600,
-          output_name: `run-${index}`,
-        },
-      })),
-    }
-  })
+  const tasks = Array.from({ length: 7 }, (_, index) => ({
+    id: "task-" + index,
+    status: "FINISHED",
+    metadata: {
+      created_at: base - index * 3600,
+      finished_at: index === 6 ? base + 60 : base - index * 3600,
+      output_name: "run-" + index,
+    },
+  }))
+  const wrapper = mountTasks(url => url === "/api/tasks" ? { tasks: [
+    ...tasks,
+    { id: "queue", status: "QUEUED", metadata: { output_name: "waiting" } },
+    { id: "active", status: "RUNNING", metadata: { output_name: "training" } },
+  ] } : {})
+  const names = () => wrapper.findAll(".task-row h2").map(row => row.text())
   try {
     await flushPromises()
+    expect(names()).toEqual(["training", "waiting", "run-6", "run-0", "run-1", "run-2", "run-3"])
     await wrapper.findAll(".tasks-tabs button")[1]!.trigger("click")
-    await flushPromises()
-    expect(wrapper.findAll(".task-row")).toHaveLength(5)
-    expect(wrapper.get('[data-testid="tasks-history-cap"]').text()).toContain("5")
-    expect(wrapper.text()).toContain("run-0")
-    expect(wrapper.text()).not.toContain("run-5")
+    expect(names()).toEqual(["run-6", "run-0", "run-1", "run-2", "run-3", "run-4", "run-5"])
   } finally { wrapper.unmount() }
 })
 

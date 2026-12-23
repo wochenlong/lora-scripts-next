@@ -282,3 +282,7 @@ or GPU training is performed by these frontend tests.
 - Regenerated the tracked production frontend with Node 22.17.1 and the existing lockfile; it matches the dev build output.
 - Validation: `npm run check` passed (75 files / 505 tests, typecheck, lint, production build). Backend contract suites passed (135 + 119 tests; 6 skips). Large synthetic-weight suites were interrupted on Windows and are not included in those totals. No engine installation or GPU training was performed.
 - PR #519 remains subject to IryNeko review before merging into main.
+
+### Task list navigation
+
+- Recent shows all active groups followed by the five most recently finished groups. History includes all finished, failed and terminated groups retained by the server. Sorting and date filters use completion time, falling back to creation time for older records.

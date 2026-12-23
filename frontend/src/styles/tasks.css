@@ -346,7 +346,6 @@
   cursor: pointer;
 }
 .tasks-tabs button.active { color: var(--text-title); font-weight: 600; }
-.tasks-tabs b { font-weight: 400; font-size: 12px; color: var(--text-faint); }
 
 .tasks-tab-empty {
   padding: 26px 0;
@@ -355,12 +354,6 @@
   font-size: 12px;
 }
 
-.tasks-history-cap {
-  margin: 0 0 8px;
-  color: var(--text-faint);
-  font-size: 11px;
-  line-height: 1.4;
-}
 
 .tasks-list-tools { position: relative; }
 .tasks-more-button { font-weight: 600; }
@@ -677,7 +670,6 @@
   .task-history { flex: none; display: flex; overflow-x: auto; gap: 6px; }
   .task-row { flex: 0 0 max(160px, calc(50% - 3px)); }
 
-  .tasks-history-cap { flex: 0 0 130px; }
   .task-detail { padding: 18px 16px; overflow: visible; }
   .tasks-list-panel { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
   .tasks-list-panel > * { grid-column: 1 / -1; }

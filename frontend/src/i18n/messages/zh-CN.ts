@@ -546,8 +546,8 @@ export default {
     trainMonitor: "训练监控",
     moreActions: "更多",
     tabs: {
-      running: "进行中",
-      recent: "历史",
+      recent: "最近",
+      history: "历史",
     },
     status: {
       created: "已创建",
@@ -573,7 +573,6 @@ export default {
       unknownModel: "未知模型",
     },
     tabEmpty: "暂无任务",
-    historyCap: "仅显示最近 {n} 条，可用日期/模型筛选更早记录",
     defaultName: "训练任务",
     kind: {
       mossInstall: "插件安装 · MOSS (anima_lora)",

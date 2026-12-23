@@ -546,8 +546,8 @@ export default {
     trainMonitor: "Train Monitor",
     moreActions: "More",
     tabs: {
-      running: "Running",
-      recent: "History",
+      recent: "Recent",
+      history: "History",
     },
     status: {
       created: "Created",
@@ -573,7 +573,6 @@ export default {
       unknownModel: "Unknown model",
     },
     tabEmpty: "No tasks",
-    historyCap: "Showing the latest {n}; use date/model filters for older runs",
     defaultName: "Training Task",
     kind: {
       mossInstall: "Plugin Install · MOSS (anima_lora)",

@@ -137,7 +137,7 @@ function statusLabel(task: TrainingTask): string {
   return statusLabels.value[task.status] || task.status
 }
 
-const activeTab = ref<"running" | "recent">("running")
+const activeTab = ref<"recent" | "history">("recent")
 const selectedId = ref("")
 
 interface TaskStage {
@@ -236,11 +236,15 @@ const runningList = computed(() =>
       return groupCreatedAt(a) - groupCreatedAt(b)
     }),
 )
-const HISTORY_LIMIT = 5
-const recentList = computed(() =>
+function groupEndedAt(group: TaskGroup): number {
+  return Math.max(...group.tasks.map(task => Number(task.metadata.finished_at) || Number(task.metadata.created_at) || 0))
+}
+
+const RECENT_LIMIT = 5
+const historyList = computed(() =>
   allGroups.value
     .filter((group) => !group.tasks.some(isActiveTask))
-    .sort((a, b) => groupCreatedAt(b) - groupCreatedAt(a)),
+    .sort((a, b) => groupEndedAt(b) - groupEndedAt(a)),
 )
 
 const filterDay = ref("")
@@ -255,10 +259,9 @@ function localDayKey(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
-function taskDayKey(task: TrainingTask): string {
-  const created = Number(task.metadata.created_at) || 0
-  if (!created) return ""
-  return localDayKey(new Date(created * 1000))
+function taskDayKey(group: TaskGroup): string {
+  const ended = groupEndedAt(group)
+  return ended ? localDayKey(new Date(ended * 1000)) : ""
 }
 
 function taskModelFilterValue(task: TrainingTask): string {
@@ -284,8 +287,8 @@ function formatDayLabel(day: string): string {
 
 const historyDayOptions = computed(() => {
   const counts = new Map<string, number>()
-  for (const group of recentList.value) {
-    const day = taskDayKey(group.representative)
+  for (const group of historyList.value) {
+    const day = taskDayKey(group)
     if (!day) continue
     counts.set(day, (counts.get(day) || 0) + 1)
   }
@@ -296,7 +299,7 @@ const historyDayOptions = computed(() => {
 
 const historyModelOptions = computed(() => {
   const counts = new Map<string, number>()
-  for (const group of recentList.value) {
+  for (const group of historyList.value) {
     const model = taskModelFilterValue(group.representative)
     counts.set(model, (counts.get(model) || 0) + 1)
   }
@@ -306,7 +309,7 @@ const historyModelOptions = computed(() => {
 })
 
 function groupMatchesHistoryFilters(group: TaskGroup): boolean {
-  if (filterDay.value && taskDayKey(group.representative) !== filterDay.value) return false
+  if (filterDay.value && taskDayKey(group) !== filterDay.value) return false
   if (filterModel.value && taskModelFilterValue(group.representative) !== filterModel.value) return false
   return true
 }
@@ -316,17 +319,14 @@ function matchesSearch(group: TaskGroup) {
   return !query || [taskName(group.representative), group.key, group.representative.id, taskModelFilterValue(group.representative)]
     .some((value) => value.toLowerCase().includes(query))
 }
-const filteredHistory = computed(() => recentList.value.filter(groupMatchesHistoryFilters).filter(matchesSearch))
+const recentList = computed(() => [...runningList.value, ...historyList.value.slice(0, RECENT_LIMIT)])
 const visibleList = computed(() => {
-  if (activeTab.value === "running") return runningList.value.filter(matchesSearch)
-  return filteredHistory.value.slice(0, HISTORY_LIMIT)
+  const list = activeTab.value === "recent" ? recentList.value : historyList.value.filter(groupMatchesHistoryFilters)
+  return list.filter(matchesSearch)
 })
-const historyTruncated = computed(() => (
-  activeTab.value === "recent" && filteredHistory.value.length > HISTORY_LIMIT
-))
 
 watch(activeTab, (tab) => {
-  if (tab === "running") {
+  if (tab === "recent") {
     filterDay.value = ""
     filterModel.value = ""
   }
@@ -357,9 +357,9 @@ function taskName(task: TrainingTask) {
 }
 
 function rowTime(group: TaskGroup) {
-  const created = Number(group.representative.metadata.created_at)
-  if (created) {
-    const date = new Date(created * 1000)
+  const timestamp = group.tasks.some(isActiveTask) ? groupCreatedAt(group) : groupEndedAt(group)
+  if (timestamp) {
+    const date = new Date(timestamp * 1000)
     return localDayKey(date) === localDayKey(new Date(now.value))
       ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
       : date.toLocaleDateString([], { month: "short", day: "numeric" })
@@ -434,10 +434,6 @@ function select(group: TaskGroup) {
 }
 
 watch(visibleList, (list) => {
-  if (activeTab.value === "running" && !list.length && !search.value && selected.value && isTerminal(selected.value)) {
-    activeTab.value = "recent"
-    return
-  }
   if (!list.some((group) => group.key === selectedId.value)) selectedId.value = list[0]?.key ?? ""
 }, { immediate: true })
 
@@ -836,7 +832,6 @@ onMounted(async () => {
   window.addEventListener("storage", onPreviewPrivacy)
   document.addEventListener("click", dismissMenu)
   await store.refresh()
-  if (!runningList.value.length && recentList.value.length) activeTab.value = "recent"
   try {
     const data = await tasksApi.getAutoRetry()
     autoRetryMax.value = data.auto_retry_max
@@ -900,7 +895,7 @@ onBeforeUnmount(() => {
                 @click="runListTool('autoRetry')"
               >{{ autoRetryMax > 0 ? t("tasks.autoRetry.menuArmed", { n: autoRetryMax }) : t("tasks.autoRetry.menuOff") }}</button>
               <button
-                v-if="activeTab === 'recent' && recentList.length"
+                v-if="activeTab === 'history' && historyList.length"
                 type="button"
                 class="tasks-more-item"
                 data-testid="tasks-purge"
@@ -910,11 +905,10 @@ onBeforeUnmount(() => {
           </div>
         </header>
         <div class="tasks-tabs" role="group" :aria-label="t('tasks.filterAria')">
-          <button :class="{ active: activeTab === 'running' }" @click="activeTab = 'running'">{{ t("tasks.tabs.running") }}<b>{{ runningList.length }}</b></button>
-          <button :class="{ active: activeTab === 'recent' }" @click="activeTab = 'recent'">{{ t("tasks.tabs.recent") }}<b>{{ recentList.length }}</b></button>
+          <button v-for="tab in (['recent', 'history'] as const)" :key="tab" :aria-pressed="activeTab === tab" :class="{ active: activeTab === tab }" @click="activeTab = tab">{{ t(`tasks.tabs.${tab}`) }}</button>
         </div>
         <input v-show="filtersOpen || search" v-model="search" class="task-search" type="search" :placeholder="t('tasks.search')" :aria-label="t('tasks.search')">
-        <div v-if="activeTab === 'recent'" v-show="filtersOpen || filterDay || filterModel" class="tasks-filters" data-testid="tasks-history-filters">
+        <div v-if="activeTab === 'history'" v-show="filtersOpen || filterDay || filterModel" class="tasks-filters" data-testid="tasks-history-filters">
           <el-select v-model="filterDay" size="small" class="tasks-filter-day" :placeholder="t('tasks.filters.allDays')" clearable>
             <el-option value="" :label="t('tasks.filters.allDays')" />
             <el-option v-for="item in historyDayOptions" :key="item.value" :value="item.value" :label="item.label" />
@@ -926,7 +920,6 @@ onBeforeUnmount(() => {
         </div>
         <div class="task-history">
         <p v-if="!visibleList.length" class="tasks-tab-empty">{{ t("tasks.tabEmpty") }}</p>
-        <p v-else-if="historyTruncated" class="tasks-history-cap" data-testid="tasks-history-cap">{{ t("tasks.historyCap", { n: HISTORY_LIMIT }) }}</p>
         <article v-for="group in visibleList" :key="group.key" class="task-row" :class="{ selected: group.key === selectedId }" :data-status="group.representative.status.toLowerCase()" role="button" tabindex="0" :aria-pressed="group.key === selectedId" @keydown.enter="select(group)" @keydown.space.prevent="select(group)" @click="select(group)">
           <span class="task-status" :title="statusLabel(group.representative)" :aria-label="statusLabel(group.representative)" role="img"></span>
           <h2 :title="taskName(group.representative)">{{ taskName(group.representative) }}</h2>
