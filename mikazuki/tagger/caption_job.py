@@ -145,6 +145,7 @@ class CaptionJobManager:
                 task_bridge = None
         self.task_bridge = task_bridge
         self._paths: list[str] = []
+        self._active_images: dict[int, None] = {}
         self._completed: list[int] = []
         self._intent: dict | None = None
         if self.job_store:
@@ -301,7 +302,21 @@ class CaptionJobManager:
 
     def status(self) -> dict:
         with self._lock:
-            return json.loads(json.dumps(self._status, ensure_ascii=False))
+            state = json.loads(json.dumps(self._status, ensure_ascii=False))
+            if self._active_images:
+                state["active_index"] = next(iter(self._active_images))
+            return state
+
+    def preview_source(self, job_id: str, index: int):
+        """Only resolve images belonging to the current job, never a client path."""
+        with self._lock:
+            if self._status.get("job_id") != job_id or not 0 <= index < len(self._paths):
+                return None
+            root = (self._request or {}).get("path")
+            if not root:
+                return None
+            item = next((i for i in self._status["report"]["items"] if i["index"] == index), {})
+            return Path(root), Path(self._paths[index]), dict(item)
 
     def is_busy(self) -> bool:
         with self._lock:
@@ -589,6 +604,8 @@ class CaptionJobManager:
                     return
                 index, path = item
                 try:
+                    with self._lock:
+                        self._active_images[index] = None
                     self._set(filename=path.name, message=f"正在处理 {path.name}")
                     await self._process_one(path, request, index)
                 except (CaptionJobCancelled, TaggerCancelled):
@@ -603,6 +620,9 @@ class CaptionJobManager:
                     if isinstance(exc, sqlite3.Error) or self._intent is not None:
                         raise CaptionPersistenceError("无法保存图片写回记录；任务已停止，可重启后恢复") from exc
                     self._record_failure(index, path, exc)
+                finally:
+                    with self._lock:
+                        self._active_images.pop(index, None)
 
         async def guarded_worker():
             try:
@@ -637,6 +657,7 @@ class CaptionJobManager:
             items = sorted([*self._status["report"]["items"], result], key=lambda item: item["index"])
             try:
                 self._set(report={"items": items}, current=len(self._completed),
+                          latest_index=index if result["written"] else self._status.get("latest_index"),
                           **{counter: self._status[counter] + 1})
             except CaptionPersistenceError:
                 self._intent = intent

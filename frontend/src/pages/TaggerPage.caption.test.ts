@@ -84,7 +84,7 @@ async function naturalPage(selectChinese = true, pinia = createPinia()) {
   await flushPromises()
   await wrapper.get(".tagger-choice-row .tagger-segments").findAll("button")[1].trigger("click")
   await wrapper.get('[data-testid="parameter-toggle"]').trigger("click")
-  await wrapper.get('[data-testid="tab-advanced"]').trigger("click")
+  await wrapper.get('[data-testid="prompt-toggle"]').trigger("click")
   await flushPromises()
   if (selectChinese) {
     await wrapper.get(".caption-preset-select").setValue("builtin-caption-zh")
@@ -94,6 +94,22 @@ async function naturalPage(selectChinese = true, pinia = createPinia()) {
 }
 
 describe("natural-language TaggerPage", () => {
+  it("switches caption focus without losing language or length", async () => {
+    const page = await naturalPage()
+    const tasks = page.findAll('[data-testid="caption-task"] button')
+    const prompt = () => (page.get("textarea").element as HTMLTextAreaElement).value
+    await tasks[1].trigger("click")
+    expect(prompt()).toContain("光影和构图")
+    await page.get("#caption-quick-preset").setValue("style-builtin-caption-zh-brief")
+    expect(prompt()).toContain("一到两句")
+    await tasks[0].trigger("click")
+    expect(prompt()).toContain("发型")
+    expect(prompt()).toContain("一到两句")
+    await tasks[2].trigger("click")
+    expect(prompt()).not.toContain("发型")
+    expect(prompt()).toContain("一到两句")
+  })
+
   it("allows first-time Caption configuration while keeping unverified generation disabled", async () => {
     vi.mocked(taggerApi.models).mockResolvedValueOnce({ models: [
       { id: "wd14-convnextv2-v2", name: "WD", model: "wd14-convnextv2-v2", family: "WD", author: "SmilingWolf", runtime: "local", output: "tag", ready: true, downloaded: false, languages: ["native"], capabilities: ["tag"], parameters: [], profile_id: null },

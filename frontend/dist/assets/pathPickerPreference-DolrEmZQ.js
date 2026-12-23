@@ -1,1 +1,0 @@
-import{bS as r}from"./index-lkFWULIV.js";function n(){try{const e=JSON.parse(localStorage.getItem(r)||"{}");return e&&typeof e=="object"?e:{}}catch{return{}}}function c(e){return e==="auto"||e==="native"||e==="web"}function a(){const e=n().path_picker;return c(e)?e:"auto"}function i(e){const t=n();t.path_picker=e,localStorage.setItem(r,JSON.stringify(t))}export{a as r,i as w};

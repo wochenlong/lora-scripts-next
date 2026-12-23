@@ -165,6 +165,44 @@ async def retry_caption_job():
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@router.get("/tagger/jobs/{job_id}/items/{index}")
+def caption_item_preview(job_id: str, index: int):
+    import base64
+    import hashlib
+    import io
+    from PIL import Image, ImageOps
+    from fastapi.responses import JSONResponse
+    from .caption_job import caption_path_for
+
+    source = caption_job_manager.preview_source(job_id, index)
+    if source is None:
+        raise HTTPException(404, "Preview unavailable")
+    root, image, item = source
+    try:
+        if image.resolve(strict=True) != image.absolute() or not image.is_relative_to(root.resolve(strict=True)):
+            raise ValueError
+        with Image.open(image) as original:
+            if original.width * original.height > 64_000_000:
+                raise ValueError
+            original.thumbnail((720, 540))
+            thumb = ImageOps.exif_transpose(original).convert("RGB")
+            buffer = io.BytesIO()
+            thumb.save(buffer, "JPEG", quality=85)
+        text = ""
+        target = caption_path_for(image)
+        if item.get("after_hash") and target.is_file() and target.resolve() == target.absolute():
+            with target.open("rb") as stream:
+                data = stream.read(128 * 1024 + 1)
+            if hashlib.sha256(data).hexdigest() == item["after_hash"]:
+                text = data.decode("utf-8-sig").strip()
+        return JSONResponse(_success({
+            "filename": image.name, "caption": text, "status": item.get("status"),
+            "thumbnail": "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode("ascii"),
+        }), headers={"Cache-Control": "no-store"})
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(404, "Preview unavailable") from exc
+
+
 @router.get("/tagger/jobs/history")
 async def caption_job_history(limit: int = Query(default=20, ge=1, le=100)):
     return _success({"jobs": caption_job_manager.history(limit)})
