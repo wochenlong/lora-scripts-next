@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from "vue"
 import { ElMessage, ElMessageBox, ElSelect, ElOption, ElOptionGroup } from "element-plus"
-import { Setting, Close, RefreshLeft, Clock } from "@element-plus/icons-vue"
+import { Setting, Close, RefreshLeft, Clock, UploadFilled } from "@element-plus/icons-vue"
 import { storeToRefs } from "pinia"
 import { useI18n } from "vue-i18n"
 import { useRoute } from "vue-router"
 import { useTaggerStore } from "../stores/tagger"
 import { llmApi, type CaptionPromptPreset } from "../api/llm"
 import { taggerApi, tagJobRequest, type CaptionJobRequest, type TaggerModel, type TaggerRequest, type CaptionRollbackResult } from "../api/tagger"
-import PathPickerDialog from "../components/PathPickerDialog.vue"
+import { schemasApi } from "../api/schemas"
 import LlmSettingsDialog from "../components/LlmSettingsDialog.vue"
 import CaptionJobProgress from "../components/CaptionJobProgress.vue"
 import CaptionPromptEditor from "../components/CaptionPromptEditor.vue"
 import ManagedDatasetPicker from "../components/dataset/ManagedDatasetPicker.vue"
 import { useLlmProfiles } from "../composables/useLlmProfiles"
 import { useTaggerJob } from "../composables/useTaggerJob"
-import { useServerPathPick } from "../composables/useServerPathPick"
 import { builtinCaptionPreset, captionBuiltins, englishCaptionPrompt } from "../dataset/captionPrompts"
 import { presetForTask, TAGGER_TASKS, type TaggerTask } from "../tagger/presets"
 
@@ -103,9 +102,9 @@ async function maintainHistory(action: "rollback" | "delete") {
     ElMessage.error(caught instanceof Error ? caught.message : t("tagger.caption.maintenanceFailed"))
   } finally { maintenanceBusy.value = false }
 }
-const previewImagePath = ref("")
+const previewFile = ref<File>()
+const thumbnail = ref("")
 const previewResult = ref("")
-watch(previewImagePath, () => { previewResult.value = "" })
 const profileEditorOpen = ref(false)
 const previewBusy = ref(false)
 const presetId = ref(captionBuiltins[0].id)
@@ -388,11 +387,13 @@ async function previewCaption() {
   syncCaptionPath()
   if (mode.value !== "tag" && !validCaptionLimit()) return ElMessage.error(t("tagger.caption.maxLengthRequired"))
   if (mode.value !== "tag" && !validCaptionConcurrency()) return ElMessage.error(t("tagger.models.concurrencyRequired"))
-  if (!previewImagePath.value.trim()) return ElMessage.error(t("tagger.caption.previewPathRequired"))
+  if (!previewFile.value) return ElMessage.error(t("tagger.caption.previewPathRequired"))
   if (mode.value !== "tag" && !captionForm.profile_id) return ElMessage.error(t("tagger.caption.profileRequired"))
   previewBusy.value = true
   try {
-    const result = await taggerApi.captionPreview({ ...(mode.value === "tag" ? tagJobRequest(form) : captionForm), image_path: previewImagePath.value })
+    const configuration = { ...(mode.value === "tag" ? tagJobRequest(form) : captionForm) }
+    const { path } = await schemasApi.uploadPreviewImage(previewFile.value)
+    const result = await taggerApi.captionPreview({ ...configuration, image_path: path })
     previewResult.value = result.caption
   } catch (caught) {
     captionError.value = caught instanceof Error ? caught.message : String(caught)
@@ -432,19 +433,26 @@ async function invoke(kind: "prefetch" | "cancel" | "reset") {
   }
 }
 
-const picking = ref(false)
-const { open: pathPickerOpen, mode: pathPickerMode, initialPath: pathPickerInitial, nameFilter: pathPickerFilter, pick: pickServerPath, onConfirm: onPathConfirm, onCancel: onPathCancel } = useServerPathPick()
-async function browsePreview() {
-  picking.value = true
-  try {
-    const path = await pickServerPath({ mode: "file", fileType: "image", initialPath: previewImagePath.value || form.path })
-    if (path) previewImagePath.value = path
-  } catch (caught) {
-    ElMessage.error(caught instanceof Error ? caught.message : t("schemaForm.pickFail"))
-  } finally {
-    picking.value = false
+const dragging = ref(false)
+function chooseImage(files?: FileList | null) {
+  dragging.value = false
+  if (!files?.length || controlsLocked.value) return
+  const file = files[0]
+  if (files.length !== 1 || !file || !file.type.startsWith("image/") || !/\.(png|jpe?g|webp|bmp)$/i.test(file.name) || !file.size || file.size > 20 * 1024 * 1024) {
+    return ElMessage.error(t("tagger.workspace.invalidImage"))
   }
+  if (thumbnail.value) URL.revokeObjectURL(thumbnail.value)
+  previewFile.value = file
+  thumbnail.value = URL.createObjectURL(file)
+  previewResult.value = ""
+  captionError.value = ""
 }
+function pickImage(event: Event) {
+  const input = event.target as HTMLInputElement
+  chooseImage(input.files)
+  input.value = ""
+}
+onBeforeUnmount(() => { if (thumbnail.value) URL.revokeObjectURL(thumbnail.value) })
 
 function stopPolling() {
   window.clearInterval(timer)
@@ -586,11 +594,16 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
         <section class="tagger-trial">
           <div class="tagger-grid caption-preview-controls">
             <h2>{{ t("tagger.workspace.preview") }}</h2>
-            <label class="tagger-dataset-path"><span class="preview-path-label">{{ t("tagger.caption.previewPath") }}</span><span class="path-row"><input v-model="previewImagePath" :disabled="previewBusy || captionBusy" placeholder="/data/datasets/images/example.png" /><button type="button" :disabled="picking || previewBusy || captionBusy" @click="browsePreview">{{ t("schemaForm.browse") }}</button></span></label>
+            <label class="trial-drop" :class="{ dragging }" @dragover.prevent="dragging = !controlsLocked" @dragleave="dragging = false" @drop.prevent="chooseImage($event.dataTransfer?.files)">
+              <input type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" :disabled="controlsLocked" :aria-label="t('tagger.workspace.previewHint')" @change="pickImage" />
+              <img v-if="thumbnail" :src="thumbnail" :alt="previewFile?.name" />
+              <UploadFilled v-else aria-hidden="true" />
+              <span>{{ thumbnail ? previewFile?.name : t("tagger.workspace.previewHint") }}</span>
+            </label>
             <div v-if="previewResult" class="caption-preview wide-field"><strong>{{ t("tagger.caption.previewResult") }}</strong><p>{{ previewResult }}</p></div>
-            <p v-else class="tagger-preview-empty wide-field">{{ t(previewBusy ? "tagger.workspace.testing" : "tagger.workspace.previewHint") }}</p>
+            <p v-else-if="previewBusy" class="tagger-preview-empty">{{ t("tagger.workspace.testing") }}</p>
           </div>
-          <div class="tagger-actions"><button class="secondary-action" :disabled="captionSubmitting || previewBusy || captionBusy || busy || catalogLoading || !modelReady || !previewImagePath" @click="previewCaption">{{ t("tagger.caption.preview") }}</button></div>
+          <div class="tagger-actions"><button class="secondary-action" :disabled="captionSubmitting || previewBusy || captionBusy || busy || catalogLoading || !modelReady || !previewFile" @click="previewCaption">{{ t("tagger.caption.preview") }}</button></div>
         </section>
         <div class="tagger-feedback tagger-actions">
           <div class="tagger-run-status" aria-live="polite">
@@ -650,6 +663,5 @@ onBeforeUnmount(() => { refreshGeneration += 1; stopPolling() })
         </section>
     </aside>
     <LlmSettingsDialog v-model="profileEditorOpen" @saved="loadLlmProfiles" />
-    <PathPickerDialog v-model="pathPickerOpen" :mode="pathPickerMode" :initial-path="pathPickerInitial" :name-filter="pathPickerFilter" @confirm="onPathConfirm" @cancel="onPathCancel" />
   </div>
 </template>

@@ -1639,7 +1639,7 @@ export default {
   tagger: {
     workspace: {
       history: "History", editPrompt: "Edit prompt", testing: "Testing…",
-      previewHint: "Choose an image to try the current settings.",
+      previewHint: "Drop an image or click to upload", invalidImage: "Choose one PNG, JPG, WebP or BMP image up to 20 MiB.",
       method: "Caption format", source: "Model source", close: "Close parameters",
       settings: "Parameters", downloaded: "Downloaded", toDownload: "Not downloaded", unknown: "Unknown",
       tab_model: "Model", tab_tags: "Tags", tab_advanced: "Advanced",

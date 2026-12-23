@@ -259,7 +259,7 @@
 .tagger-form :is(input,select):focus, .tagger-model-field .el-select__wrapper.is-focused {
   outline: 2px solid var(--focus-ring);
 }
-.tagger-form .dataset-load-entry, .caption-preview-controls .path-row button, .tagger-actions .secondary-action {
+.tagger-form .dataset-load-entry, .tagger-actions .secondary-action {
   color: var(--text-label);
   background: var(--surface-soft);
   border: 1px solid var(--border);
@@ -314,13 +314,29 @@
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto 1fr auto;
   gap: 12px;
   margin: 0;
 }
 .caption-preview-controls h2 { margin: 0; font-size: 15px; font-weight: 600; }
-.caption-preview-controls .preview-path-label { position: absolute; width: 1px; height: 1px; overflow: hidden; }
-.caption-preview-controls .path-row button { background: var(--surface); }
+.caption-preview-controls .trial-drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 120px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  color: var(--text-faint);
+  font-size: 13px;
+}
+.trial-drop:hover, .trial-drop.dragging, .trial-drop:focus-within { border-color: var(--accent); color: var(--accent); background: var(--surface); }
+.caption-preview-controls .trial-drop input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.trial-drop svg { width: 26px; }
+.trial-drop img { max-width: 95%; height: 108px; object-fit: contain; margin-top: 8px; }
+.trial-drop span { max-width: 95%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tagger-preview-empty { margin: auto; font-size: 13px; color: var(--text-faint); text-align: center; line-height: 1.6; }
 .tagger-trial .caption-preview { padding: 0; border: 0; font-size: 14px; overflow-wrap: anywhere; }
 .caption-preview p { margin: 6px 0; max-height: 140px; overflow: auto; white-space: pre-wrap; line-height: 1.6; }

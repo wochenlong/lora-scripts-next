@@ -1639,7 +1639,7 @@ export default {
   tagger: {
     workspace: {
       history: "历史", editPrompt: "编辑提示词", testing: "正在试标…",
-      previewHint: "选择一张图片，先看看打标效果。",
+      previewHint: "拖入图片，或点击上传", invalidImage: "请选择一张不超过 20 MiB 的 PNG、JPG、WebP 或 BMP 图片",
       method: "打标方式", source: "模型来源", close: "关闭参数面板",
       settings: "参数设置", downloaded: "已下载", toDownload: "待下载", unknown: "状态未知",
       tab_model: "模型参数", tab_tags: "标签处理", tab_advanced: "高级设置",

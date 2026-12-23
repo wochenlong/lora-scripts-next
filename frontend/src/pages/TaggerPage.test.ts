@@ -1,3 +1,4 @@
+import { schemasApi } from "../api/schemas"
 // @vitest-environment jsdom
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils"
 import { createPinia } from "pinia"
@@ -60,10 +61,20 @@ vi.mock("../api/tagger", async importOriginal => ({
 }))
 
 let wrapper: VueWrapper | undefined
+async function selectImage(page: VueWrapper, path: string) {
+  vi.mocked(schemasApi.uploadPreviewImage).mockResolvedValue({ path })
+  const input = page.get(".trial-drop input")
+  Object.defineProperty(input.element, "files", { value: [new File(["png"], "test.png", { type: "image/png" })], configurable: true })
+  await input.trigger("change")
+}
+
 beforeEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
   vi.clearAllMocks()
+  vi.spyOn(schemasApi, "uploadPreviewImage")
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test")
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
 })
 afterEach(() => {
   wrapper?.unmount()
@@ -201,7 +212,7 @@ it("restores caption generation defaults and leaves fallback to the shared confi
   await page.get('[data-testid="tab-advanced"]').trigger("click")
   await page.get(".caption-preset-select").setValue("builtin-caption-zh")
   await page.get('input[placeholder="/data/datasets/images"]').setValue("/data/datasets/images")
-  await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("/data/datasets/images/example.png")
+  await selectImage(page, "/data/datasets/images/example.png")
   await page.get(".tagger-actions button").trigger("click")
   await flushPromises()
   const previewRequest = vi.mocked(taggerApi.captionPreview).mock.calls[0]?.[0]
@@ -221,7 +232,7 @@ it("sends the edited Caption concurrency with both preview and batch requests", 
   await page.get('[data-testid="tab-model"]').trigger("click")
   await page.get('[data-testid="caption-concurrency"]').setValue("6")
   await page.get('input[placeholder="/data/datasets/images"]').setValue("/data/datasets/images")
-  await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("/data/datasets/images/example.png")
+  await selectImage(page, "/data/datasets/images/example.png")
   await page.get(".tagger-actions button").trigger("click")
   await flushPromises()
   expect(taggerApi.captionPreview).toHaveBeenCalledWith(expect.objectContaining({ concurrency: 6 }))
@@ -238,7 +249,7 @@ it.each(["0", "17", "1.5", ""])("blocks Caption preview and batch for invalid co
   await page.get('[data-testid="tab-model"]').trigger("click")
   await page.get('[data-testid="caption-concurrency"]').setValue(concurrency)
   await page.get('input[placeholder="/data/datasets/images"]').setValue("/data/datasets/images")
-  await page.get('input[placeholder="/data/datasets/images/example.png"]').setValue("/data/datasets/images/example.png")
+  await selectImage(page, "/data/datasets/images/example.png")
   await page.get(".tagger-actions button").trigger("click")
   await page.get(".tagger-start").trigger("click")
   await flushPromises()
