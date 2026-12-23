@@ -853,6 +853,7 @@ export default {
         top: "Move to top",
         up: "Move up",
         down: "Move down",
+        setDefault: "Set as default",
         details: "View details",
         empty: "No matching engines",
         clear: "Clear filters",

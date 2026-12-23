@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
-import { Rank, Search, MoreFilled, RefreshLeft, ArrowLeft, ArrowRight } from "@element-plus/icons-vue"
+import { Rank, MoreFilled } from "@element-plus/icons-vue"
 import { useI18n } from "vue-i18n"
 import { enginesApi, type EngineStatus } from "../api/engines"
 import {
@@ -9,7 +9,7 @@ import {
   type EngineDefinition,
 } from "../engines/catalog"
 import { readEnginePrefs, writeEnginePrefs } from "../engines/prefs"
-import { readEngineOrder, saveEngineOrder, moveEngine, matchesEngineFilter, type EngineFilter } from "../engines/listPreferences"
+import { readEngineOrder, saveEngineOrder, moveEngine } from "../engines/listPreferences"
 import type { TrainingEngine } from "../training/modules"
 import { engineSettingsState, legacyEngineImport, importLegacyEngineSettings, writeDiffsynthCacheDir } from "../engines/settings"
 
@@ -23,7 +23,6 @@ const activeConsoleId = ref<string | null>(null)
 const manageId = ref<string | null>(null)
 const cacheDir = ref("")
 const menuId = ref<string | null>(null)
-const rememberLast = ref(readEnginePrefs().rememberLast)
 const defaultEngine = ref(readEnginePrefs().defaultEngine ?? "kohya")
 const catalogIds = ENGINE_CATALOG.map((engine) => engine.id)
 const order = ref(readEngineOrder(catalogIds))
@@ -33,15 +32,9 @@ const canImportLegacy = computed(() => Object.keys(legacyEngineImport()).length 
 function syncSettings() {
   const prefs = readEnginePrefs()
   defaultEngine.value = prefs.defaultEngine ?? "kohya"
-  rememberLast.value = prefs.rememberLast
   order.value = readEngineOrder(catalogIds)
 }
 watch(() => engineSettingsState.settings, syncSettings)
-const query = ref("")
-const filter = ref<EngineFilter>("all")
-const page = ref(1)
-const pageSize = 5
-const filters: EngineFilter[] = ["all", "installed", "not_installed"]
 const draggedId = ref<string | null>(null)
 const dropTarget = ref<string | null>(null)
 let pointerStart: { x: number; y: number; id: string } | null = null
@@ -80,15 +73,6 @@ const cards = computed(() => order.value.flatMap((id) => {
   return [{ engine, status }]
 }))
 
-const visibleCards = computed(() => cards.value.filter(({ engine, status }) => matchesEngineFilter(
-  [engine.id, t(engine.nameKey), t(engine.summaryKey), ...engine.tags.map((tag) => t(`settings.engines.tags.${tag}`))].join(" "),
-  status.state, query.value, filter.value,
-)))
-const pageCount = computed(() => Math.max(1, Math.ceil(visibleCards.value.length / pageSize)))
-const pageCards = computed(() => visibleCards.value.slice((page.value - 1) * pageSize, page.value * pageSize))
-watch([query, filter], () => { page.value = 1 })
-watch(pageCount, (count) => { page.value = Math.min(page.value, count) })
-watch(page, () => { menuId.value = null; endDrag() })
 const manageCard = computed(() => cards.value.find((card) => card.engine.id === manageId.value) || null)
 
 async function persistOrder(next: string[]) {
@@ -106,17 +90,13 @@ async function persistOrder(next: string[]) {
   }
 }
 
-function moveByMenu(id: string, direction: "top" | "up" | "down") {
-  const visible = pageCards.value.map((card) => card.engine.id as string)
-  const index = visible.indexOf(id)
-  const target = direction === "top" ? order.value[0] : visible[index + (direction === "up" ? -1 : 1)]
-  if (target) persistOrder(moveEngine(order.value, id, target, direction === "down"))
-  if (direction === "top") page.value = 1
+function moveByKey(id: string, delta: -1 | 1) {
+  const target = order.value[order.value.indexOf(id) + delta]
+  if (target) void persistOrder(moveEngine(order.value, id, target, delta === 1))
 }
 
-function restoreOrder() {
-  persistOrder([...catalogIds])
-  page.value = 1
+function hasRuntime(status: EngineStatus) {
+  return ["ready", "installed_unverified", "broken"].includes(status.state)
 }
 
 function startDrag(event: DragEvent, id: string) {
@@ -171,11 +151,6 @@ function dropRow(event: DragEvent, target: string) {
   event.preventDefault()
   persistOrder(moveEngine(order.value, draggedId.value, target))
   endDrag()
-}
-
-function clearFilters() {
-  query.value = ""
-  filter.value = "all"
 }
 
 function defaultStatus(engine: EngineDefinition): EngineStatus {
@@ -318,13 +293,12 @@ async function uninstall(engineId: TrainingEngine) {
   }
 }
 
-async function saveRemember(field: "defaultEngine" | "rememberLast") {
+async function setDefault(id: TrainingEngine) {
+  menuId.value = null
   if (settingsDisabled.value) return
   saving.value = true
   try {
-    await writeEnginePrefs(field === "defaultEngine"
-      ? { defaultEngine: defaultEngine.value }
-      : { rememberLast: rememberLast.value })
+    await writeEnginePrefs({ defaultEngine: id })
     ElMessage.success(t("settings.engines.msg.prefsSaved"))
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : t("engineSettings.saveFailed"))
@@ -429,46 +403,9 @@ onBeforeUnmount(() => {
     </header>
     <button v-if="canImportLegacy" type="button" data-action="import-legacy" :disabled="settingsDisabled" @click="importLegacy">{{ t("engineSettings.import") }}</button>
 
-    <section class="engines-toolbar" :aria-label="t('settings.engines.toolbarAria')">
-      <label class="toolbar-field">
-        <span>{{ t("settings.engines.defaultEngine.label") }}</span>
-        <div class="toolbar-default">
-          <select v-model="defaultEngine" :disabled="settingsDisabled" :aria-label="t('settings.engines.defaultEngine.label')" @change="saveRemember('defaultEngine')">
-            <option v-for="item in ENGINE_CATALOG" :key="item.id" :value="item.id">{{ t(item.nameKey) }}</option>
-          </select>
-        </div>
-      </label>
-
-      <label class="toolbar-remember" :title="t('settings.engines.rememberLast.hintShort')">
-        <input v-model="rememberLast" role="switch" :disabled="settingsDisabled" type="checkbox" @change="saveRemember('rememberLast')">
-        <span>
-          <b>{{ t("settings.engines.rememberLast.label") }}</b>
-        </span>
-      </label>
-    </section>
-
-    <div class="engines-list-head">
-      <h3 class="visually-hidden">{{ t("settings.engines.listTitle") }} <span aria-live="polite">{{ visibleCards.length }} / {{ cards.length }}</span></h3>
-      <div class="engine-list-tools">
-        <label class="engine-search">
-          <Search aria-hidden="true" />
-          <input v-model="query" type="search" :aria-label="t('settings.engines.list.search')" :placeholder="t('settings.engines.list.search')">
-        </label>
-        <div class="engine-filter" role="group" :aria-label="t('settings.engines.list.filter')">
-          <button v-for="item in filters" :key="item" type="button" :data-filter="item" :aria-pressed="filter === item" @click="filter = item">{{ t(`settings.engines.list.${item}`) }}</button>
-        </div>
-        <div class="engine-more">
-          <button type="button" class="engine-more-btn" :title="t('settings.engines.list.options')" :aria-label="t('settings.engines.list.options')" :aria-expanded="menuId === 'list'" @click.stop="toggleMenu('list')"><MoreFilled /></button>
-          <div v-if="menuId === 'list'" class="engine-more-menu">
-            <button type="button" :disabled="settingsDisabled" @click="restoreOrder"><RefreshLeft />{{ t("settings.engines.list.restore") }}</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div class="engine-rows">
       <article
-        v-for="(card, index) in pageCards"
+        v-for="card in cards"
         :key="card.engine.id"
         class="engine-row"
         :data-engine="card.engine.id"
@@ -487,8 +424,8 @@ onBeforeUnmount(() => {
           @pointerdown="startPointer($event, card.engine.id)" @pointermove="movePointer"
           @pointerup="finishPointer" @pointercancel="endDrag" @lostpointercapture="endDrag"
           @keydown.esc="endDrag"
-          @keydown.alt.up.prevent="moveByMenu(card.engine.id, 'up')"
-          @keydown.alt.down.prevent="moveByMenu(card.engine.id, 'down')"
+          @keydown.alt.up.prevent="moveByKey(card.engine.id, -1)"
+          @keydown.alt.down.prevent="moveByKey(card.engine.id, 1)"
         ><Rank aria-hidden="true" /></button>
         <div class="engine-row-main">
           <div class="engine-logo" :data-engine="card.engine.id">{{ card.engine.mark }}</div>
@@ -523,7 +460,17 @@ onBeforeUnmount(() => {
               {{ t("settings.engines.actions.repair") }}
             </button>
             <button
-              v-else-if="card.status.state === 'ready' || card.status.state === 'installed_unverified'"
+              v-else-if="hasRuntime(card.status) && card.status.facts?.update_available"
+              type="button"
+              class="secondary-action engine-primary"
+              data-testid="engine-row-upgrade"
+              :disabled="loadingId === card.engine.id"
+              @click="install(card.engine.id, 'upgrade')"
+            >
+              {{ t("settings.nav.update") }}
+            </button>
+            <button
+              v-else-if="hasRuntime(card.status)"
               type="button"
               class="secondary-action engine-primary"
               :disabled="loadingId === card.engine.id"
@@ -544,49 +491,9 @@ onBeforeUnmount(() => {
             <div class="engine-more">
               <button type="button" class="engine-more-btn" :title="t('settings.engines.actions.more')" :aria-label="t('settings.engines.actions.more')" :aria-expanded="menuId === card.engine.id" @click.stop="toggleMenu(card.engine.id)"><MoreFilled /></button>
               <div v-if="menuId === card.engine.id" class="engine-more-menu" @keydown.esc="menuId = null">
-                <button type="button" data-action="top" :disabled="settingsDisabled || order[0] === card.engine.id" @click="moveByMenu(card.engine.id, 'top')">{{ t("settings.engines.list.top") }}</button>
-                <button type="button" data-action="up" :disabled="settingsDisabled || index === 0" @click="moveByMenu(card.engine.id, 'up')">{{ t("settings.engines.list.up") }}</button>
-                <button type="button" data-action="down" :disabled="settingsDisabled || index === pageCards.length - 1" @click="moveByMenu(card.engine.id, 'down')">{{ t("settings.engines.list.down") }}</button>
-                <hr>
-                <button type="button" @click="openManage(card.engine.id)">{{ t("settings.engines.list.details") }}</button>
-                <button type="button" @click="refresh()">{{ t("settings.engines.actions.refresh") }}</button>
-                <button type="button" role="menuitem" :disabled="!runtimePath(card.status)" @click="copyPath(card.status)">{{ t("settings.engines.actions.copyPath") }}</button>
-                <button
-                  v-if="card.status.state === 'broken'"
-                  type="button"
-                  role="menuitem"
-                  :disabled="loadingId === card.engine.id || card.status.diagnosis?.code === 'host_no_gpu'"
-                  @click="install(card.engine.id, 'repair')"
-                >
-                  {{ t("settings.engines.actions.repair") }}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-testid="engine-menu-upgrade"
-                  :disabled="loadingId === card.engine.id || !card.status.facts?.update_available"
-                  @click="install(card.engine.id, 'upgrade')"
-                >
-                  {{ t("settings.engines.actions.upgrade") }}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  :disabled="loadingId === card.engine.id || !['broken', 'installed_unverified', 'ready'].includes(card.status.state)"
-                  @click="install(card.engine.id, 'reinstall')"
-                >
-                  {{ t("settings.engines.actions.reinstall") }}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="is-danger"
-                  :disabled="loadingId === card.engine.id || ['installing', 'auditing', 'not_installed', 'coming_soon', 'unknown'].includes(card.status.state)"
-                  @click="uninstall(card.engine.id)"
-                >
-                  {{ t("settings.engines.actions.uninstall") }}
-                </button>
-                <button type="button" role="menuitem" @click="openManage(card.engine.id)">{{ t("settings.engines.actions.viewLog") }}</button>
+                <button v-if="!isProductDefault(card.engine.id)" type="button" data-action="default" :disabled="settingsDisabled" @click="setDefault(card.engine.id)">{{ t("settings.engines.list.setDefault") }}</button>
+                <button type="button" data-action="details" @click="openManage(card.engine.id)">{{ t("settings.engines.list.details") }}</button>
+                <button v-if="hasRuntime(card.status)" type="button" class="is-danger" :disabled="loadingId === card.engine.id" @click="uninstall(card.engine.id)">{{ t("settings.engines.actions.uninstall") }}</button>
               </div>
             </div>
           </template>
@@ -594,28 +501,12 @@ onBeforeUnmount(() => {
       </article>
     </div>
 
-    <nav v-if="pageCount > 1" class="engine-pagination" :aria-label="t('settings.engines.list.pagination')">
-      <button
-          type="button" class="engine-more-btn" data-page="previous" :disabled="page === 1"
-        :title="t('settings.engines.list.previous')" :aria-label="t('settings.engines.list.previous')" @click="page--"><ArrowLeft /></button>
-      <span aria-live="polite">{{ page }} / {{ pageCount }}</span>
-      <button
-          type="button" class="engine-more-btn" data-page="next" :disabled="page === pageCount"
-        :title="t('settings.engines.list.next')" :aria-label="t('settings.engines.list.next')" @click="page++"><ArrowRight /></button>
-    </nav>
-
-    <div v-if="!visibleCards.length" class="engine-list-empty">
-      <p>{{ t("settings.engines.list.empty") }}</p>
-      <button type="button" class="secondary-action engine-clear-filters" @click="clearFilters">{{ t("settings.engines.list.clear") }}</button>
-    </div>
-
     <Teleport to="body">
       <div v-if="manageCard" class="ds-modal-backdrop" @click.self="closeManage">
-        <section class="ds-sheet engine-manage-modal" role="dialog">
+        <section class="ds-sheet engine-manage-modal" role="dialog" aria-labelledby="engine-dialog-name" @keydown.esc="closeManage">
           <header class="ds-sheet-head">
             <div>
-              <p class="ds-kicker">{{ t(manageCard.engine.nameKey) }}</p>
-              <h3>{{ t("settings.engines.actions.manage") }}</h3>
+              <h3 id="engine-dialog-name">{{ t(manageCard.engine.nameKey) }}</h3>
               <p class="ds-sheet-lead">{{ t(`settings.engines.hint.${manageCard.status.state}`) }}</p>
             </div>
             <button type="button" class="ds-close" :aria-label="t('settings.engines.downloadSources.close')" @click="closeManage">×</button>
@@ -658,8 +549,11 @@ onBeforeUnmount(() => {
               {{ t("settings.engines.actions.upgrade") }}
             </button>
           </div>
-          <div v-if="manageCard.status.state === 'broken'" class="fast-actions" style="margin: 0.75rem 0">
+          <div class="fast-actions">
+            <button type="button" class="secondary-action" data-action="refresh" @click="refresh()">{{ t("settings.engines.actions.refresh") }}</button>
+            <button v-if="runtimePath(manageCard.status)" type="button" class="secondary-action" @click="copyPath(manageCard.status)">{{ t("settings.engines.actions.copyPath") }}</button>
             <button
+              v-if="manageCard.status.state === 'broken'"
               type="button"
               class="primary-action"
               data-testid="manage-repair"
@@ -669,21 +563,23 @@ onBeforeUnmount(() => {
               {{ t("settings.engines.actions.repair") }}
             </button>
             <button
+              v-if="hasRuntime(manageCard.status)"
               type="button"
               class="secondary-action"
+              data-action="reinstall"
               :disabled="loadingId === manageCard.engine.id"
               @click="install(manageCard.engine.id, 'reinstall')"
             >
               {{ t("settings.engines.actions.reinstall") }}
             </button>
           </div>
-          <div class="engine-console">
+          <div v-if="activeConsoleId === manageCard.engine.id" class="engine-console">
             <header>
               <span>{{ phase || t("settings.engines.console.idle") }}</span>
               <b>{{ progress }}%</b>
             </header>
             <div class="install-progress"><i :style="{ width: `${progress}%` }" /></div>
-            <pre>{{ logs.length && activeConsoleId === manageCard.engine.id ? logs.join("\n") : t("settings.engines.console.waiting") }}</pre>
+            <pre>{{ logs.length ? logs.join("\n") : t("settings.engines.console.waiting") }}</pre>
           </div>
         </section>
       </div>
@@ -692,42 +588,13 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.engine-manage-modal.ds-sheet { background: var(--surface); }
+.engine-manage-modal > p { font-size: 14px; }
+.engine-manage-modal .fast-actions { margin: 18px 0 0; flex-wrap: wrap; }
+.engine-manage-modal .engine-console { margin-top: 16px; }
 .engines-manager { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.engines-manager .engines-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 0;
-  padding: 4px 0 20px;
-  margin-bottom: 10px;
-}
-.toolbar-field, .toolbar-remember { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text); }
-.toolbar-field { min-width: 0; }
-.toolbar-default { min-width: 0; }
-.toolbar-default select { width: 200px; max-width: 100%; }
-.toolbar-remember b { font-weight: 400; }
-.toolbar-remember input {
-  appearance: none;
-  flex: none;
-  width: 32px;
-  height: 19px;
-  margin: 0;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--text-faint);
-  cursor: pointer;
-  order: 1;
-}
-.toolbar-remember input::after { content: ""; display: block; width: 13px; height: 13px; border-radius: 50%; background: white; }
-.toolbar-remember input:checked { background: var(--accent); }
-.toolbar-remember input:checked::after { transform: translateX(13px); }
-.engine-list-tools { width: 100%; gap: 12px; }
-.engine-search { background: var(--surface-soft); border-radius: 10px; }
-.engine-filter { margin-left: auto; background: transparent; border: none; padding: 0; }
-.engine-filter button[aria-pressed=true] { background: var(--accent-soft); box-shadow: none; color: var(--accent); }
-.engines-manager .engine-row { padding: 18px 0; column-gap: 12px; }
+.engine-row:nth-last-child(-n+2) .engine-more-menu { top: auto; bottom: calc(100% + 6px); }
+.engines-manager .engine-row { padding: 16px 0; column-gap: 12px; }
 .engine-title-line { gap: 10px; }
 .engine-title-line h4 { font-weight: 600; }
 .engine-row-main { align-items: center; }
@@ -754,9 +621,6 @@ onBeforeUnmount(() => {
 }
 .engine-row.is-drop-target { box-shadow: inset 0 2px var(--accent); }
 @media (max-width: 640px) {
-  .toolbar-field, .toolbar-remember { width: 100%; justify-content: space-between; }
-  .toolbar-default select { width: 160px; }
-  .engine-filter { margin: 0 auto 0 0; }
   .engines-manager .engine-row { padding: 14px 0; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 6px; }
   .engine-row-actions { grid-column: 3; gap: 0; }
   .engine-row-actions .engine-primary:not([data-testid="engine-repair"]) { min-width: 0; padding: 0 10px; }

@@ -853,6 +853,7 @@ export default {
         top: "移到顶部",
         up: "上移",
         down: "下移",
+        setDefault: "设为默认",
         details: "查看详情",
         empty: "没有匹配的引擎",
         clear: "清除筛选",
