@@ -963,3 +963,22 @@
   background: var(--bg);
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 900px) {
+  .settings-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 4px;
+    box-shadow: none;
+    border: none;
+    background: var(--surface-inset);
+  }
+  .settings-nav-link {
+    flex: 1 0 auto;
+    padding: 8px 5px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .settings-nav-link.active { background: var(--surface); }
+}

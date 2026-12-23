@@ -85,7 +85,7 @@ describe("shared LLM settings", () => {
   })
   it("allows text-only translation while the caption route contains only vision", async () => {
     const wrapper = await open()
-    const selectors = wrapper.findAll("select")
+    const selectors = wrapper.findAll(".llm-advanced-settings select")
     expect(selectors[0].findAll("option").map(option => option.attributes("value"))).toEqual(["", "text", "vision"])
     expect(selectors[1].findAll("option").map(option => option.attributes("value"))).toEqual(["", "vision"])
     const textCard = wrapper.get('[data-profile-id="text"]')
@@ -156,7 +156,7 @@ describe("shared LLM settings", () => {
     await flushPromises()
     expect((wrapper.get(".llm-save").element as HTMLButtonElement).disabled).toBe(true)
     await wrapper.get('[data-profile-id="text"] .llm-profile-name').setValue("Draft typed during refresh")
-    await wrapper.get(".llm-settings select").setValue("vision")
+    await wrapper.get(".llm-advanced-settings select").setValue("vision")
     await wrapper.get(".llm-caption-cache").setValue(false)
     await wrapper.get(".llm-local-fallback").setValue(false)
     const ready = config()
@@ -300,7 +300,7 @@ describe("shared LLM settings", () => {
 
   it("keeps local route and cache edits while adopting a runtime-only configuration update", async () => {
     const wrapper = await open()
-    await wrapper.get(".llm-settings select").setValue("vision")
+    await wrapper.get(".llm-advanced-settings select").setValue("vision")
     await wrapper.get(".llm-translation-cache").setValue(false)
     await wrapper.get(".llm-local-fallback").setValue(false)
     const updated = config()
@@ -431,7 +431,7 @@ describe("shared LLM settings", () => {
     await wrapper.get('[data-profile-id="text"]').findAll("button")[0].trigger("click")
     await flushPromises()
     expect(llmApi.connectionTest).toHaveBeenCalledWith({ profile_id: "text" })
-    expect(wrapper.findAll("select")[1].findAll("option").map(option => option.attributes("value"))).toContain("text")
+    expect(wrapper.findAll(".llm-advanced-settings select")[1].findAll("option").map(option => option.attributes("value"))).toContain("text")
   })
 
   it("reports a text-only detection as unavailable for image captioning", async () => {
@@ -463,11 +463,22 @@ it.each([
   ["gemini-4-neon", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"],
 ])("adds an unverified %s profile without copying credentials", async (model, endpoint) => {
   const wrapper = await open()
+  await wrapper.get(".llm-add-profile").trigger("click")
+  const buttons = wrapper.findAll(".provider-row button")
+  const index = model.startsWith("gpt") ? 0 : 1
+  await buttons[1 - index]!.trigger("click")
+  await wrapper.get('.quick-api input[type="password"]').setValue("discard-me")
+  await buttons[index]!.trigger("click")
+  expect((wrapper.get('.quick-api input[type="password"]').element as HTMLInputElement).value).toBe("")
   await wrapper.get(".llm-model-preset").setValue(model)
-  const card = wrapper.get('[data-profile-id^="profile-"]')
-  const values = card.findAll("input").map(input => input.element.value)
-  expect(values).toContain(model)
-  expect(values).toContain(endpoint)
-  expect((card.get('input[type="password"]').element as HTMLInputElement).value).toBe("")
   expect(llmApi.connectionTest).not.toHaveBeenCalled()
+  await wrapper.get('.quick-api input[type="password"]').setValue("fixture")
+  vi.mocked(llmApi.saveConfig).mockImplementation(async body => ({ ...config(), profiles: body.profiles! }))
+  await wrapper.get(".llm-save").trigger("click")
+  await flushPromises()
+  const profiles = vi.mocked(llmApi.saveConfig).mock.calls[0]![0].profiles!
+  expect(profiles).toHaveLength(config().profiles.length + 1)
+  const added = profiles[profiles.length - 1]!
+  expect(added).toMatchObject({ model, endpoint, api_key: "fixture", ready: false })
+  expect(llmApi.connectionTest).toHaveBeenCalledWith({ profile_id: added.id })
 })
