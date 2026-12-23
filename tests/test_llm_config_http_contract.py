@@ -135,3 +135,35 @@ def test_provider_models(client, monkeypatch, provider, host):
     Response.status = 401
     assert discover(provider) == []
     assert calls == [host, host]
+
+
+def test_custom_model_discovery_uses_only_validated_gateway(client, monkeypatch):
+    http, _ = client
+    requests = []
+
+    class Redirect:
+        status = 302
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+    def get(self, url, **kwargs):
+        requests.append(url)
+        assert kwargs["allow_redirects"] is False
+        return Redirect()
+
+    monkeypatch.setattr("mikazuki.llm.http.aiohttp.ClientSession.get", get)
+    for endpoint in [
+        "http://example.test/v1/chat/completions",
+        "https://user:pwd@example.test/chat/completions",
+        "https://example.test/chat/completions?secret=bad",
+        "https://example.test/tenant/v1/chat/completions",
+    ]:
+        response = http.post("/api/llm/provider-models", json={
+            "provider": "custom", "api_key": "fixture", "endpoint": endpoint,
+        })
+        assert response.json()["data"]["models"] == []
+    assert requests == ["https://example.test/tenant/v1/models"]

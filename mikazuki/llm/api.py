@@ -109,7 +109,10 @@ async def list_provider_models(payload: dict):
     provider, key = payload.get("provider"), payload.get("api_key")
     if not isinstance(provider, str) or not isinstance(key, str):
         return _success({"models": []})
-    return _success({"models": await provider_models(provider, key.strip())})
+    endpoint = payload.get("endpoint", "")
+    if not isinstance(endpoint, str):
+        return _success({"models": []})
+    return _success({"models": await provider_models(provider, key.strip(), endpoint)})
 
 
 @router.get("/llm/config")

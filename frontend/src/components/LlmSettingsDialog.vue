@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { ElDialog, ElMessageBox } from "element-plus"
 import { useI18n } from "vue-i18n"
+import { chatEndpoint } from "../api/chatEndpoint"
 import { isVerifiedProfile, llmApi, type LlmConfig, type LlmProfile, type LocalVisionStatus } from "../api/llm"
 import ProviderModelField from "./ProviderModelField.vue"
 import ManagedVisionModel from "./ManagedVisionModel.vue"
@@ -278,7 +279,7 @@ async function save() {
   try {
     const addedId = newId.value
     // Save only fields this editor owns. Concurrent preset edits stay intact.
-    const config = await llmApi.saveConfig({ revision: draft.value.revision, profiles: draft.value.profiles, routes: draft.value.routes, cache: draft.value.cache, local_fallback_enabled: draft.value.local_fallback_enabled })
+    const config = await llmApi.saveConfig({ revision: draft.value.revision, profiles: draft.value.profiles.map(profile => ({ ...profile, endpoint: chatEndpoint(profile.endpoint) })), routes: draft.value.routes, cache: draft.value.cache, local_fallback_enabled: draft.value.local_fallback_enabled })
     draft.value = normalize(config)
     committed.value = JSON.stringify(draft.value)
     result.value = t("settings.api.saved")
@@ -365,10 +366,10 @@ watch(() => props.modelValue, async open => {
           <template v-if="pending">
             <template v-if="!provider?.name">
               <label>{{ t("llm.source") }}<select v-model="pending.source"><option value="remote">{{ t("llm.remote") }}</option><option value="local-endpoint">{{ t("llm.local") }}</option></select></label>
-              <label>{{ t("llm.endpoint") }}<input v-model.trim="pending.endpoint" placeholder="https://…/chat/completions" @input="pending.api_key = ''" /></label>
+              <label>{{ t("llm.endpoint") }}<input v-model.trim="pending.endpoint" placeholder="https://…/v1" @input="pending.api_key = ''" /></label>
             </template>
             <label>API Key<input :key="provider?.name" v-model.trim="pending.api_key" type="password" autocomplete="new-password" placeholder="API Key" /></label>
-            <ProviderModelField :key="pending.id" :disabled="saving" :provider="provider" :credential="pending.api_key" :model-value="pending.model" fresh @update:model-value="pending.model = pending.name = $event" />
+            <ProviderModelField :key="pending.id" :disabled="saving" :provider="provider" :endpoint="pending.endpoint" :credential="pending.api_key" :model-value="pending.model" fresh @update:model-value="pending.model = pending.name = $event" />
             <small>{{ t("llm.sessionHint") }}</small>
           </template>
           <template v-else>
@@ -383,13 +384,14 @@ watch(() => props.modelValue, async open => {
         <button v-else type="button" class="llm-add-profile" @click="adding = true">＋ {{ t("llm.add") }}</button>
         <details v-for="profile in existing" :key="profile.id" class="llm-profile-card" :data-profile-id="profile.id">
           <summary><strong>{{ profile.name || profile.id }}</strong><label class="llm-profile-enabled" @click.stop><input v-model="profile.enabled" type="checkbox" />{{ t("llm.enabled") }}</label></summary>
+          <small v-if="profile.source !== 'managed-local'" class="endpoint-preview">{{ profile.endpoint }}</small>
           <label>API Key<input v-model="profile.api_key" type="password" autocomplete="new-password" :disabled="profile.source === 'managed-local'" /></label>
-          <ProviderModelField v-model="profile.model" class="profile-model" :provider="providers.find(item => item.endpoint === profile.endpoint)" :credential="profile.api_key" :disabled="profile.source === 'managed-local'" />
+          <ProviderModelField v-model="profile.model" class="profile-model" :provider="providers.find(item => item.endpoint === profile.endpoint)" :endpoint="profile.endpoint" :credential="profile.api_key" :disabled="profile.source === 'managed-local'" />
           <details class="profile-options"><summary>{{ t("llm.advancedSettings") }}</summary>
           <div class="llm-profile-fields">
             <label>{{ t("llm.name") }}<input v-model="profile.name" class="llm-profile-name" /></label>
             <label>{{ t("llm.source") }}<select v-model="profile.source" :disabled="profile.source === 'managed-local'"><option value="remote">{{ t("llm.remote") }}</option><option value="local-endpoint">{{ t("llm.local") }}</option><option v-if="profile.source === 'managed-local'" value="managed-local">{{ t("llm.managed") }}</option></select></label>
-            <label>{{ t("llm.endpoint") }}<input v-model="profile.endpoint" :disabled="profile.source === 'managed-local'" placeholder="https://…/chat/completions" @input="profile.api_key = ''" /></label>
+            <label>{{ t("llm.endpoint") }}<input v-model="profile.endpoint" :disabled="profile.source === 'managed-local'" placeholder="https://…/v1" @input="profile.api_key = ''" /></label>
             <label>{{ t("llm.languages") }}<input :value="profile.languages.join(',')" @input="languages(profile, $event)" /></label>
             <label v-if="profile.capabilities.includes('text')">{{ t("llm.reasoning") }}<select class="llm-reasoning" :value="String(profile.metadata?.reasoning_effort ?? 'disabled')" :disabled="profile.source === 'managed-local'" @change="setReasoning(profile, $event)"><option value="disabled">{{ t("llm.reasoningDisabled") }}</option><option value="high">{{ t("llm.reasoningHigh") }}</option><option value="max">{{ t("llm.reasoningMax") }}</option></select></label>
           </div>
@@ -441,6 +443,7 @@ watch(() => props.modelValue, async open => {
 .llm-settings .llm-profile-card, .llm-settings .llm-advanced-settings { border: none; border-top: 1px solid var(--border); border-radius: 0; padding: 15px 0; }
 .llm-profile-card strong { font-weight: 500; }
 .llm-profile-enabled, .profile-options { font-size: 13px; }
+.endpoint-preview { display: block; overflow-wrap: anywhere; margin-bottom: 10px; }
 .profile-model, .profile-options, .llm-profile-fields, .llm-advanced-settings > label { margin-top: 14px; }
 summary { cursor: pointer; }
 @media(max-width: 520px) {

@@ -34,6 +34,7 @@ export default {
     download: "推荐用于当前模型的 LoRA 训练。需下载数 GB 依赖，模型权重另备。",
   },
   llm: {
+    manualModel: "未获取到模型，请手动输入模型 ID。",
     fetchingModels: "正在获取模型…", builtinModels: "未获取到模型，已使用内置列表。可直接输入模型 ID。",
     provider: "模型供应商", custom: "自定义", pickFirst: "请先选择供应商", sessionHint: "Key 仅在本次服务运行期间有效。保存后将测试翻译和视觉能力。", saveTest: "保存并测试",
     text: "文本能力", vision: "视觉能力", reasoning: "翻译推理强度", reasoningDisabled: "关闭", reasoningHigh: "高", reasoningMax: "最高",

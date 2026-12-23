@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
+import { chatEndpoint } from "../api/chatEndpoint"
 import { llmApi } from "../api/llm"
 
 const props = defineProps<{
   provider?: { name: string; models: string[] }
+  endpoint: string
   credential: string
   modelValue: string
   disabled?: boolean
@@ -14,7 +16,7 @@ const emit = defineEmits<{ "update:modelValue": [model: string] }>()
 const { t } = useI18n()
 const fetched = ref<string[]>([])
 const options = computed(() => fetched.value.length ? fetched.value : props.provider?.models ?? [])
-const state = ref<"" | "fetchingModels" | "builtinModels">("")
+const state = ref<"" | "fetchingModels" | "builtinModels" | "manualModel">("")
 let edited = false
 
 function choose(value: string) {
@@ -22,16 +24,17 @@ function choose(value: string) {
   emit("update:modelValue", value.trim())
 }
 
-watch(() => [props.provider?.name, props.credential] as const, ([name, raw], _, cleanup) => {
+watch(() => [props.provider?.name, props.credential, props.endpoint] as const, ([name, raw, address], _, cleanup) => {
   fetched.value = []
   state.value = ""
   const key = (raw || "").trim()
-  if (!name || !key || key.includes("*") || props.disabled) return
+  const endpoint = name ? undefined : chatEndpoint(address)
+  if ((!name && !endpoint) || !key || key.includes("*") || props.disabled) return
   const controller = new AbortController()
   const timer = setTimeout(async () => {
     state.value = "fetchingModels"
     try {
-      const { models } = await llmApi.providerModels(name, key, controller.signal)
+      const { models } = await llmApi.providerModels(name || "custom", key, controller.signal, endpoint)
       if (controller.signal.aborted || !models?.length) return
       fetched.value = models
       if (props.fresh && !props.disabled && !edited && !models.includes(props.modelValue)) {
@@ -40,7 +43,7 @@ watch(() => [props.provider?.name, props.credential] as const, ([name, raw], _, 
     } catch {
       // Never surface a transport error that might include request details.
     } finally {
-      if (!controller.signal.aborted) state.value = fetched.value.length ? "" : "builtinModels"
+      if (!controller.signal.aborted) state.value = fetched.value.length ? "" : name ? "builtinModels" : "manualModel"
     }
   }, 800)
   cleanup(() => { clearTimeout(timer); controller.abort() })

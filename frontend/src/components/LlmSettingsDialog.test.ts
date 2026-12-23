@@ -503,3 +503,24 @@ it("debounces discovery and preserves a manual ID across a late response and fai
   expect(wrapper.get(".llm-model-preset").text()).toContain("gpt-6-luna")
   expect((model.element as HTMLInputElement).value).toBe("manual-id")
 })
+
+it.each(["https://relay.test", "https://relay.test/v1/", "https://relay.test/v1/chat/completions"])(
+  "discovers and saves a consistent custom endpoint for %s", async address => {
+    const wrapper = await open()
+    await wrapper.get(".llm-add-profile").trigger("click")
+    await wrapper.findAll(".provider-row button")[2]!.trigger("click")
+    vi.useFakeTimers()
+    vi.mocked(llmApi.providerModels).mockResolvedValue({ models: ["relay-model"] })
+    await wrapper.get('.quick-api input[placeholder^="https"]').setValue(address)
+    await wrapper.get('.quick-api input[type="password"]').setValue("fixture")
+    await vi.advanceTimersByTimeAsync(850)
+    const endpoint = "https://relay.test/v1/chat/completions"
+    expect(llmApi.providerModels).toHaveBeenCalledWith("custom", "fixture", expect.anything(), endpoint)
+    expect(wrapper.get(".llm-model-preset").text()).toBe("relay-model")
+    vi.mocked(llmApi.saveConfig).mockResolvedValue(config())
+    await wrapper.get(".llm-save").trigger("click")
+    expect(vi.mocked(llmApi.saveConfig).mock.calls[0]![0].profiles).toContainEqual(
+      expect.objectContaining({ endpoint, model: "relay-model" }),
+    )
+  },
+)
