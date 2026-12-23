@@ -436,15 +436,13 @@ onBeforeUnmount(() => {
           <select v-model="defaultEngine" :disabled="settingsDisabled" :aria-label="t('settings.engines.defaultEngine.label')" @change="saveRemember('defaultEngine')">
             <option v-for="item in ENGINE_CATALOG" :key="item.id" :value="item.id">{{ t(item.nameKey) }}</option>
           </select>
-          <i class="engine-badge is-default">{{ t("settings.engines.badges.currentDefault") }}</i>
         </div>
       </label>
 
-      <label class="toolbar-remember">
+      <label class="toolbar-remember" :title="t('settings.engines.rememberLast.hintShort')">
         <input v-model="rememberLast" :disabled="settingsDisabled" type="checkbox" @change="saveRemember('rememberLast')">
         <span>
           <b>{{ t("settings.engines.rememberLast.label") }}</b>
-          <small>{{ t("settings.engines.rememberLast.hintShort") }}</small>
         </span>
       </label>
     </section>

@@ -762,11 +762,11 @@ export default {
       hint: "网络与下载源在这里统一管理：训练引擎安装、打标模型下载、插件与依赖都使用这里的设置。",
     },
     nav: {
-      ui: "UI 设置",
+      ui: "通用",
       engines: "训练引擎",
       api: "API",
       plugins: "插件市场",
-      advanced: "高级设置",
+      advanced: "网络",
       about: "关于",
       update: "更新",
       changelog: "更新日志",
@@ -799,7 +799,7 @@ export default {
       stableOnly: "稳定通道",
       previewChip: "预览版",
       available: "发现新稳定版 v{version}",
-      uptoDate: "已是最新稳定版",
+      uptoDate: "暂无可用更新",
       check: "检查更新",
       checking: "检查中…",
       checkFail: "检查更新失败",
@@ -887,7 +887,7 @@ export default {
         leadShort: "仅影响下次安装 / 下载，不会改动已安装的运行时。",
         summaryAria: "当前各通道下载源",
         presetAria: "下载区域预设",
-        advancedShort: "高级设置",
+        advancedShort: "网络",
         close: "关闭",
         presets: {
           auto: {
@@ -985,7 +985,7 @@ export default {
         applyChina: "应用国内加速预设",
         proxy: {
           label: "网络代理",
-          placeholder: "留空不使用代理；例如 http://127.0.0.1:7890",
+          placeholder: "留空直连，如 http://127.0.0.1:7890",
           hint: "手动代理对四个通道同时生效，包括引擎安装与连通性检测。留空表示不使用代理。",
         },
       },

@@ -16,6 +16,7 @@ const trainingBusy = computed(() =>
 )
 
 const statusKind = computed(() => {
+  if (error.value) return "error"
   if (!data.value) return "idle"
   if (data.value.error) return "error"
   if (data.value.has_update) return "update"
@@ -43,8 +44,8 @@ onMounted(() => {
 
 <template>
   <section class="settings-card update-center">
-    <h2>{{ t("settings.update.title") }}</h2>
-    <p class="update-lead">{{ t("settings.update.lead") }}</p>
+    <h2>Next Trainer</h2>
+
 
     <div class="update-status" :data-kind="statusKind">
       <div class="update-row">
@@ -55,7 +56,6 @@ onMounted(() => {
       <div class="update-row">
         <span class="update-label">{{ t("settings.update.latestStable") }}</span>
         <strong>{{ data?.latest ? `v${data.latest}` : "—" }}</strong>
-        <span class="update-chip muted">{{ t("settings.update.stableOnly") }}</span>
       </div>
       <p v-if="statusKind === 'update'" class="update-banner">{{ t("settings.update.available", { version: data?.latest }) }}</p>
       <p v-else-if="statusKind === 'ok'" class="update-banner ok">{{ t("settings.update.uptoDate") }}</p>
@@ -82,37 +82,28 @@ onMounted(() => {
 
     <p v-if="trainingBusy" class="update-warn">{{ t("settings.update.trainingBusy") }}</p>
 
-    <section v-if="data?.release_notes" class="update-notes">
-      <h3>{{ t("settings.update.notes") }}</h3>
+    <details v-if="data?.release_notes" class="update-notes settings-fold">
+      <summary>{{ t("settings.update.notes") }}</summary>
       <pre>{{ data.release_notes }}</pre>
-    </section>
+    </details>
 
-    <section class="update-howto">
-      <h3>{{ t("settings.update.howtoTitle") }}</h3>
+    <details class="update-howto settings-fold">
+      <summary>{{ t("settings.update.howtoTitle") }}</summary>
       <ol>
         <li>{{ t("settings.update.howto.1") }}</li>
         <li>{{ t("settings.update.howto.2") }}</li>
         <li>{{ t("settings.update.howto.3") }}</li>
       </ol>
       <p class="update-footnote">{{ t("settings.update.howtoFoot") }}</p>
-    </section>
+    </details>
   </section>
 </template>
 
 <style scoped>
-.update-lead {
-  margin: 0 0 18px;
-  color: var(--muted);
-  line-height: 1.55;
-}
 .update-status {
   display: grid;
   gap: 10px;
-  margin-bottom: 16px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 92%, var(--bg));
+  margin-bottom: 8px;
 }
 .update-row {
   display: flex;
@@ -122,7 +113,7 @@ onMounted(() => {
 }
 .update-label {
   min-width: 7.5rem;
-  color: var(--muted);
+  color: var(--text-soft);
   font-size: 13px;
 }
 .update-chip {
@@ -131,18 +122,14 @@ onMounted(() => {
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, #5d4ce8 18%, transparent);
-  color: #5d4ce8;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
   font-size: 11px;
   font-weight: 700;
 }
-.update-chip.muted {
-  background: color-mix(in srgb, var(--muted) 16%, transparent);
-  color: var(--muted);
-}
 .update-banner {
   margin: 4px 0 0;
-  color: #5d4ce8;
+  color: var(--accent);
   font-weight: 650;
 }
 .update-banner.ok { color: #15803d; }
@@ -155,15 +142,7 @@ onMounted(() => {
   color: #92400e;
   line-height: 1.45;
 }
-.update-notes,
-.update-howto {
-  margin-top: 20px;
-}
-.update-notes h3,
-.update-howto h3 {
-  margin: 0 0 8px;
-  font-size: 15px;
-}
+.update-center .settings-fold { margin-top: 0; }
 .update-notes pre {
   margin: 0;
   padding: 12px;
@@ -183,7 +162,7 @@ onMounted(() => {
 }
 .update-footnote {
   margin: 10px 0 0;
-  color: var(--muted);
+  color: var(--text-soft);
   font-size: 13px;
   line-height: 1.45;
 }

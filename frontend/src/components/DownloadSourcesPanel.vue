@@ -50,6 +50,13 @@ const pytorchOptions: PytorchChoice[] = ["auto", "official", "nju", "sjtu", "ali
 const hfOptions: HfChoice[] = ["auto", "official", "hf-mirror", "modelscope", "custom"]
 const githubOptions: GithubChoice[] = ["auto", "official", "ghfast", "ghproxy", "custom"]
 
+const sources = [
+  { id: "pip", options: pipOptions },
+  { id: "pytorch", options: pytorchOptions },
+  { id: "huggingface", options: hfOptions },
+  { id: "github", options: githubOptions },
+] as const
+
 const resolved = computed(() => ({
   pip: resolvePipIndexUrl(draft) || t("settings.engines.downloadSources.engineDefault"),
   pytorch: resolvePytorchIndexUrl(draft) || t("settings.engines.downloadSources.engineDefault"),
@@ -107,129 +114,66 @@ defineExpose({ reload: async () => { await dsStore.ensureLoaded(); syncDraft() }
 </script>
 
 <template>
-  <section class="ds-sheet ds-inline" :aria-label="t('settings.engines.downloadSources.advanced')">
-        <header class="ds-sheet-head">
-          <div>
-            <p class="ds-kicker">{{ t("settings.engines.downloadSources.title") }}</p>
-            <h3>{{ t("settings.engines.downloadSources.advanced") }}</h3>
-            <p class="ds-sheet-lead">{{ t("settings.engines.downloadSources.leadShort") }}</p>
-          </div>
-        </header>
-
-        <div class="ds-channels">
-          <div class="ds-channel">
-            <div class="ds-channel-mark" data-ch="pip">Py</div>
-            <div class="ds-channel-body">
-              <div class="ds-channel-top">
-                <strong>{{ t("settings.engines.downloadSources.channels.pip") }}</strong>
-                <select v-model="draft.pip.choice" @change="onChannelChange">
-                  <option v-for="opt in pipOptions" :key="opt" :value="opt">{{ t(`settings.engines.downloadSources.choices.pip.${opt}`) }}</option>
-                </select>
-              </div>
-              <code>{{ resolved.pip }}</code>
-              <span v-if="channelCheckText('pip')" class="ds-check" :data-status="channelStatus('pip')">{{ channelCheckText("pip") }}</span>
-              <input
-                v-if="draft.pip.choice === 'custom'"
-                v-model="draft.pip.customUrl"
-                type="url"
-                :placeholder="t('settings.engines.downloadSources.placeholders.pip')"
-                @input="onChannelChange"
-              >
-            </div>
-          </div>
-
-          <div class="ds-channel">
-            <div class="ds-channel-mark" data-ch="pytorch">PT</div>
-            <div class="ds-channel-body">
-              <div class="ds-channel-top">
-                <strong>{{ t("settings.engines.downloadSources.channels.pytorch") }}</strong>
-                <select v-model="draft.pytorch.choice" @change="onChannelChange">
-                  <option v-for="opt in pytorchOptions" :key="opt" :value="opt">{{ t(`settings.engines.downloadSources.choices.pytorch.${opt}`) }}</option>
-                </select>
-              </div>
-              <code>{{ resolved.pytorch }}</code>
-              <span v-if="channelCheckText('pytorch')" class="ds-check" :data-status="channelStatus('pytorch')">{{ channelCheckText("pytorch") }}</span>
-              <input
-                v-if="draft.pytorch.choice === 'custom'"
-                v-model="draft.pytorch.customUrl"
-                type="url"
-                :placeholder="t('settings.engines.downloadSources.placeholders.pytorch')"
-                @input="onChannelChange"
-              >
-            </div>
-          </div>
-
-          <div class="ds-channel">
-            <div class="ds-channel-mark" data-ch="hf">HF</div>
-            <div class="ds-channel-body">
-              <div class="ds-channel-top">
-                <strong>{{ t("settings.engines.downloadSources.channels.huggingface") }}</strong>
-                <select v-model="draft.huggingface.choice" @change="onChannelChange">
-                  <option v-for="opt in hfOptions" :key="opt" :value="opt">{{ t(`settings.engines.downloadSources.choices.huggingface.${opt}`) }}</option>
-                </select>
-              </div>
-              <code>{{ resolved.huggingface }}</code>
-              <span v-if="channelCheckText('huggingface')" class="ds-check" :data-status="channelStatus('huggingface')">{{ channelCheckText("huggingface") }}</span>
-              <input
-                v-if="draft.huggingface.choice === 'custom'"
-                v-model="draft.huggingface.customUrl"
-                type="url"
-                :placeholder="t('settings.engines.downloadSources.placeholders.huggingface')"
-                @input="onChannelChange"
-              >
-            </div>
-          </div>
-
-          <div class="ds-channel">
-            <div class="ds-channel-mark" data-ch="gh">GH</div>
-            <div class="ds-channel-body">
-              <div class="ds-channel-top">
-                <strong>{{ t("settings.engines.downloadSources.channels.github") }}</strong>
-                <select v-model="draft.github.choice" @change="onChannelChange">
-                  <option v-for="opt in githubOptions" :key="opt" :value="opt">{{ t(`settings.engines.downloadSources.choices.github.${opt}`) }}</option>
-                </select>
-              </div>
-              <code>{{ resolved.github }}</code>
-              <span v-if="channelCheckText('github')" class="ds-check" :data-status="channelStatus('github')">{{ channelCheckText("github") }}</span>
-              <input
-                v-if="draft.github.choice === 'custom'"
-                v-model="draft.github.customUrl"
-                type="url"
-                :placeholder="t('settings.engines.downloadSources.placeholders.github')"
-                @input="onChannelChange"
-              >
-            </div>
-          </div>
-
-          <div class="ds-channel">
-            <div class="ds-channel-mark" data-ch="proxy">PX</div>
-            <div class="ds-channel-body">
-              <div class="ds-channel-top">
-                <strong>{{ t("settings.engines.downloadSources.proxy.label") }}</strong>
-              </div>
-              <div class="ds-proxy-row">
-                <input
-                  v-model="draft.proxy.url"
-                  type="url"
-                  :placeholder="t('settings.engines.downloadSources.proxy.placeholder')"
-                >
-              </div>
-              <p class="ds-proxy-hint">{{ t("settings.engines.downloadSources.proxy.hint") }}</p>
-            </div>
-          </div>
-        </div>
-
-        <p class="ds-footnote">{{ t("settings.engines.downloadSources.advancedNote") }}</p>
-
-        <footer class="ds-sheet-foot">
-          <button type="button" class="secondary-action" @click="applyChinaPreset">{{ t("settings.engines.downloadSources.applyChina") }}</button>
-          <button type="button" class="ghost-button" @click="reset">{{ t("settings.engines.downloadSources.reset") }}</button>
-          <div class="ds-sheet-foot-right">
-            <button type="button" class="secondary-action" :disabled="dsStore.checking" @click="checkDraft">
-              {{ dsStore.checking ? t("settings.engines.downloadSources.checking") : t("settings.engines.downloadSources.checkAll") }}
-            </button>
-            <button type="button" class="primary-action" @click="saveAdvanced">{{ t("settings.engines.downloadSources.save") }}</button>
-          </div>
-        </footer>
+  <section class="settings-card ds-inline">
+    <h2>{{ t("settings.engines.downloadSources.title") }}</h2>
+    <div v-for="{ id, options } in sources" :key="id" class="source-row">
+      <label :for="'source-' + id">{{ t(`settings.engines.downloadSources.channels.${id}`) }}</label>
+      <span class="ds-check" :data-status="channelStatus(id)" aria-live="polite">{{ channelCheckText(id) }}</span>
+      <select :id="'source-' + id" v-model="draft[id].choice" :title="resolved[id]" @change="onChannelChange">
+        <option v-for="opt in options" :key="opt" :value="opt">{{ t(`settings.engines.downloadSources.choices.${id}.${opt}`) }}</option>
+      </select>
+      <input
+        v-if="draft[id].choice === 'custom'"
+        v-model="draft[id].customUrl"
+        type="url"
+        :aria-label="t(`settings.engines.downloadSources.channels.${id}`) + ' URL'"
+        :placeholder="t(`settings.engines.downloadSources.placeholders.${id}`)"
+        @input="onChannelChange"
+      >
+    </div>
+    <div class="source-row">
+      <label for="download-proxy">{{ t("settings.engines.downloadSources.proxy.label") }}</label>
+      <input id="download-proxy" v-model="draft.proxy.url" type="url" :placeholder="t('settings.engines.downloadSources.proxy.placeholder')" @input="dsStore.clearResults()">
+    </div>
+    <footer class="ds-sheet-foot">
+      <button type="button" @click="applyChinaPreset">{{ t("settings.engines.downloadSources.applyChina") }}</button>
+      <button type="button" @click="reset">{{ t("settings.engines.downloadSources.reset") }}</button>
+      <button type="button" :disabled="dsStore.checking" @click="checkDraft">
+        {{ dsStore.checking ? t("settings.engines.downloadSources.checking") : t("settings.engines.downloadSources.checkAll") }}
+      </button>
+      <button type="button" class="primary-action" @click="saveAdvanced">{{ t("settings.engines.downloadSources.save") }}</button>
+    </footer>
+    <details class="source-note">
+      <summary>{{ t("settings.engines.downloadSources.leadShort") }}</summary>
+      <p>{{ t("settings.engines.downloadSources.proxy.hint") }}</p>
+      <p>{{ t("settings.engines.downloadSources.advancedNote") }}</p>
+    </details>
   </section>
 </template>
+
+<style scoped>
+.settings-card.ds-inline { gap: 0; min-width: 0; }
+.source-row {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) 1fr minmax(0, 52%);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+.source-row label { font-size: 14px; font-weight: 500; }
+.source-row input, .source-row select { grid-column: 3; min-width: 0; margin: 0; font-size: 13px; }
+.source-row .ds-check { font-size: 12px; overflow-wrap: anywhere; }
+.ds-inline .ds-sheet-foot { display: flex; gap: 8px; flex-wrap: wrap; padding: 18px 0; background: transparent; border: 0; }
+.ds-sheet-foot button:not(.primary-action) { background: transparent; border: 0; color: var(--text-soft); cursor: pointer; padding: 6px; font-size: 13px; }
+.ds-sheet-foot button:not(.primary-action):hover { color: var(--accent); }
+.ds-sheet-foot button:nth-child(3) { margin-left: auto; }
+.source-note { font-size: 12px; color: var(--text-soft); }
+summary { cursor: pointer; }
+@media(max-width: 560px) {
+  .source-row { grid-template-columns: 1fr auto; padding: 9px 0; gap: 4px; }
+  .source-row input, .source-row select { grid-column: 1 / -1; }
+  .ds-inline .ds-sheet-foot { padding: 12px 0; display: grid; grid-template-columns: repeat(2, 1fr); }
+  .ds-sheet-foot button:nth-child(3) { margin: 0; }
+}
+</style>
