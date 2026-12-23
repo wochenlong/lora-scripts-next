@@ -20,6 +20,7 @@ partial class Preview {
         public long size{get;set;}
     }
     public class Release {
+        public string body{get;set;}
         public bool draft{get;set;}
         public bool prerelease{get;set;}
         public string tag_name{get;set;}
@@ -293,18 +294,20 @@ partial class Preview {
         return button;
     }
     void SettingsPage(StackPanel center){
-        var title=Label(versionPage?"切换版本":"设置",20,Ink,true);
+        var title=Label(updatePage?"启动器更新":versionPage?"切换训练器版本":"设置",20,Ink,true);
         title.Margin=new Thickness(4,0,0,16);
         center.Children.Add(title);
         if(!Portable){
             center.Children.Add(Label("关闭窗口后，本地服务继续运行",14,Muted));return;
         }
+        if(updatePage){LauncherSettings(center);return;}
         var panel=new StackPanel();
         center.Children.Add(new Border{Child=panel,Width=316,Padding=new Thickness(5),
             CornerRadius=new CornerRadius(15),Background=ColorOf(dark?"#303037":"#FDFDFE")});
         var store=Versions();
         if(!versionPage){
-            if(store.Active!=null)panel.Children.Add(Option("\uE895","切换版本",store.Active.Tag,delegate{versionPage=true;Display();}));
+            if(File.Exists(Boot))panel.Children.Add(Option("\uE777","启动器更新",available==null?"检查更新":available.tag_name,delegate{updatePage=true;Display();}));
+            if(store.Active!=null)panel.Children.Add(Option("\uE895","切换训练器版本",store.Active.Tag,delegate{versionPage=true;Display();}));
             panel.Children.Add(Option("\uE768","启动模式","重新选择",delegate{
                 settings=false;setup=true;loading=true;failed=false;Display();
             }));
@@ -340,6 +343,7 @@ partial class Preview {
                 };
                 panel.Children.Add(repair);
             }
+            foreach(FrameworkElement item in panel.Children)item.Height=39;
             return;
         }
         var note=Label("",12,Muted);

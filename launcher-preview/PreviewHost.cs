@@ -282,6 +282,7 @@ partial class Preview {
         w.smoke=Array.IndexOf(args,"--smoke")>=0;
         w.Closed+=delegate{w.closed=true;if(w.view!=null)w.view.Dispose();ReleaseServer();};
         if(w.smoke)w.Loaded+=delegate{w.launch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};
+        if(!w.smoke)w.Loaded+=w.CheckAtStartup;
         app.Run(w);
     }
 }
