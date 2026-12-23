@@ -211,6 +211,20 @@
   font-size: 13px;
   cursor: pointer;
 }
+.task-gallery header { gap: 14px; }
+.task-gallery header strong { margin-right: auto; }
+.task-gallery .preview-visibility, .preview-lightbox .preview-visibility {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--text-soft);
+  border: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+.preview-visibility svg { width: 15px; height: 15px; }
+.preview-lightbox .preview-visibility { margin-bottom: 8px; }
 .task-gallery header button:hover, .log-header button:hover { color: var(--text-title); }
 .task-gallery strong { font-weight: 500; font-size: 13px; color: var(--text-soft); }
 .task-gallery, .task-loss-panel, .task-log-panel { font-size: 14px; margin: 0 0 24px; }

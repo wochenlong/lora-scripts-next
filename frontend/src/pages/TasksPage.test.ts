@@ -264,7 +264,16 @@ it("puts the five newest previews first even when metrics fail", async () => {
     expect(wrapper.findAll(".task-samples img").map(img => img.attributes("alt"))).toEqual(["6", "5", "4", "3", "2"])
     await wrapper.get(".task-gallery header button").trigger("click")
     expect(wrapper.findAll(".task-samples img")).toHaveLength(6)
+    await wrapper.get(".task-gallery .preview-visibility").trigger("click")
+    expect(wrapper.find(".task-samples").exists()).toBe(false)
+    expect(localStorage.getItem("next-trainer.tasks.hide-previews")).toBe("1")
+    await wrapper.get(".task-gallery .preview-visibility").trigger("click")
+    expect(wrapper.findAll(".task-samples img")).toHaveLength(5)
+    expect(localStorage.getItem("next-trainer.tasks.hide-previews")).toBe("0")
     await wrapper.get(".task-search").setValue("other")
     expect(wrapper.find(".task-gallery").exists()).toBe(false)
-  } finally { wrapper.unmount() }
+  } finally {
+    wrapper.unmount()
+    localStorage.removeItem("next-trainer.tasks.hide-previews")
+  }
 })

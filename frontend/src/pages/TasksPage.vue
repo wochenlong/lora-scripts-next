@@ -3,7 +3,7 @@ import { kindLabelKey, isMaintenanceTask } from "../utils/taskKind"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { ElMessage, ElMessageBox } from "element-plus"
-import { ArrowRight, Refresh, Search } from "@element-plus/icons-vue"
+import { ArrowRight, Hide, Refresh, Search, View } from "@element-plus/icons-vue"
 import { stringify } from "smol-toml"
 import { storeToRefs } from "pinia"
 import { useI18n } from "vue-i18n"
@@ -35,6 +35,33 @@ const detailsOpen = ref(false)
 const filtersOpen = ref(false)
 const search = ref("")
 const showAllImages = ref(false)
+const previewPrivacyKey = "next-trainer.tasks.hide-previews"
+function readPreviewPrivacy() {
+  try {
+    return localStorage.getItem(previewPrivacyKey) === "1"
+  } catch {
+    return true
+  }
+}
+const previewsHidden = ref(readPreviewPrivacy())
+function concealPreviews() {
+  previewsHidden.value = true
+  lightboxImage.value = null
+  showAllImages.value = false
+}
+function togglePreviews() {
+  if (previewsHidden.value) previewsHidden.value = false
+  else concealPreviews()
+  try {
+    localStorage.setItem(previewPrivacyKey, previewsHidden.value ? "1" : "0")
+  } catch {
+    ElMessage.warning(t("tasks.privacyNotSaved"))
+  }
+}
+// Another tab can hide this page, but only a local click may reveal images.
+function onPreviewPrivacy(event: StorageEvent) {
+  if (event.key === previewPrivacyKey && event.newValue === "1") concealPreviews()
+}
 const recentImages = computed(() => [...previews.value].sort((a, b) => b.mtime - a.mtime))
 const shownImages = computed(() => showAllImages.value ? recentImages.value : recentImages.value.slice(0, 5))
 const lastLoss = computed(() => {
@@ -806,6 +833,7 @@ async function retry(task: TrainingTask) {
 }
 
 onMounted(async () => {
+  window.addEventListener("storage", onPreviewPrivacy)
   document.addEventListener("click", dismissMenu)
   await store.refresh()
   if (!runningList.value.length && recentList.value.length) activeTab.value = "recent"
@@ -825,6 +853,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener("storage", onPreviewPrivacy)
   document.removeEventListener("click", dismissMenu)
   window.clearInterval(timer)
   insightController?.abort()
@@ -923,6 +952,7 @@ onBeforeUnmount(() => {
             <details ref="actionMenu" class="task-menu" @keydown.esc="actionMenu && (actionMenu.open = false)">
               <summary :aria-label="t('tasks.moreActions')">···</summary>
               <div class="task-detail-actions" @click="actionMenu && (actionMenu.open = false)">
+                <button v-if="!selectedIsMaintenance && !previews.length" class="ghost-button" @click="togglePreviews">{{ t(previewsHidden ? "tasks.showPreviews" : "tasks.hidePreviews") }}</button>
                 <button class="ghost-button" @click="detailsOpen = true">{{ t("tasks.details") }}</button>
                 <button v-if="isTerminal(selected) && (!selectedIsMaintenance || (selected.metadata.kind === 'dataset_caption' && Number(selected.metadata.caption_failed) > 0))" class="ghost-button" :disabled="actionBusyId === selected.id" @click="retry(selected)">{{ actionBusyId === selected.id ? t("tasks.detail.retrying") : selected.metadata.kind === 'dataset_caption' ? t('tagger.caption.retryFailed') : t("tasks.detail.retry") }}</button>
                 <RouterLink v-if="selected.metadata.kind === 'dataset_caption'" class="ghost-button" :to="{ path: '/dataset/tagger', query: { job_id: selected.id } }">{{ t('tasks.detail.captionReport') }}</RouterLink>
@@ -959,18 +989,22 @@ onBeforeUnmount(() => {
             <pre class="log-lines">{{ selectedErrorLines.join("\n") }}</pre>
           </details>
         </section>
-        <section v-if="!selectedIsMaintenance && shownImages.length" class="task-gallery">
+        <section v-if="!selectedIsMaintenance && (shownImages.length || (previewEnabled && selected.status === 'RUNNING'))" class="task-gallery">
           <header><strong>{{ t("tasks.detail.previewTitle") }}</strong>
-            <button v-if="previews.length > 5" @click="showAllImages = !showAllImages">{{ showAllImages ? t('tasks.latest') : t('tasks.allImages', { n: previews.length }) }}</button>
+            <button v-if="!previewsHidden && previews.length > 5" @click="showAllImages = !showAllImages">{{ showAllImages ? t('tasks.latest') : t('tasks.allImages', { n: previews.length }) }}</button>
+            <button type="button" class="preview-visibility" :aria-expanded="!previewsHidden" @click="togglePreviews">
+              <View v-if="previewsHidden" aria-hidden="true" /><Hide v-else aria-hidden="true" />
+              {{ t(previewsHidden ? "tasks.showPreviews" : "tasks.hidePreviews") }}
+            </button>
           </header>
-          <div class="task-samples">
+          <div v-if="!previewsHidden && shownImages.length" class="task-samples">
             <button v-for="image in shownImages" :key="image.name" type="button" :title="image.name" @click="lightboxImage = image">
               <img :src="image.thumb_url || image.url" :alt="image.name" loading="lazy">
               <span>{{ imageLabel(image) }}</span>
             </button>
           </div>
+          <p v-else-if="!previewsHidden" class="log-hint">{{ t("tasks.detail.previewEmpty") }}</p>
         </section>
-        <p v-else-if="!selectedIsMaintenance && previewEnabled && selected.status === 'RUNNING'" class="log-hint">{{ t("tasks.detail.previewEmpty") }}</p>
         <section v-if="!selectedIsMaintenance && hasLoss" class="task-loss-panel">
           <button type="button" class="curve-toggle" :aria-expanded="showCurve" @click="chartOpen = !showCurve">
             <ArrowRight aria-hidden="true" />{{ t("tasks.detail.lossTitle") }}
@@ -999,7 +1033,8 @@ onBeforeUnmount(() => {
     </div>
 
     <el-dialog :model-value="!!lightboxImage" :title="lightboxImage ? (imageLabel(lightboxImage) || lightboxImage.name) : ''" width="min(1100px, 94vw)" align-center class="preview-lightbox" @update:model-value="lightboxImage = null">
-      <img v-if="lightboxImage" class="lightbox-image" :src="lightboxImage.url" :alt="lightboxImage.name">
+      <button type="button" class="preview-visibility" @click="togglePreviews"><Hide aria-hidden="true" />{{ t("tasks.hidePreviews") }}</button>
+      <img v-if="lightboxImage && !previewsHidden" class="lightbox-image" :src="lightboxImage.url" :alt="lightboxImage.name">
     </el-dialog>
 
     <el-dialog v-model="purgeOpen" :title="t('tasks.purge.title')" align-center class="purge-dialog">
