@@ -422,7 +422,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="engines-settings engines-manager">
-    <header class="engines-page-head">
+    <header class="engines-page-head visually-hidden">
       <div>
         <h2>{{ t("settings.engines.title") }}</h2>
       </div>
@@ -440,7 +440,7 @@ onBeforeUnmount(() => {
       </label>
 
       <label class="toolbar-remember" :title="t('settings.engines.rememberLast.hintShort')">
-        <input v-model="rememberLast" :disabled="settingsDisabled" type="checkbox" @change="saveRemember('rememberLast')">
+        <input v-model="rememberLast" role="switch" :disabled="settingsDisabled" type="checkbox" @change="saveRemember('rememberLast')">
         <span>
           <b>{{ t("settings.engines.rememberLast.label") }}</b>
         </span>
@@ -448,7 +448,7 @@ onBeforeUnmount(() => {
     </section>
 
     <div class="engines-list-head">
-      <h3>{{ t("settings.engines.listTitle") }} <span aria-live="polite">{{ visibleCards.length }} / {{ cards.length }}</span></h3>
+      <h3 class="visually-hidden">{{ t("settings.engines.listTitle") }} <span aria-live="polite">{{ visibleCards.length }} / {{ cards.length }}</span></h3>
       <div class="engine-list-tools">
         <label class="engine-search">
           <Search aria-hidden="true" />
@@ -479,7 +479,7 @@ onBeforeUnmount(() => {
         @drop="dropRow($event, card.engine.id)"
       >
         <button
-type="button" class="engine-drag-handle" draggable="true"
+          type="button" class="engine-drag-handle" draggable="true"
           :disabled="settingsDisabled"
           :title="t('settings.engines.list.reorder', { name: t(card.engine.nameKey) })"
           :aria-label="t('settings.engines.list.reorder', { name: t(card.engine.nameKey) })"
@@ -499,14 +499,14 @@ type="button" class="engine-drag-handle" draggable="true"
               <span v-if="card.status.state === 'ready'" class="engine-badge is-ready">{{ t("settings.engines.badges.installed") }}</span>
               <span v-else-if="['installing', 'auditing'].includes(card.status.state)" class="engine-badge is-busy">{{ t(`settings.engines.state.${card.status.state}`) }}</span>
               <span v-else-if="card.status.state === 'broken'" class="engine-badge is-broken">{{ t("settings.engines.state.broken") }}</span>
-              <span v-else class="engine-badge is-missing">{{ t(`settings.engines.state.${card.status.state}`) }}</span>
+              <span v-else class="engine-badge is-missing" :class="{ 'visually-hidden': card.status.state === 'not_installed' && isManaged(card.engine.id) && card.status.featureEnabled }">{{ t(`settings.engines.state.${card.status.state}`) }}</span>
               <span v-if="card.engine.recommended && !isProductDefault(card.engine.id)" class="engine-badge is-rec">{{ t("settings.engines.badges.recommended") }}</span>
               <span v-if="card.status.facts?.mode === 'main_env'" class="engine-badge is-default" data-testid="engine-main-env-badge">{{ t("settings.engines.badges.mainEnv") }}</span>
               <span v-if="card.status.facts?.update_available" class="engine-badge is-update" data-testid="engine-update-badge">{{ t("settings.engines.badges.updateAvailable") }}</span>
             </div>
-            <ul class="engine-tags">
-              <li v-for="tag in card.engine.tags" :key="tag">{{ t(`settings.engines.tags.${tag}`) }}</li>
-            </ul>
+            <p class="engine-support" :title="t(card.engine.summaryKey)">
+              {{ card.engine.tags.map(tag => t(`settings.engines.tags.${tag}`)).join(" · ") }}
+            </p>
           </div>
         </div>
 
@@ -595,13 +595,12 @@ type="button" class="engine-drag-handle" draggable="true"
     </div>
 
     <nav v-if="pageCount > 1" class="engine-pagination" :aria-label="t('settings.engines.list.pagination')">
-      <span>{{ t("settings.engines.list.perPage", { count: pageSize }) }}</span>
       <button
-type="button" class="engine-more-btn" data-page="previous" :disabled="page === 1"
+          type="button" class="engine-more-btn" data-page="previous" :disabled="page === 1"
         :title="t('settings.engines.list.previous')" :aria-label="t('settings.engines.list.previous')" @click="page--"><ArrowLeft /></button>
       <span aria-live="polite">{{ page }} / {{ pageCount }}</span>
       <button
-type="button" class="engine-more-btn" data-page="next" :disabled="page === pageCount"
+          type="button" class="engine-more-btn" data-page="next" :disabled="page === pageCount"
         :title="t('settings.engines.list.next')" :aria-label="t('settings.engines.list.next')" @click="page++"><ArrowRight /></button>
     </nav>
 
@@ -691,3 +690,78 @@ type="button" class="engine-more-btn" data-page="next" :disabled="page === pageC
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.engines-manager { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.engines-manager .engines-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 0;
+  padding: 4px 0 20px;
+  margin-bottom: 10px;
+}
+.toolbar-field, .toolbar-remember { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text); }
+.toolbar-field { min-width: 0; }
+.toolbar-default { min-width: 0; }
+.toolbar-default select { width: 200px; max-width: 100%; }
+.toolbar-remember b { font-weight: 400; }
+.toolbar-remember input {
+  appearance: none;
+  flex: none;
+  width: 32px;
+  height: 19px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--text-faint);
+  cursor: pointer;
+  order: 1;
+}
+.toolbar-remember input::after { content: ""; display: block; width: 13px; height: 13px; border-radius: 50%; background: white; }
+.toolbar-remember input:checked { background: var(--accent); }
+.toolbar-remember input:checked::after { transform: translateX(13px); }
+.engine-list-tools { width: 100%; gap: 12px; }
+.engine-search { background: var(--surface-soft); border-radius: 10px; }
+.engine-filter { margin-left: auto; background: transparent; border: none; padding: 0; }
+.engine-filter button[aria-pressed=true] { background: var(--accent-soft); box-shadow: none; color: var(--accent); }
+.engines-manager .engine-row { padding: 18px 0; column-gap: 12px; }
+.engine-title-line { gap: 10px; }
+.engine-title-line h4 { font-weight: 600; }
+.engine-row-main { align-items: center; }
+.engine-copy .engine-support { margin: 0; color: var(--text-soft); line-height: 1.55; overflow-wrap: anywhere; }
+.engine-title-line .engine-badge { font-size: 12px; font-weight: 400; padding: 0; background: transparent; border: none; }
+.engine-badge.is-default { color: var(--accent); }
+.engine-badge.is-rec { color: var(--text-soft); }
+.engine-more-btn { border: none; }
+.engine-more-btn:hover, .engine-more-btn[aria-expanded=true] { background: var(--surface-inset); }
+.engine-row-actions .engine-primary:not([data-testid="engine-repair"]) {
+  min-width: 66px;
+  background: var(--surface-inset);
+  color: var(--text);
+  font-weight: 500;
+  border-radius: 18px;
+  border: none;
+}
+.engine-row-actions .engine-primary:enabled:hover { background: var(--accent-soft); color: var(--accent); }
+@media (hover: hover) and (min-width: 641px) {
+  .engines-manager .engine-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .engine-row-main, .engine-drag-handle { grid-area: 1 / 1; }
+  .engine-drag-handle { width: 42px; height: 42px; opacity: 0; z-index: 1; }
+  .engine-drag-handle:is(:hover, :focus-visible) { opacity: 1; background: var(--surface-inset); border-radius: 12px; }
+}
+.engine-row.is-drop-target { box-shadow: inset 0 2px var(--accent); }
+@media (max-width: 640px) {
+  .toolbar-field, .toolbar-remember { width: 100%; justify-content: space-between; }
+  .toolbar-default select { width: 160px; }
+  .engine-filter { margin: 0 auto 0 0; }
+  .engines-manager .engine-row { padding: 14px 0; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 6px; }
+  .engine-row-actions { grid-column: 3; gap: 0; }
+  .engine-row-actions .engine-primary:not([data-testid="engine-repair"]) { min-width: 0; padding: 0 10px; }
+  .engine-logo { display: none; }
+  .engine-drag-handle { width: 18px; }
+  .engine-title-line { gap: 4px 8px; }
+}
+</style>
