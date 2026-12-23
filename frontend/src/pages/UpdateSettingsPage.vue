@@ -1,179 +1,100 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
-import { ElMessage } from "element-plus"
 import { useI18n } from "vue-i18n"
-import { systemApi, type UpdateCheckData } from "../api/system"
+import { systemApi, type UpdateCheckData, type VersionData } from "../api/system"
+import { trainerVersion as version } from "../utils/trainerVersion"
 import { useTasksStore } from "../stores/tasks"
 
 const { t } = useI18n()
-const tasksStore = useTasksStore()
-const loading = ref(false)
-const data = ref<UpdateCheckData | null>(null)
-const error = ref("")
+const tasks = useTasksStore()
+const busy = computed(() => tasks.tasks.some(task => ["RUNNING", "QUEUED"].includes(task.status) && task.lane !== "maintenance"))
+const installed = ref<VersionData>()
+const release = ref<UpdateCheckData>()
+const checking = ref(false)
+const failed = ref(false)
+const repo = "https://github.com/wochenlong/lora-scripts-next"
 
-const trainingBusy = computed(() =>
-  tasksStore.tasks.some((task) => ["RUNNING", "QUEUED"].includes(task.status) && task.lane !== "maintenance"),
-)
-
-const statusKind = computed(() => {
-  if (error.value) return "error"
-  if (!data.value) return "idle"
-  if (data.value.error) return "error"
-  if (data.value.has_update) return "update"
-  return "ok"
+const current = computed(() => version(installed.value?.version) || version(release.value?.current))
+const latest = computed(() => version(release.value?.latest))
+const state = computed(() => {
+  if (checking.value) return "checking"
+  if (failed.value || release.value?.error || !latest.value) return "checkFail"
+  if (!current.value) return "unknown"
+  if (version(release.value?.current) !== current.value) return "checkFail"
+  if (release.value?.has_update) return "available"
+  return current.value === latest.value ? "uptoDate" : "ahead"
 })
 
 async function refresh(force = false) {
-  loading.value = true
-  error.value = ""
-  try {
-    data.value = await systemApi.checkUpdate(force)
-  } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : t("settings.update.checkFail")
-    ElMessage.error(error.value)
-  } finally {
-    loading.value = false
-  }
+  checking.value = true
+  failed.value = false
+  release.value = undefined
+  // Render the local version as soon as it arrives, even when GitHub is offline.
+  await Promise.all([
+    systemApi.getVersion().then(info => { installed.value = info }).catch(() => { installed.value = undefined }),
+    systemApi.checkUpdate(force).then(info => { release.value = info }).catch(() => { failed.value = true }),
+  ])
+  checking.value = false
 }
 
 onMounted(() => {
-  void tasksStore.refresh().catch(() => undefined)
-  void refresh(false)
+  void tasks.refresh().catch(() => undefined)
+  void refresh()
 })
 </script>
 
 <template>
   <section class="settings-card update-center">
-    <h2>Next Trainer</h2>
-
-
-    <div class="update-status" :data-kind="statusKind">
-      <div class="update-row">
-        <span class="update-label">{{ t("settings.update.current") }}</span>
-        <strong>{{ data?.current ? `v${data.current}` : "—" }}</strong>
-        <span v-if="data?.current_is_prerelease" class="update-chip">{{ t("settings.update.previewChip") }}</span>
+    <header class="product">
+      <svg class="brand-mark" viewBox="0 0 38 36" aria-hidden="true">
+          <defs>
+            <linearGradient id="about-trainer-mark" x2="0.72" y2="1">
+              <stop stop-color="#f77da3" />
+              <stop offset="1" stop-color="var(--brand-end)" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#about-trainer-mark)" d="M0 36V6Q0 0 6 0H10L29 23V0H38V30Q38 36 32 36H28L9 13V36Z" />
+        </svg>
+      <div>
+        <h2>Next Trainer</h2>
+        <div class="version-line">
+          <span>{{ t("settings.update.current") }} <strong>{{ current ? 'v' + current : checking ? '…' : t("settings.update.unknown") }}</strong></span>
+          <span v-if="installed?.commit">Git · <code>{{ installed.commit }}</code></span>
+          <span v-if="version(installed?.launcher_version)">{{ t("settings.update.launcher") }} v{{ version(installed?.launcher_version) }}</span>
+        </div>
       </div>
-      <div class="update-row">
-        <span class="update-label">{{ t("settings.update.latestStable") }}</span>
-        <strong>{{ data?.latest ? `v${data.latest}` : "—" }}</strong>
-      </div>
-      <p v-if="statusKind === 'update'" class="update-banner">{{ t("settings.update.available", { version: data?.latest }) }}</p>
-      <p v-else-if="statusKind === 'ok'" class="update-banner ok">{{ t("settings.update.uptoDate") }}</p>
-      <p v-else-if="statusKind === 'error'" class="update-banner err">{{ t("settings.update.checkFailDetail", { error: data?.error || error }) }}</p>
+      <button type="button" class="secondary-action" :disabled="checking" @click="refresh(true)">{{ t(checking ? "settings.update.checking" : "settings.update.check") }}</button>
+    </header>
+    <div class="release-status" role="status" :data-kind="state">
+      <span v-if="state === 'unknown'">{{ t("settings.update.localFail") }}</span>
+      <span v-else>{{ t('settings.update.' + state, { version: latest }) }}</span>
+      <a v-if="state === 'available'" :href="repo + '/releases'" target="_blank" rel="noopener noreferrer">{{ t("settings.update.view") }} ↗</a>
     </div>
-
-    <div class="form-actions">
-      <button class="primary-action" :disabled="loading" @click="refresh(true)">
-        {{ loading ? t("settings.update.checking") : t("settings.update.check") }}
-      </button>
-      <a
-        class="secondary-action"
-        :href="data?.release_url || 'https://github.com/wochenlong/lora-scripts-next/releases'"
-        target="_blank"
-        rel="noopener noreferrer"
-      >{{ t("settings.update.openGithub") }}</a>
-      <a
-        class="secondary-action"
-        :href="data?.modelscope_url || 'https://www.modelscope.cn/datasets/next-lab/release'"
-        target="_blank"
-        rel="noopener noreferrer"
-      >{{ t("settings.update.openModelscope") }}</a>
-    </div>
-
-    <p v-if="trainingBusy" class="update-warn">{{ t("settings.update.trainingBusy") }}</p>
-
-    <details v-if="data?.release_notes" class="update-notes settings-fold">
-      <summary>{{ t("settings.update.notes") }}</summary>
-      <pre>{{ data.release_notes }}</pre>
-    </details>
-
-    <details class="update-howto settings-fold">
-      <summary>{{ t("settings.update.howtoTitle") }}</summary>
-      <ol>
-        <li>{{ t("settings.update.howto.1") }}</li>
-        <li>{{ t("settings.update.howto.2") }}</li>
-        <li>{{ t("settings.update.howto.3") }}</li>
-      </ol>
-      <p class="update-footnote">{{ t("settings.update.howtoFoot") }}</p>
-    </details>
+    <p v-if="busy" class="training-warning">{{ t("settings.update.trainingBusy") }}</p>
+    <nav class="project-links" :aria-label="t('about.linksTitle')">
+      <a :href="repo" target="_blank" rel="noopener noreferrer">{{ t("about.source") }} ↗</a>
+      <a :href="repo + '/releases'" target="_blank" rel="noopener noreferrer">{{ t("about.releases") }} ↗</a>
+      <a :href="repo + '/issues'" target="_blank" rel="noopener noreferrer">{{ t("about.issues") }} ↗</a>
+    </nav>
   </section>
 </template>
 
 <style scoped>
-.update-status {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.update-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-.update-label {
-  min-width: 7.5rem;
-  color: var(--text-soft);
-  font-size: 13px;
-}
-.update-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
-}
-.update-banner {
-  margin: 4px 0 0;
-  color: var(--accent);
-  font-weight: 650;
-}
-.update-banner.ok { color: #15803d; }
-.update-banner.err { color: #b91c1c; font-weight: 500; }
-.update-warn {
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, #f59e0b 16%, transparent);
-  color: #92400e;
-  line-height: 1.45;
-}
-.update-center .settings-fold { margin-top: 0; }
-.update-notes pre {
-  margin: 0;
-  padding: 12px;
-  max-height: 180px;
-  overflow: auto;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--bg) 80%, var(--surface));
-  white-space: pre-wrap;
-  font-size: 12px;
-  line-height: 1.45;
-}
-.update-howto ol {
-  margin: 0;
-  padding-left: 1.2rem;
-  color: var(--text);
-  line-height: 1.55;
-}
-.update-footnote {
-  margin: 10px 0 0;
-  color: var(--text-soft);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-a.secondary-action {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
+.settings-card.update-center { gap: 16px; padding-bottom: 8px; }
+.product, .project-links, .version-line, .release-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.product > div { flex: 1; min-width: 160px; }
+.product .brand-mark { width: 44px; height: 42px; }
+.update-center .product h2 { margin: 0 0 4px; font-size: 20px; }
+.version-line { color: var(--text-soft); font-size: 13px; gap: 4px 12px; }
+.version-line strong { color: var(--text); font-weight: 500; }
+.product button { border-radius: 10px; min-height: 36px; }
+.release-status, .training-warning { font-size: 14px; color: var(--text-soft); margin: 0; }
+.release-status[data-kind="available"] { color: var(--accent); }
+.project-links { font-size: 13px; gap: 12px 24px; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+@media(max-width: 490px) {
+  .product .brand-mark { display: none; }
+  .product { gap: 8px; }
 }
 </style>

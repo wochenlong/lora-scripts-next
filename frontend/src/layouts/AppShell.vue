@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trainerVersion } from "../utils/trainerVersion"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 import { useI18n } from "vue-i18n"
@@ -42,9 +43,8 @@ function refreshEnginePrefs() {
   prefsRevision.value++
 }
 const versionLabel = computed(() => {
-  if (!version.value) return "beta"
-  const pre = /(?:alpha|beta|rc)/i.test(version.value)
-  return pre ? `v${version.value} · ${t("app.prerelease")}` : `v${version.value}`
+  const current = trainerVersion(version.value)
+  return current ? "v" + current : ""
 })
 
 const trainingTo = computed(() => {
@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
           </defs>
           <path fill="url(#trainer-mark)" d="M0 36V6Q0 0 6 0H10L29 23V0H38V30Q38 36 32 36H28L9 13V36Z" />
         </svg>
-        <span><strong>{{ t("app.brand") }}</strong><small>{{ versionLabel }}</small></span>
+        <span><strong>{{ t("app.brand") }}</strong><small v-if="versionLabel">{{ versionLabel }}</small></span>
       </RouterLink>
       <nav class="navigation" :aria-label="t('nav.mainAria')">
         <RouterLink v-if="desktop" class="nav-link desktop-home" to="/" exact-active-class="active" @click="mobileOpen = false">

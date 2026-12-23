@@ -37,3 +37,32 @@ def test_pick_latest_stable_skips_prerelease():
     picked = _pick_latest_stable(releases)
     assert picked is not None
     assert picked["tag_name"] == "v3.0.0"
+
+
+def test_stable_channel_compares_versions_not_publish_order():
+    releases = [{"tag_name": tag} for tag in ("v3.1.0", "v3.3.0-dev", "v3.10.0", "v3.9.0")]
+    releases.extend([{"tag_name": "v4.0.0", "draft": True}, {"tag_name": "v3.11.0", "prerelease": True}])
+    assert _pick_latest_stable(releases)["tag_name"] == "v3.10.0"
+    assert not _has_stable_update("unknown", "3.1.0")
+    assert not _has_stable_update("v3.5.0", "3.1.0")
+
+
+def test_installed_version_and_launcher_are_independent(tmp_path, monkeypatch):
+    import mikazuki.update_check as uc
+    monkeypatch.setattr(uc, "__file__", str(tmp_path / "mikazuki" / "update_check.py"))
+    monkeypatch.setenv("NEXT_TRAINER_DESKTOP_SERVICE", "1")
+    monkeypatch.setenv("NEXT_TRAINER_BUNDLE_TAG", "v3.4.0")
+    (tmp_path / "VERSION").write_text("3.5.0", encoding="utf-8-sig")
+    assert uc.version_info() == {"version": "3.5.0", "launcher_version": "v3.4.0"}
+    monkeypatch.delenv("NEXT_TRAINER_DESKTOP_SERVICE")
+    assert uc.version_info() == {"version": "3.5.0"}
+
+
+def test_cached_release_is_compared_to_current_installation(tmp_path, monkeypatch):
+    import mikazuki.update_check as uc
+    monkeypatch.setattr(uc, "_cache_file", tmp_path / "cache.json")
+    uc._save_cache({"latest": "3.4.0", "ts": uc.time.time()})
+    monkeypatch.setattr(uc, "local_version", lambda: "3.1.0")
+    assert uc.check_update()["has_update"]
+    monkeypatch.setattr(uc, "local_version", lambda: "3.5.0")
+    assert not uc.check_update()["has_update"]

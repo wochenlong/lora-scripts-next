@@ -1251,17 +1251,16 @@ async def list_train_tasks():
 @router.get("/check_update")
 async def check_update(force: bool = False):
     """Update check against GitHub Releases (stable channel only)."""
-    from mikazuki.update_check import get_cached_result, check_update as do_check
-    result = None if force else get_cached_result()
-    if result is None:
-        result = await asyncio.to_thread(do_check, force=force)
+    from mikazuki.update_check import check_update as do_check
+    # The disk cache expires and compares against the current installation on each read.
+    result = await asyncio.to_thread(do_check, force=force)
     return APIResponseSuccess(data=result)
 
 
 @router.get("/version")
 async def get_version():
-    from mikazuki.update_check import local_version
-    return APIResponseSuccess(data={"version": local_version()})
+    from mikazuki.update_check import version_info
+    return APIResponseSuccess(data=await asyncio.to_thread(version_info))
 
 
 @router.get("/system/resources")

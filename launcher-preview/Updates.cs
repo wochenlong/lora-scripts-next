@@ -63,7 +63,13 @@ partial class Preview {
     static VersionStore Versions(){return new VersionStore(Folder);}
     string CurrentVersion(){
         var id=Portable?Versions().Active:null;
-        return id==null?"v3.4.0":id.Tag;
+        if(id!=null)return id.Tag;
+        try {
+            string version=File.ReadAllText(System.IO.Path.Combine(SourceRoot(),"VERSION")).Trim();
+            if(Regex.IsMatch(version,@"\Av?\d+\.\d+\.\d+(?:-[\w.-]+)?\z"))
+                return "v"+version.TrimStart('v');
+        } catch(IOException){} catch(UnauthorizedAccessException){}
+        return "未知";
     }
     static void Rebuild(Stream source,string patch,string output,long size){
         using(var input=File.OpenRead(patch))

@@ -930,10 +930,6 @@
 .settings-page .settings-card select.llm-model-preset { width: 34px; min-height: 0; padding: 0; background: transparent; border: 0; color: transparent; }
 .settings-fold { border-top: 1px solid var(--border); min-width: 0; }
 .settings-fold > summary { color: var(--text-label); cursor: pointer; font-size: 14px; font-weight: 500; padding: 15px 0; }
-.settings-fold > .content-page { padding: 0; background: transparent; }
-.settings-fold #release-notes .content-hero { display: none; }
-.settings-fold .content-hero { padding: 0; border: none; }
-.settings-fold .content-hero img, .settings-fold .eyebrow { display: none; }
 .settings-page .engines-page-head h2 { font-size: 18px; }
 .settings-page .engines-toolbar { padding: 0 0 14px; border: none; border-bottom: 1px solid var(--border); background: transparent; border-radius: 0; }
 .settings-page .primary-action { border: 1px solid transparent; }

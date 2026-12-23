@@ -90,16 +90,26 @@ function changeTheme(value: ThemeName) {
         <AdvancedSettingsPage v-else-if="props.tab === 'advanced'" />
         <template v-else>
           <UpdateSettingsPage />
-          <details class="settings-fold" :open="$route?.hash === '#acknowledgements'">
-            <summary>{{ t("about.projectTitle") }} · {{ t("about.creditsTitle") }}</summary>
-            <AboutPage />
-          </details>
           <details class="settings-fold" :open="$route?.hash === '#release-notes'">
             <summary>{{ t("settings.nav.changelog") }}</summary>
             <ChangelogPage />
+          </details>
+          <details class="settings-fold">
+            <summary>{{ t("settings.update.howtoTitle") }}</summary>
+            <p>{{ t("settings.update.desktop") }}</p>
+            <p>{{ t("settings.update.manual") }}</p>
+          </details>
+          <details class="settings-fold" :open="$route?.hash === '#acknowledgements'">
+            <summary>{{ t("about.creditsTitle") }}</summary>
+            <AboutPage />
           </details>
         </template>
       </main>
     </div>
   </div>
 </template>
+
+<style scoped>
+.settings-content:has(.update-center) { gap: 0; }
+.settings-fold > p { color: var(--text-soft); font-size: 14px; line-height: 1.7; margin: 0 0 14px; }
+</style>

@@ -1,10 +1,32 @@
 export interface ReleaseEntry {
   version: string
-  date: string
+  date?: string
+  english?: readonly string[]
   items: readonly string[]
 }
 
 export const releases: readonly ReleaseEntry[] = [
+  {
+    version: "v3.5.0",
+    items: [
+      "Windows 启动器支持引擎安装、自身更新和训练器版本切换。",
+      "自然语言打标支持本地模型和视觉 API，可单图试标、批量生成并重试失败项。",
+      "训练任务集中展示进度、最新预览图和 Loss 曲线，支持导出日志。",
+      "API 设置支持自动获取模型列表，也可手动填写模型 ID。",
+    ],
+    english: [
+      "The Windows launcher installs engines, updates itself and switches trainer versions.",
+      "Try local or API captions on one image, process a folder and retry failed images.",
+      "Track progress, recent previews and loss together, and export training logs.",
+      "Discover API models automatically or enter a model ID.",
+    ],
+  },
+  {
+    version: "v3.4.0",
+    date: "2026-12-21",
+    items: ["Windows 桌面预览版加入新手引导和自由模式。", "训练工作区支持配置预览、导入和导出。"],
+    english: ["Windows desktop preview with guided and free modes.", "Preview, import and export training configurations."],
+  },
   {
     version: "v3.2.0",
     date: "2026-10-11",
