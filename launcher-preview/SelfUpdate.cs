@@ -95,6 +95,7 @@ partial class Preview {
         }
         var exe=AssetFor(r,"NextTrainer.exe");
         if(!await ConfirmInline("更新到 "+r.tag_name+"？","从 GitHub 下载 "+(exe.size/1000000.0).ToString("0.0")+" MB，校验后更新启动器和训练器并重启。请先结束训练。","下载并重启","稍后"))return;
+        DiskSpace.Require(Folder,3*exe.size+new FileInfo(Boot).Length+256*DiskSpace.MiB);
         string stage=IOPath.Combine(IOPath.GetDirectoryName(Boot),"NextTrainer-update-"+Guid.NewGuid()+".exe");
         bool started=false;
         try{

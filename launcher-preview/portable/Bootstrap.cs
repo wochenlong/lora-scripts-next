@@ -199,6 +199,7 @@ static class Bootstrap {
             throw new IOException("安装状态已变化，请重新检查更新。");
         foreach(string path in new[]{Home,store.Root,target,Marker})
             if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException("无法更新链接目录或文件");
+        DiskSpace.Require(Home,2*new FileInfo(stage).Length+new FileInfo(target).Length+256*DiskSpace.MiB);
         var old=store.Active;
         var previous=store.Previous;
         // Load bytes so the CLR does not keep the old executable locked.
@@ -253,7 +254,12 @@ static class Bootstrap {
             if(File.Exists(pending) && File.ReadAllText(pending)!=Bundled.Digest)
                 throw new IOException("另一版本尚未安装完成。");
             File.WriteAllText(pending,Bundled.Digest);
-            using(var zip=Open(store,Bundled))Install(zip,null,repair);
+            using(var zip=Open(store,Bundled)){
+                long bytes=64*DiskSpace.MiB;
+                foreach(var entry in zip.Entries)bytes+=entry.Length;
+                DiskSpace.Require(Home,bytes);
+                Install(zip,null,repair);
+            }
             File.WriteAllText(marker,Bundled.Digest);
             store.Active=Bundled;store.Save();File.Delete(pending);
             return;

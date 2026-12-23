@@ -23,6 +23,10 @@
 
 手动指定的下载源优先。早先保存的国内预设如仍使用阿里云 PyTorch 目录，请在下载源设置中重新选择国内预设并保存，或切回自动。引擎 Python、Git 源码、底模和启动器更新不经过此选源器。大包缓存与续传能力取决于 uv 和镜像服务器。手动下载源和自动探测的状态可在安装日志中检查。
 
+## 诊断验收
+
+编译桌面程序后，在仓库根目录运行 `powershell -NoProfile -STA -ExecutionPolicy Bypass -File launcher-preview/test-diagnostics.ps1`，验证 WPF 诊断预览、敏感字段过滤和磁盘空间不足提示。
+
 ## 启动器更新
 
 默认启动时异步检查 GitHub 最新正式版，可在设置中关闭。发布时同时上传同一次构建的 NextTrainer.exe 和 NextTrainer-core.zip，均需 GitHub SHA-256 摘要。用户确认后只下载 EXE，校验大小和摘要，再核对内置 ZIP。只用官方仓库，不读取镜像或离线索引。保留 NextTrainer.exe 原名，等待训练和服务退出后再更新。替换前缓存新旧核心，替换成功保留 NextTrainer.exe.bak。Shift 回退只切换训练器核心。

@@ -198,7 +198,7 @@ partial class Preview : Window {
         version.Margin=new Thickness(0,0,15,11);
         root.Children.Add(version);
         var drag=Put(root,new Border{Background=Brushes.Transparent,Width=W,Height=52},0,0);
-        gear=Put(root,Btn(null,delegate{if(decision!=null){decision.TrySetResult(false);return;}if(updatePage)updatePage=false;else if(versionPage)versionPage=false;else settings=!settings;Display();}),10,8);gear.Width=38;
+        gear=Put(root,Btn(null,delegate{if(decision!=null){decision.TrySetResult(false);return;}if(aboutPage)aboutPage=false;else if(updatePage)updatePage=false;else if(versionPage)versionPage=false;else settings=!settings;Display();}),10,8);gear.Width=38;
         theme=Put(root,Btn(WindowIcon(dark?"\uE706":"\uE708"),ChangeTheme),48,8);
         theme.Width=38;
         theme.ToolTip=dark?"切换到日间模式":"切换到夜间模式";

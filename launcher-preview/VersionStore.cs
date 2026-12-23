@@ -52,3 +52,19 @@ sealed class VersionStore {
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
 }
+
+static class DiskSpace {
+    public const long MiB=1024L*1024;
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool GetDiskFreeSpaceEx(string directory,out long free,out long total,out long unused);
+    public static long Available(string directory){
+        long free,total,unused;
+        return GetDiskFreeSpaceEx(directory,out free,out total,out unused)?free:-1;
+    }
+    public static string Format(long bytes){return (bytes/(double)MiB).ToString("0")+" MiB";}
+    public static void Require(string directory,long needed){
+        long free=Available(directory);
+        if(free>=0 && free<needed)
+            throw new IOException("安装盘空间不足，预计需要 "+Format(needed)+"，可用 "+Format(free)+"。请清理后重试。");
+    }
+}

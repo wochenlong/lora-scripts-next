@@ -66,6 +66,8 @@ def build():
         "mikazuki", "config", "scripts", "vendor", "frontend/dist",
         "LICENSE", "NOTICE.md", "CONTRIBUTORS.md", "train_monitor"
     ], cwd=REPO).decode().strip("\0").split("\0")
+    if "mikazuki/engines/disk_space.py" not in tracked:
+        raise RuntimeError("Stage mikazuki/engines/disk_space.py before packaging the desktop runtime.")
     # Vite writes content-hashed chunks under an ignored directory. A fresh
     # index.html with unstaged chunks would otherwise ship a broken workspace.
     dist = REPO / "frontend/dist"

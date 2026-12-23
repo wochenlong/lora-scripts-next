@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from mikazuki.engines import disk_space
 from mikazuki.engines.moss.comfy import (
     materialize_comfy_encoders,
     validate_comfy_components,
@@ -24,10 +25,14 @@ def _has_tensors(path: Path) -> bool:
         ).fetchone() is not None
 
 
-def _check_offline_cache(values, dataset, errors):
+def _cache_dir(values, dataset):
     # Mirror kohakumoss_data.config._default_cache_dir, including dotted paths.
     root = dataset.parent if dataset.suffix or "*" in str(dataset) else dataset
-    directory = Path(values.get("CACHE_DIR") or root / "cache")
+    return Path(values.get("CACHE_DIR") or root / "cache")
+
+
+def _check_offline_cache(values, dataset, errors):
+    directory = _cache_dir(values, dataset)
     for field, kind, label, knobs in (
         ("latent_cache", "latents", "图像", ("resolution_mode", "target_area")),
         ("text_cache", "text", "文本", ("caption", "seed")),
@@ -117,10 +122,26 @@ def check_inputs(adapted, *, materialize: bool = True):
         if not images:
             errors.append(f"训练数据集未找到图片：{dataset}")
 
+    warnings = list(adapted.warnings)
+    if dataset.is_dir() and "online" in (values["LATENT_CACHE"], values["TEXT_CACHE"]):
+        directory = _cache_dir(values, dataset)
+        free = disk_space.available(directory)
+        # Estimates vary with token length and cache reuse. Only block below the safety floor.
+        per_image = 0
+        if values["LATENT_CACHE"] == "online":
+            per_image += int(values["TARGET_AREA"]) // 2
+        if values["TEXT_CACHE"] == "online":
+            per_image += 2 * disk_space.MIB
+        estimate = 128 * disk_space.MIB + len(images) * per_image
+        if free is not None and free < estimate:
+            message = (f"训练缓存盘空间不足（{directory}），可用 {free // disk_space.MIB} MiB，"
+                       f"预计需预留 {estimate // disk_space.MIB} MiB。请清理或修改 cache_dir。")
+            (errors if free < 128 * disk_space.MIB else warnings).append(message)
+
     return {
         "ok": not errors,
         "errors": errors,
-        "warnings": adapted.warnings,
+        "warnings": warnings,
         "facts": facts,
     }
 

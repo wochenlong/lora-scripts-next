@@ -72,3 +72,17 @@ def test_custom_text_cache_rejected_before_start(config, tmp_path, damage):
     assert not result["ok"]
     assert len(result["errors"]) == 1 and "text_cache" in result["errors"][0]
     assert "custom cache" in result["errors"][0]
+
+
+@pytest.mark.parametrize("free, blocked", [(1, True), (129, False)])
+def test_online_cache_space(config, tmp_path, monkeypatch, free, blocked):
+    from mikazuki.engines import disk_space
+
+    seen = []
+    monkeypatch.setattr(disk_space, "available", lambda path: seen.append(path) or free * disk_space.MIB)
+    settings = dict(config, latent_cache="online", text_cache="online", cache_dir="other/cache")
+    result = run_preflight(settings, Runtime(tmp_path))
+    assert seen == [tmp_path / "other/cache"]
+    assert result["ok"] != blocked
+    assert "缓存盘空间不足" in str(result["errors" if blocked else "warnings"])
+    assert not seen[0].exists()

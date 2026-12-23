@@ -229,6 +229,7 @@ partial class Preview {
                 string prompt=offline?"离线包会运行程序代码，请确认来源可信。":"本地模型、数据集和配置将保留。";
                 if(previews.Contains(next.Digest))prompt="这是预览版，建议先备份重要配置。\n"+prompt;
                 if(!await ConfirmInline("切换到 "+next.Tag+"？",prompt,local || offline?"确认切换":"下载并切换"))return;
+                if(!local)DiskSpace.Require(Folder,3*transfers[next].Size+128*DiskSpace.MiB);
                 if(!local){
                     note.Text=offline?"正在校验离线包…":"正在下载…";
                     var progress=new Progress<int>(p=>note.Text="正在下载  "+p+"%");
@@ -294,12 +295,13 @@ partial class Preview {
         return button;
     }
     void SettingsPage(StackPanel center){
-        var title=Label(updatePage?"启动器更新":versionPage?"切换训练器版本":"设置",20,Ink,true);
+        var title=Label(aboutPage?"关于与反馈":updatePage?"启动器更新":versionPage?"切换训练器版本":"设置",20,Ink,true);
         title.Margin=new Thickness(4,0,0,16);
         center.Children.Add(title);
         if(!Portable){
             center.Children.Add(Label("关闭窗口后，本地服务继续运行",14,Muted));return;
         }
+        if(aboutPage){About(center);return;}
         if(updatePage){LauncherSettings(center);return;}
         var panel=new StackPanel();
         center.Children.Add(new Border{Child=panel,Width=316,Padding=new Thickness(5),
@@ -343,7 +345,8 @@ partial class Preview {
                 };
                 panel.Children.Add(repair);
             }
-            foreach(FrameworkElement item in panel.Children)item.Height=39;
+            panel.Children.Add(Option("\uE946","关于与反馈","导出诊断",delegate{aboutPage=true;Display();}));
+            foreach(FrameworkElement item in panel.Children)item.Height=34;
             return;
         }
         var note=Label("",12,Muted);
