@@ -1,11 +1,10 @@
 <p align="center">
-  <img src="assets/readme/next-trainer-cover.png" alt="Next Trainer — 支持 MOSS 训练" width="720" />
+  <img src="assets/readme/next-trainer-cover.png" alt="Next Trainer with MOSS-Image support" width="720" />
 </p>
 
-<p align="center">
-  <strong>A local training workbench for multiple models and engines</strong><br />
-  Prepare datasets, train models, and follow your runs in one place.
-</p>
+# Next Trainer — Local LoRA trainer for Windows
+
+Train character and art style LoRAs from your own images. Prepare datasets, auto-tag images with WD14, and monitor training samples in one desktop app. Choose Kohya (sd-scripts) or another supported engine for your base model.
 
 <p align="center">
   <a href="https://github.com/wochenlong/lora-scripts-next/releases">Download</a> ·
@@ -14,8 +13,18 @@
   <a href="README-zh.md">中文</a>
 </p>
 
+[Download v3.5.0 for Windows x64](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [Release notes and checksum](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) · [Installation and VRAM check](docs/getting-started.en.md) · [Migrate a portable installation (中文)](docs/windows-desktop.md)
 
-> **Windows desktop release** — Train in the launcher window, choose an engine by model, switch versions, and repair dependencies. [Download v3.5.0 for Windows x64](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [Desktop guide (Chinese)](docs/windows-desktop.md) · [Build instructions](launcher-preview/portable/README.md)
+## Choose a LoRA training guide
+
+| Goal | Start here |
+| --- | --- |
+| Train a character LoRA that works with different outfits | [Character guide](docs/training-guides/character-lora.en.md) · Choose images, caption clothing and compare identity across outfits. |
+| Train a style LoRA from illustrations | [Style guide](docs/training-guides/style-lora.en.md) · Vary the subjects and test the style on new scenes. |
+| Train a MOSS-Image LoRA on Windows | [MOSS-Image with Kohya](docs/MOSS.md) covers model components and tokenizer setup. |
+| Train an Anima LoRA | [Anima](docs/anima-training.md) covers the DiT, text encoder and VAE. |
+| Prepare a folder of images | [Set up a local tagger](docs/tagger-models.md) or [generate natural language captions](docs/natural-language-captioning-usage.md). |
+| Train SDXL, Krea 2 or Qwen-Image-2.1 | Check the [model and engine compatibility table](#model--engine-compatibility) before installing an engine. |
 
 ## MOSS-Image training showcase
 
@@ -23,27 +32,20 @@ A **100-step style LoRA test** by [KohakuBlueleaf](https://github.com/KohakuBlue
 
 [![MOSS-Image base model and 100-step style LoRA comparison by KohakuBlueleaf](assets/readme/kohaku-moss-style-lora.png)](assets/readme/kohaku-moss-style-lora.png)
 
-## What's new in 3.3.0
-
-- **Multi-engine workbench:** Kohya, Anima Fast, Musubi, AI Toolkit, DiffSynth-Studio, and KohakuMossTrainer are presented through one engine workflow, with an updated model/engine matrix and tutorial index.
-- **Independent Kohya runtime:** Kohya uses its own environment under `extensions/kohya/`; trainer source updates are separated from engine installation, repair, and auditing.
-- **Kohya survives updates:** source and portable-package updates preserve user-owned training runtimes; the portable updater excludes `Next-Trainer/extensions/` so updating the main program does not uninstall Kohya.
-- **MOSS-Image:** Kohya remains the recommended/default engine. The current source also integrates optional [KohakuMossTrainer](https://github.com/KohakuBlueleaf/KohakuMossTrainer); availability in portable packages depends on the package version.
-- **AI Toolkit and Ideogram 4:** AI Toolkit training and an Ideogram 4 LoRA entry are available as optional engines and are not force-installed.
-- **Plugin marketplace:** the currently empty marketplace is hidden from users and skipped by default, so its unused dependencies are not downloaded.
-- **3.3.1-dev portable package:** a sub-2 GB lite package includes the base runtime, frontend, WD tagger model, and offline tokenizer assets without preinstalling Kohya.
-
-[Full changelog](CHANGELOG.md)
-
 ## Get started
 
-**Windows users:** download the current [Next-Trainer-v3.3.1-dev-lite.7z](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.3.1-dev/Next-Trainer-v3.3.1-dev-lite.7z), extract it, and use the included launcher. It contains the base runtime, frontend, WD tagger model, and offline tokenizer assets. Kohya is not preinstalled, and the empty plugin marketplace is not downloaded; install a training engine from **Settings → Training engines** when needed. An NVIDIA GPU is required; see [setup and package selection](docs/getting-started.en.md).
+1. **Check GPU memory.** Check your dedicated VRAM before choosing a model, engine and resolution. Other apps can reduce the memory available for training.
+2. **Install an engine.** Put the verified desktop executable in a new writable folder and press Play. Choose a model and engine in the setup wizard. Check installation progress in Tasks and obtain the model weights separately.
+3. **Review your first run.** Check the image and caption pairs, then confirm your base model, engine, LoRA target and output folder. Enable sampling to compare previews alongside the logs and loss in [Tasks](docs/interface-tour.md#tasks--任务).
 
-**Release status:** the recommended portable package is `3.3.1-dev`. The larger preinstalled-Kohya package is distributed separately from GitHub Releases; the empty plugin marketplace is hidden from users and skipped by default during builds.
-
-For the latest source version or Linux setup, follow [run from source](docs/getting-started.en.md#from-source).
+[Linux or source installation](docs/getting-started.en.md#from-source) · [Desktop build instructions](launcher-preview/portable/README.md) · [Changelog](CHANGELOG.md)
 
 ### Updating
+
+For the standalone desktop app, open the gear menu and choose **启动器更新** to update the launcher. See the [desktop guide](docs/windows-desktop.md) for trainer version switching.
+
+<details>
+<summary>Source and portable package updates</summary>
 
 **Source installation:**
 
@@ -63,6 +65,8 @@ Source updates change repository code only. The installed Kohya environment live
 **Old portable packages without an updater:** do not extract a new 7z directly over the old directory. Close the application, copy the old `Next-Trainer\extensions\kohya\` directory to a safe location, extract the new package into a new directory, then restore that directory to `Next-Trainer\extensions\kohya\`. Also migrate `sd-models`, `output`, `logs`, `train`, `config`, `huggingface`, and `tagger-models`. Launch from the new package. This keeps the program update separate from the Kohya environment and avoids losing the engine through an old overwrite workflow.
 
 The lite package does not include Kohya. Install it from **Settings → Training engines** when needed. After installation, use the updater above and keep `Next-Trainer\extensions\kohya\`; updating the main program will not uninstall Kohya. See the [portable update contract](docs/portable-packaging-git-update.md) for the detailed rules.
+
+</details>
 
 ## Supported training engines
 

@@ -5,14 +5,19 @@
 ## Start Here / 从这里开始
 
 - [快速开始](getting-started.md) / [Quick start](getting-started.en.md): downloads, package selection, source setup, and branches.
-- [Windows 桌面启动器 / Desktop preview](windows-desktop.md) · [构建与离线分发](../launcher-preview/portable/README.md)
+- [Windows 桌面启动器 / Desktop launcher](windows-desktop.md) · [构建与离线分发](../launcher-preview/portable/README.md)
 
 - [Interface tour / 界面导览](interface-tour.md): training, datasets, tasks, and settings.
 - [Changelog / 更新日志](../CHANGELOG.md): release details, fixes, and new capabilities.
 
 ## Training / 训练
 
-- [MOSS-Image](MOSS.md): Kohya (default), KohakuMossTrainer, and MOSS (`anima_lora`) LoRA training.
+| 训练目标 / Goal | 中文 | English |
+| --- | --- | --- |
+| 角色 / Character | [角色还原与换装](training-guides/character-lora.md) | [Identity across outfits](training-guides/character-lora.en.md) |
+| 画风 / Style | [跨题材画风](training-guides/style-lora.md) | [Style across subjects](training-guides/style-lora.en.md) |
+
+- [MOSS-Image](MOSS.md): Kohya (default) and optional KohakuMossTrainer.
 - [Qwen-Image-2.1 (DiffSynth)](diffsynth.md): T2I and Edit LoRA training with DiffSynth-Studio.
 - [Anima training / Anima 训练](anima-training.md): training targets and VRAM guidance.
 - [Anima Fast](anima-fast.md): optional runtime, configuration, and training.
@@ -20,6 +25,7 @@
 - [Ideogram 4 (Musubi)](ideogram4-musubi.md): experimental FP8 LoRA training on Musubi.
 - [TOML and CLI / TOML 与命令行](cli-args.md): command-line training entry points.
 - [Tagger models / 打标模型](tagger-models.md): model files and installation paths.
+- [Natural language captions / 自然语言打标](natural-language-captioning-usage.md)
 - [Training monitor / 训练监控](train-monitor.md).
 
 Available training targets depend on the model and engine. Use the training page's model, engine, and target selectors to check available combinations.

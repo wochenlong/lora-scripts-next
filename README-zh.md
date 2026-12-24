@@ -2,10 +2,9 @@
   <img src="assets/readme/next-trainer-cover.png" alt="Next Trainer — 支持 MOSS 训练" width="720" />
 </p>
 
-<p align="center">
-  <strong>多模型、多引擎的本地训练工作台</strong><br />
-  从数据集整理到模型训练，在一个界面里完成。
-</p>
+# Next Trainer ｜ Windows 本地 LoRA 训练器
+
+用自己的图片训练角色或画风 LoRA。在桌面端整理数据集、使用 WD14 自动打标、查看训练样图，并按底模选择 Kohya（sd-scripts）等训练引擎。
 
 <p align="center">
   <a href="https://github.com/wochenlong/lora-scripts-next/releases">下载</a> ·
@@ -14,8 +13,18 @@
   <a href="README.md">English</a>
 </p>
 
+[下载 Windows x64 桌面版 v3.5.0](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [版本说明与校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) · [首次安装与显存检查](docs/getting-started.md) · [从旧整合包迁移](docs/windows-desktop.md)
 
-> **Windows 桌面正式版**　Windows 启动器支持在同一窗口训练、按模型安装引擎、切换版本和修复环境。[下载 v3.5.0 正式版（Windows x64）](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [查看桌面版指南](docs/windows-desktop.md) · [开发进展](docs/dev-progress.md)
+## 按训练目标选择教程
+
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 训练角色 LoRA，希望换衣服后仍像本人 | [角色训练指南](docs/training-guides/character-lora.md) · 筛选照片、标注服装、对比换装样图。 |
+| 训练画风 LoRA，换题材也保留笔触 | [画风训练指南](docs/training-guides/style-lora.md) · 选择多种题材，用新场景检查画风。 |
+| 在 Windows 上训练 MOSS-Image LoRA | 按 [MOSS-Image 与 Kohya 指南](docs/MOSS.md) 准备模型分片和 tokenizer。 |
+| 训练 Anima LoRA | 按 [Anima 指南](docs/anima-training.md) 准备 DiT、文本编码器和 VAE。 |
+| 给一个文件夹的图片批量打标 | [配置本地打标模型](docs/tagger-models.md)，或[生成自然语言标注](docs/natural-language-captioning-usage.md)。 |
+| 训练 SDXL、Krea 2 或 Qwen-Image-2.1 | 安装引擎前先查[模型与训练引擎对应表](#模型与训练引擎对应表)。 |
 
 ## MOSS-Image 训练效果展示
 
@@ -23,27 +32,20 @@
 
 [![KohakuBlueleaf 的 MOSS-Image 基础模型与 100 步风格 LoRA 效果对比](assets/readme/kohaku-moss-style-lora.png)](assets/readme/kohaku-moss-style-lora.png)
 
-## 3.3.0 更新了什么
-
-- **多引擎工作台**：统一支持 Kohya、Anima Fast、Musubi、AI Toolkit、DiffSynth-Studio 和 KohakuMossTrainer，并补充模型与引擎对应表及训练教程入口。
-- **Kohya 运行环境独立化**：Kohya 使用 `extensions/kohya/` 独立环境；训练器源码更新与引擎环境分离，Kohya 可按需安装、修复和审计。
-- **更新不再丢失 Kohya**：源码更新和整合包更新都会保留用户拥有的训练运行时；整合包更新器排除 `Next-Trainer/extensions/`，不会因更新主程序卸载 Kohya。
-- **MOSS-Image**：默认仍推荐 Kohya；当前源码同时接入可选 [KohakuMossTrainer](https://github.com/KohakuBlueleaf/KohakuMossTrainer)，整合包是否包含该入口以具体版本为准。
-- **AI Toolkit 与 Ideogram 4**：加入 AI Toolkit 训练引擎和 Ideogram 4 LoRA 入口，按需安装，不强制下载可选引擎环境。
-- **插件市场调整**：当前没有可用插件内容，已从用户界面和默认构建中隐藏，也不会强制下载空的 marketplace 依赖。
-- **3.3.1-dev 整合包**：提供小于 2 GB 的 lite 包，包含基础运行环境、前端、WD 打标模型和离线 tokenizer，不预装 Kohya。
-
-[完整更新日志](CHANGELOG.md)
-
 ## 开始使用
 
-**Windows 用户**：推荐直接下载当前整合包 [Next-Trainer-v3.3.1-dev-lite.7z](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.3.1-dev/Next-Trainer-v3.3.1-dev-lite.7z)，解压后使用包内启动脚本。该包包含基础运行环境、前端、WD 打标模型和离线 tokenizer，不预装 Kohya，也不会下载空的插件市场依赖；首次训练时可在 **设置 → 训练引擎** 按需安装引擎。需要 NVIDIA 显卡，详细步骤和包型区别见[快速开始](docs/getting-started.md)。
+1. **看显存**　先确认显卡的专用显存容量，再按底模选择引擎和分辨率。可用显存还会受其他程序占用影响。
+2. **装引擎**　将校验过的桌面版放在可写的新目录，点击播放键。按引导选择模型和训练引擎，在「任务」里查看安装进度。底模权重需另行准备。
+3. **看效果**　检查图片和同名标注，在训练页确认模型、引擎、LoRA 目标和保存目录。开启采样后，可在[任务页](docs/interface-tour.md#tasks--任务)对比阶段样图、日志和 Loss。
 
-**版本说明**：当前推荐整合包版本为 `3.3.1-dev`。预装 Kohya 的大体积包单独发布，不放在 GitHub Release；插件市场当前没有可用内容，已从用户界面和默认构建中隐藏。
-
-想使用最新源码或在 Linux 上运行？请看[从源码运行](docs/getting-started.md#从源码运行)。
+[Linux 或源码安装](docs/getting-started.md#从源码运行) · [桌面版构建](launcher-preview/portable/README.md) · [更新日志](CHANGELOG.md) · [开发进展](docs/dev-progress.md)
 
 ### 如何更新
+
+独立桌面版请使用 **齿轮 → 启动器更新**。如需切换训练器版本，请参阅[桌面版指南](docs/windows-desktop.md)。
+
+<details>
+<summary>源码安装和旧整合包更新步骤</summary>
 
 **源码安装：**
 
@@ -63,6 +65,8 @@
 **没有更新脚本的旧整合包：**不要把新版 7z 直接解压到旧目录并选择覆盖。先关闭程序，将旧包中的 `Next-Trainer\extensions\kohya\` 整个目录复制到安全位置，再下载新版并解压到新目录，最后把该目录复制回新版的 `Next-Trainer\extensions\kohya\`；同时迁移 `sd-models`、`output`、`logs`、`train`、`config`、`huggingface` 和 `tagger-models`。复制完成后从新版根目录启动。这个步骤把“程序代码更新”和“Kohya 环境”分开，避免旧版覆盖方式再次丢失引擎。
 
 lite 包本身不预装 Kohya；首次使用时请在 **设置 → 训练引擎** 安装。安装完成后，后续更新只要使用上面的更新器并保留 `Next-Trainer\extensions\kohya\`，就不会因为更新主程序而卸载 Kohya。详细的整合包更新契约见[整合包更新说明](docs/portable-packaging-git-update.md)。
+
+</details>
 
 ## 支持的训练引擎
 
