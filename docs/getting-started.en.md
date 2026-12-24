@@ -1,12 +1,29 @@
-# Quick Start
+# Next Trainer quick start for local LoRA training on Windows
 
 [Home](../README.md) · [Documentation](README.md) · [中文](getting-started.md)
 
-## Choose a Version
+## Windows desktop setup
 
-The 3.1.0 source release is on `main`. The published portable release is still **v3.0.0** and does not include the 3.1.0 updates. Check [Releases](https://github.com/wochenlong/lora-scripts-next/releases) for 3.1.0 archive availability.
+Use this path for a fresh installation on Windows x64 with an NVIDIA GPU. The launcher requires .NET Framework 4.8 and WebView2 Evergreen Runtime. The first engine installation can download several GB of dependencies. Model weights are separate.
 
-The [Windows desktop preview](windows-desktop.md) is on dev. [Download the standalone WPF preview](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe). The instructions below cover the published portable archives.
+1. Download the standalone [NextTrainer.exe for v3.5.0](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) into a new writable folder. The executable is unsigned. In PowerShell, run these commands from the download folder to check its SHA-256 and see your GPU memory.
+
+   ```powershell
+   Get-FileHash -Algorithm SHA256 -LiteralPath .\NextTrainer.exe
+   nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv
+   ```
+
+2. Match the hash against the [v3.5.0 release notes](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) before running the file. If it differs, stop and check the version and download. If `nvidia-smi` is unavailable, check dedicated GPU memory in Task Manager → Performance → GPU.
+3. Open the launcher and press Play. Choose the base model you plan to generate images with. For SDXL or MOSS-Image LoRA, start with Kohya. See [model and engine compatibility](../README.md#model--engine-compatibility) for other models. Available VRAM, resolution and batch size all affect whether training will fit.
+4. Confirm the engine installation and follow its logs in Tasks. Wait for the environment to be ready, then select the base model files and dataset. For migration or repair, use the [desktop guide](windows-desktop.md). Old portable launchers may have the same filename. Keep installations in separate folders.
+
+## Train your first LoRA
+
+- **Dataset.** Work on a copy. Pair each image with a caption, for example `portrait.png` and `portrait.txt`. Try the [local WD14 tagger](tagger-models.md) on a few images, then check the captions before processing the rest.
+- **Training.** Follow the [character](training-guides/character-lora.en.md) or [illustration style](training-guides/style-lora.en.md) guide. Confirm the engine, LoRA target, paths and generated settings. Use a new output folder for each run.
+- **Results.** Enable sampling and keep a prompt and seed fixed. Compare previews in [Tasks](interface-tour.md#tasks--任务) and check the saved weights in the output folder. Test a new outfit or subject before choosing a checkpoint.
+
+The remaining sections cover portable archives and source installations.
 
 ## Windows Portable
 
@@ -26,7 +43,7 @@ Requires Windows 10/11 64-bit and an NVIDIA GPU; RTX 20 series or newer is recom
 | Kohya | A preinstalled Kohya training environment |
 | Musubi / Kohya-Musubi | Musubi or dual-engine environments; availability depends on release assets |
 
-Anima Fast uses an optional, separate environment and is not preinstalled in these packages. In the 3.1.0 workspace, install engines from Settings; see [Anima Fast](anima-fast.md). Older archives may have a different interface.
+Anima Fast uses an optional, separate environment and is not preinstalled in these packages. Install it from Settings. See [Anima Fast](anima-fast.md). Older archives may have a different interface.
 
 Some archives retain the `SD-Trainer/` directory and older updater names for compatibility. Do not rename them.
 
@@ -39,13 +56,13 @@ git clone https://github.com/wochenlong/lora-scripts-next.git
 cd lora-scripts-next
 ```
 
-Windows (PowerShell):
+On Windows, use PowerShell.
 
 ```powershell
 .\run_gui.bat
 ```
 
-Linux:
+On Linux, use Bash.
 
 ```sh
 bash run_gui.sh
@@ -57,7 +74,7 @@ Use the address printed in the terminal. See [frontend development](../frontend/
 
 | Branch | Purpose |
 | --- | --- |
-| `main` | Stable source release line, including 3.1.0 |
+| `main` | Stable source release line |
 | `dev` | Next-version integration and acceptance; may contain unreleased changes |
 | `legacy/v2.9.1` | Older UI baseline |
 

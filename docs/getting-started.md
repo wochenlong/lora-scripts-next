@@ -1,12 +1,29 @@
-# 快速开始
+# Next Trainer 快速开始 ｜ 在 Windows 上本地训练 LoRA
 
 [返回首页](../README-zh.md) · [文档目录](README.md) · [English](getting-started.en.md)
 
-## 选择版本
+## 安装 Windows 独立桌面版
 
-3.1.0 源码已合入 `main`。当前正式整合包为 **v3.0.0**，不包含 3.1.0 更新；3.1.0 整合包以 [Releases](https://github.com/wochenlong/lora-scripts-next/releases) 实际发布为准。
+以下步骤适合 Windows x64 和 NVIDIA 显卡。启动器需要 .NET Framework 4.8 和 WebView2 Evergreen Runtime。首次安装引擎可能还需下载数 GB 依赖，请另行准备底模权重。
 
-新版 [Windows 桌面预览](windows-desktop.md) 已合入 dev，[下载 v3.4.0 独立 EXE](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.4.0/NextTrainer.exe)。下方步骤适用于已发布的整合包。
+1. 将 [v3.5.0 独立版 NextTrainer.exe](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) 下载到可写的新目录。该版本尚未签名。在下载目录打开 PowerShell，计算文件校验值并查看显卡、总显存和可用显存。
+
+   ```powershell
+   Get-FileHash -Algorithm SHA256 -LiteralPath .\NextTrainer.exe
+   nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv
+   ```
+
+2. 将 SHA-256 与 [v3.5.0 发布说明](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) 核对。若不一致，请先检查版本和下载来源，暂不运行。若找不到 `nvidia-smi`，也可在任务管理器的「性能 → GPU」查看专用显存。
+3. 打开启动器，点击播放键。按你将来用来出图的底模选择引擎。SDXL、MOSS-Image 的 LoRA 可先选 Kohya，其他底模请查[引擎对应表](../README-zh.md#模型与训练引擎对应表)。能否跑起来还取决于可用显存、分辨率和批量大小。
+4. 确认安装，在「任务」中查看日志。等训练环境就绪后，选择底模文件和数据集。旧整合包的启动器可能同名，请分目录使用。迁移或修复见[桌面版指南](windows-desktop.md)。
+
+## 第一次训练 LoRA
+
+- **准备素材**　使用副本，每张图片配一个同名标注，例如 `portrait.png` 和 `portrait.txt`。先用[本地 WD14](tagger-models.md) 试标几张，检查内容后再批量处理。
+- **开始训练**　按[角色教程](training-guides/character-lora.md)或[画风教程](training-guides/style-lora.md)选择设置。确认引擎、LoRA 目标、模型路径和生成配置。每次训练使用新的输出目录。
+- **检查结果**　开启采样，固定一组提示词和种子。在[任务页](interface-tour.md#tasks--任务)对比各阶段样图，并在输出目录检查保存的权重。用新服装或新题材验证效果后再选权重。
+
+下文供整合包和源码用户参考。
 
 ## Windows 整合包
 
@@ -26,7 +43,7 @@
 | Kohya | 希望使用预装的 Kohya 训练环境 |
 | Musubi / Kohya-Musubi | 需要 Musubi 或双引擎环境；以发布页实际提供的资产为准 |
 
-Anima Fast 是可选独立环境，不随上述包默认预装。3.1.0 工作台中可在设置页安装引擎，详见 [Anima Fast](anima-fast.md)。旧包界面可能不同，请按对应版本说明操作。
+Anima Fast 是可选独立环境，不随上述包默认预装。可在设置页安装，详见 [Anima Fast](anima-fast.md)。旧包界面可能不同，请按对应版本说明操作。
 
 为兼容旧安装，部分整合包仍保留 `SD-Trainer/` 目录和旧更新脚本名称，不要自行重命名。
 
@@ -39,13 +56,13 @@ git clone https://github.com/wochenlong/lora-scripts-next.git
 cd lora-scripts-next
 ```
 
-Windows：
+Windows 用户请运行以下命令。
 
 ```powershell
 .\run_gui.bat
 ```
 
-Linux：
+Linux 用户请运行以下命令。
 
 ```sh
 bash run_gui.sh
@@ -57,7 +74,7 @@ bash run_gui.sh
 
 | 分支 | 用途 |
 | --- | --- |
-| `main` | 稳定源码发布线，3.1.0 已合入 |
+| `main` | 稳定源码发布线 |
 | `dev` | 下一版本集成与验收，可能包含未发布改动 |
 | `legacy/v2.9.1` | 旧 UI 基线 |
 
