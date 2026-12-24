@@ -8,6 +8,7 @@ from mikazuki.datasets.contents import dataset_contents
 from mikazuki.datasets.copy import LAYOUTS, copy_dataset
 from mikazuki.datasets.export import file_download_response, stream_dataset_zip
 from mikazuki.datasets.inuse import datasets_in_use, ensure_dataset_not_in_use
+from mikazuki.datasets.leases import writing
 from mikazuki.datasets.listing import list_datasets
 from mikazuki.datasets.locks import dataset_operation
 from mikazuki.datasets.root import (
@@ -216,7 +217,8 @@ def rename(name: str, req: DatasetRenameRequest):
             ensure_dataset_not_in_use(source.name)
             ensure_dataset_not_in_use(target.name)
             try:
-                rename_with_trash(root, source, target)
+                with writing(source, target):
+                    rename_with_trash(root, source, target)
             except OSError as exc:
                 # A filesystem-level failure is a conflict the client may retry,
                 # not an invalid request.
@@ -257,7 +259,7 @@ async def trash_list(name: str):
 async def trash_restore(name: str, req: TrashRestoreRequest):
     dataset_dir = existing_dataset_dir(name)
     ensure_dataset_not_in_use(dataset_dir.name)
-    with dataset_operation(dataset_dir.name):
+    with dataset_operation(dataset_dir.name), writing(dataset_dir):
         result = restore_batch(get_datasets_root(), dataset_dir, req.id)
     if result["restored"]:
         invalidate_overview(dataset_dir)
@@ -280,7 +282,7 @@ async def delete_files(name: str, req: DeleteFilesRequest):
     ensure_dataset_not_in_use(dataset_dir.name)
     if not req.paths:
         raise HTTPException(status_code=400, detail="no paths given")
-    with dataset_operation(dataset_dir.name):
+    with dataset_operation(dataset_dir.name), writing(dataset_dir):
         result = soft_delete(get_datasets_root(), dataset_dir, req.paths)
     if result["deleted"]:
         invalidate_overview(dataset_dir)
@@ -291,7 +293,7 @@ async def delete_files(name: str, req: DeleteFilesRequest):
 async def delete_dataset(name: str):
     dataset_dir = existing_dataset_dir(name)
     ensure_dataset_not_in_use(dataset_dir.name)
-    with dataset_operation(dataset_dir.name):
+    with dataset_operation(dataset_dir.name), writing(dataset_dir):
         result = soft_delete_dataset(get_datasets_root(), dataset_dir)
     invalidate_overview(dataset_dir)
     return APIResponseSuccess(data=result)
@@ -344,7 +346,15 @@ async def upload_check(name: str, req: UploadCheckRequest):
     return APIResponseSuccess(data={"conflicts": conflicts, "invalid": invalid, "ok": ok})
 
 
-@router.post("/datasets/{name}/upload")
+@router.post("/datasets/{name}/upload", openapi_extra={
+    "requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
+        "type": "object", "required": ["files"], "properties": {
+            "files": {"type": "array", "minItems": 1, "items": {"type": "string", "format": "binary"},
+                      "description": "Repeat files with dataset-relative filenames such as 1_subject/a.png"},
+            "conflict": {"type": "string", "enum": ["skip", "overwrite"], "default": "skip"},
+        },
+    }}}},
+})
 async def upload(name: str, request: Request):
     root = get_datasets_root()
     dataset_dir = resolve_dataset_dir(root, name)
@@ -410,7 +420,7 @@ async def upload(name: str, request: Request):
             target = resolve_upload_target(dataset_dir, rel)
             moves.append((staged, target))
 
-        with dataset_operation(dataset_dir.name):
+        with dataset_operation(dataset_dir.name), writing(dataset_dir):
             if not dataset_dir.is_dir():
                 raise HTTPException(status_code=409, detail="dataset was removed during upload")
             ensure_dataset_not_in_use(dataset_dir.name)

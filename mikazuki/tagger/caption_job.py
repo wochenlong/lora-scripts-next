@@ -431,7 +431,8 @@ class CaptionJobManager:
             else:
                 request.setdefault("interrogator_model", "wd14-convnextv2-v2")
                 request["model_snapshot"] = {"id": request["interrogator_model"], "model": request["interrogator_model"], "source": "local", "capabilities": ["tag"]}
-            if not tagger_progress.try_begin("captioning", str(request.get("interrogator_model") or ""), "自然语言打标任务已提交"):
+            message = "Tag 打标任务已提交" if request.get("mode") == "tag" else "自然语言打标任务已提交"
+            if not tagger_progress.try_begin("captioning", str(request.get("interrogator_model") or ""), message):
                 raise RuntimeError("已有打标或下载任务进行中")
             job_id = str(uuid.uuid4())
             self._cancel.clear()
@@ -545,7 +546,11 @@ class CaptionJobManager:
 
     def _run(self, job_id: str) -> None:
         request = dict(self._request or {})
+        lease = None
         try:
+            if request.get("_agent_copy"):
+                from mikazuki.datasets import leases
+                lease = leases.acquire([request["path"]])
             paths = [Path(item) for item in self._paths]
             self._set(phase="captioning", message="正在生成模型标签…" if request.get("mode") == "tag" else "正在生成自然语言描述…", total=len(paths))
             if not paths:
@@ -554,6 +559,9 @@ class CaptionJobManager:
             if str(request.get("mode") or "natural") == "tag":
                 self._prepare_tag_model(request)
             asyncio.run(self._run_items(paths, request))
+            if lease:
+                leases.release(lease)
+                lease = None
             if self._cancel.is_set():
                 self._set(phase="cancelled", message="任务已取消", cancelled=len(paths) - len(self._completed), filename="")
             elif self._status["failed"] == len(paths):
@@ -583,6 +591,8 @@ class CaptionJobManager:
                 except CaptionPersistenceError:
                     pass
         finally:
+            if lease:
+                leases.release(lease)
             terminal = self.status()
             if self.task_bridge:
                 self.task_bridge._project(terminal)
@@ -910,6 +920,8 @@ class CaptionJobManager:
         interrogator = available_interrogators[model]
         if interrogator_assets_ready(interrogator, model):
             return
+        if request.get("_agent_copy"):
+            raise RuntimeError("本地 Tag 模型未安装")
         with use_download_endpoint(str(request.get("download_endpoint") or "")):
             ensure_interrogator_assets(model, interrogator)
 
@@ -921,7 +933,10 @@ class CaptionJobManager:
 
         model = str(request.get("interrogator_model") or "wd14-convnextv2-v2")
         interrogator = available_interrogators[model]
-        interrogator.load()
+        if request.get("_agent_copy"):
+            interrogator.load(local_files_only=True)
+        else:
+            interrogator.load()
         try:
             with Image.open(image_path) as image:
                 tags = interrogator.interrogate(image)

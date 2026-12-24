@@ -12,6 +12,8 @@
 
 ## Training / 训练
 
+- [通过 CLI 和 MCP 使用 Codex / Connect Codex with CLI and MCP](codex-mcp.md)
+
 | 训练目标 / Goal | 中文 | English |
 | --- | --- | --- |
 | 角色 / Character | [角色还原与换装](training-guides/character-lora.md) | [Identity across outfits](training-guides/character-lora.en.md) |

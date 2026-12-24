@@ -14,7 +14,9 @@ from typing import Dict, List, Optional
 from subprocess import Popen, PIPE, TimeoutExpired, CalledProcessError, CompletedProcess
 import psutil
 
+from mikazuki.datasets import leases
 from mikazuki.log import log
+from mikazuki.agent_job_origin import current_origin
 from mikazuki.train_log_hub import hub
 
 _FAILURE_LOG_TAIL_LINES = 80
@@ -67,7 +69,8 @@ class Task:
         self.task_id = task_id
         self.lock = threading.Lock()
         self.command = command
-        self.status = TaskStatus.CREATED
+        self._status = TaskStatus.CREATED
+        self._dataset_lease = None
         self.environ = environ or os.environ
         self.metadata = metadata or {}
         self.metadata.setdefault("created_at", datetime.now().timestamp())
@@ -81,6 +84,22 @@ class Task:
         self._stdout_thread = None
         self._on_cancel = on_cancel
         self._on_delete = on_delete
+
+    def reserve_datasets(self):
+        if self.lane == LANE_COMPUTE and self.metadata.get("config_path") and not self._dataset_lease:
+            from mikazuki.datasets.inuse import training_paths
+            self._dataset_lease = leases.acquire(training_paths(self.metadata), self.task_id)
+
+    @property
+    def status(self):
+        return self._status
+
+    @status.setter
+    def status(self, value):
+        self._status = value
+        if self._dataset_lease and value in (TaskStatus.FINISHED, TaskStatus.FAILED, TaskStatus.TERMINATED):
+            leases.release(self._dataset_lease)
+            self._dataset_lease = None
 
     def _append_disk_log(self, text: str):
         if not self.log_file:
@@ -141,9 +160,11 @@ class Task:
                 exc.stdout, exc.stderr = self.process.communicate()
             else:
                 self.process.wait()
+            self.status = TaskStatus.FAILED
             raise
         except:
             self.process.kill()
+            self.status = TaskStatus.FAILED
             raise
         retcode = self.process.poll()
         self.returncode = retcode
@@ -212,6 +233,12 @@ class Task:
                 encoding="utf-8",
                 errors="replace",
             )
+            if self._dataset_lease:
+                try:
+                    leases.track(self._dataset_lease, self.process.pid)
+                except Exception:
+                    kill_proc_tree(self.process.pid)
+                    raise
         except Exception as e:
             hub.append_line(self.task_id, f"[error] Failed to start training process: {e}")
             self._append_disk_log(f"[error] Failed to start training process: {e}")
@@ -394,6 +421,11 @@ class TaskManager:
                     # Restored tasks never auto-start: a restart usually means
                     # the operator changed something, so require a manual resume.
                     task.metadata["held"] = True
+                    try:
+                        task.reserve_datasets()
+                    except leases.DatasetBusy:
+                        # A concurrent mutation won admission. Retry on manual resume.
+                        log.warning(f"Task {task_id} is waiting for a dataset operation")
                     self.tasks[task_id] = task
                     self._compute_queue.append(task_id)
                     restored += 1
@@ -431,6 +463,7 @@ class TaskManager:
                     task.returncode = -1
                     task.metadata["returncode"] = -1
                     task.metadata.setdefault("finished_at", datetime.now().timestamp())
+                    task.metadata["interrupted"] = True
                     task.metadata["error"] = (
                         "interrupted by server restart / 服务重启导致任务中断")
                     self.tasks[task_id] = task
@@ -456,6 +489,8 @@ class TaskManager:
         with self._cond:
             task_id = task_id or str(uuid.uuid4())
             metadata = dict(metadata or {})
+            if lane == LANE_COMPUTE or metadata.get("kind") in ("kohya_install", "agent_moss_download"):
+                metadata.update(current_origin())
             if lane == LANE_COMPUTE and metadata.get("config_path"):
                 from mikazuki.user_data import UserDataStore
                 archive = UserDataStore().archive_task(
@@ -469,6 +504,7 @@ class TaskManager:
                 log.info(f"Task {task_id} created and queued (compute lane busy) / 任务已加入队列")
             else:
                 log.info(f"Task {task_id} created")
+            task.reserve_datasets()
             self.tasks[task_id] = task
             self._persist()
             return task
@@ -524,7 +560,10 @@ class TaskManager:
         label = task.metadata.get("job_label") or "Training"
         rc = -1
         try:
-            task.execute()
+            with task.lock:
+                if task.status not in (TaskStatus.CREATED, TaskStatus.QUEUED):
+                    return
+                task.execute()
             self._persist()  # RUNNING now; crash before completion -> marked interrupted on restore
             task.wait()
             rc = task.process.returncode if task.process else -1
@@ -533,6 +572,8 @@ class TaskManager:
             else:
                 log.info(f"{label} finished / 任务完成")
         except Exception as e:
+            if task.status not in self._TERMINAL_STATUSES:
+                task.status = TaskStatus.FAILED
             log.error(f"{label} fatal error / 任务出现致命错误: {e}")
         if rc != 0 and task.group:
             self._skip_group_remainder(task, rc)
@@ -552,6 +593,9 @@ class TaskManager:
         if rc == 0 or task.status != TaskStatus.FAILED or process is None:
             return
         if task.lane != LANE_COMPUTE or not task.command:
+            return
+        # A submitted plan authorizes one launch, regardless of desktop defaults.
+        if task.metadata.get("agent_plan_id"):
             return
         max_retries = self._auto_retry_max
         if max_retries <= 0:
@@ -576,7 +620,11 @@ class TaskManager:
             f"Task {task.task_id} failed; auto re-queue {used + 1}/{max_retries} "
             f"/ 任务失败，自动重新排队（第 {used + 1}/{max_retries} 次）"
         )
-        self.retry_task(task.task_id)
+        try:
+            self.retry_task(task.task_id)
+        except leases.DatasetBusy:
+            task.metadata.pop("auto_requeued", None)
+            log.warning(f"Dataset busy, skipping automatic retry for task {task.task_id}")
 
     def _skip_group_remainder(self, failed_task: Task, rc: int):
         label = failed_task.metadata.get("stage_label") \
@@ -605,6 +653,10 @@ class TaskManager:
         task = self.tasks.get(task_id)
         if task is None:
             return
+        with task.lock:
+            self._terminate_locked(task_id, task)
+
+    def _terminate_locked(self, task_id, task):
         if task.status in (TaskStatus.CREATED, TaskStatus.QUEUED) \
                 and getattr(task, "process", None) is None and getattr(task, "_on_cancel", None) is None:
             # Still waiting in the queue: drop it without touching any process.
@@ -652,14 +704,18 @@ class TaskManager:
         task = self.tasks.get(task_id)
         if task is None or task.status != TaskStatus.QUEUED or not task.metadata.get("held"):
             return False
-        task.metadata.pop("held", None)
+        with task.lock:
+            if task.status != TaskStatus.QUEUED:
+                return False
+            task.reserve_datasets()
+            task.metadata.pop("held", None)
         with self._cond:
             self._cond.notify_all()
         self._persist()
         log.info(f"Task {task_id} resumed from hold / 排队任务已确认开始")
         return True
 
-    _RETRY_STRIP_METADATA = ("error", "returncode", "finished_at", "last_log_lines", "held", "started_at")
+    _RETRY_STRIP_METADATA = ("error", "returncode", "finished_at", "last_log_lines", "held", "started_at", "interrupted")
 
     _TERMINAL_STATUSES = (TaskStatus.FINISHED, TaskStatus.FAILED, TaskStatus.TERMINATED)
 
@@ -748,6 +804,10 @@ class TaskManager:
         new_tasks: List[Task] = []
         for member in members:
             metadata = dict(member.metadata)
+            # Manual retries are new operator actions, outside the original grant.
+            if metadata.pop("agent_plan_id", None):
+                for key in ("actor", "client_id", "client"):
+                    metadata.pop(key, None)
             metadata.pop("task_archive", None)
             for key in self._RETRY_STRIP_METADATA:
                 metadata.pop(key, None)

@@ -20,6 +20,7 @@ from uuid import UUID
 from mikazuki.tasks import LANE_MAINTENANCE, TaskStatus, tm
 from mikazuki.train_log_hub import hub
 from mikazuki.log import log
+from mikazuki.agent_job_origin import current_origin
 from mikazuki.llm.prompt_presets import user_data_root
 from .caption_store import REQUEST_FIELDS
 
@@ -109,20 +110,21 @@ class CaptionTaskBridge:
         self._write(directory / "task.json", {
             "schema_version": 1, "kind": "dataset_caption", "job_id": job_id,
             "created_at": timestamp.timestamp(), "hidden_from_tasks": False,
-            "state": copy.deepcopy(state),
+            "state": copy.deepcopy(state), "origin": current_origin(),
         })
         self.locations[job_id] = directory
-        self._register(state, timestamp.timestamp(), cancel_callback)
+        self._register(state, timestamp.timestamp(), cancel_callback, origin=current_origin())
         return relative
 
-    def _register(self, state: dict, created_at: float, cancel_callback=None, *, restoring=False):
+    def _register(self, state: dict, created_at: float, cancel_callback=None, *, restoring=False, origin=None):
         job_id = state["job_id"]
         if job_id in self.task_manager.tasks:
             return
         log_path = self._contained(self.locations[job_id] / "task.log")
         task = self.task_manager.create_task(
             [], {"MIKAZUKI_TASK_KIND": "dataset_caption"}, task_id=job_id, lane=LANE_MAINTENANCE,
-            metadata={"kind": "dataset_caption", "backend": "dataset-tagger", "caption_job_id": job_id, "created_at": created_at},
+            metadata={"kind": "dataset_caption", "backend": "dataset-tagger", "caption_job_id": job_id, "created_at": created_at,
+                      **{k: origin[k] for k in ("actor", "client", "client_id") if isinstance(origin, dict) and k in origin}},
             on_cancel=cancel_callback or (lambda: None), on_delete=lambda: self.hide(job_id),
         )
         task.log_file = str(log_path)
@@ -229,6 +231,8 @@ class CaptionTaskBridge:
                 if recovered or record["state"] != state:
                     record["state"] = state
                     self._write(path, record, backup=not recovered)
-                self._register(state, record["created_at"], restoring=True)
+                self._register(state, record["created_at"], restoring=True, origin=record.get("origin"))
+                if state.get("recovered") and state["phase"] == "error":
+                    self.task_manager.tasks[job_id].metadata["interrupted"] = True
             except (OSError, ValueError, KeyError, TypeError):
                 log.warning("Caption archive unavailable; other task records remain usable / 打标档案不可读，请检查user_data，其他记录继续可用")

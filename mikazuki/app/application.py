@@ -4,7 +4,7 @@ import os
 import re
 import sys
 import webbrowser
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, ExitStack
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException
 from mikazuki.app.config import app_config
 from mikazuki.app.api import load_schemas, load_presets
 from mikazuki.app.api import router as api_router
+from mikazuki import agent_service
 # from mikazuki.app.ipc import router as ipc_router
 from mikazuki.app.proxy import router as proxy_router
 from mikazuki.utils.devices import check_torch_gpu
@@ -188,7 +189,16 @@ async def lifespan(app: FastAPI):
     try:
         await app_startup()
         resume_task = asyncio.create_task(_resume_shared_local_model())
-        yield
+        port = os.getenv("MIKAZUKI_PORT", "")
+        with ExitStack() as stack:
+            if (port.isdigit() and 0 < int(port) <= 65535
+                    and os.getenv("MIKAZUKI_HOST") in ("127.0.0.1", "localhost", "0.0.0.0")):
+                try:
+                    stack.enter_context(agent_service.registration(app, int(port), "desktop"))
+                except (OSError, ValueError):
+                    from mikazuki.log import log
+                    log.warning("Local Agent discovery unavailable. Desktop training is still available.")
+            yield
     finally:
         if resume_task and not resume_task.done():
             resume_task.cancel()
@@ -197,6 +207,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(agent_service.router)
 app.include_router(proxy_router)
 
 
@@ -233,6 +244,9 @@ async def redirect_vuepress_md_to_html(request, call_next):
 async def add_cache_control_header(request, call_next):
     response = await call_next(request)
     path = request.url.path
+    if path.startswith("/api/agent/"):
+        response.headers["Cache-Control"] = "no-store"
+        return response
     if (
         path.endswith(".html")
         or path in _IN_PLACE_PATCHED_DIST_ASSETS

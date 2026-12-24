@@ -33,7 +33,7 @@ class WaifuDiffusionInterrogator(Interrogator):
         self.local_model_aliases = tuple(local_model_aliases)
         self.kwargs = kwargs
 
-    def download(self) -> Tuple[os.PathLike, os.PathLike]:
+    def download(self, *, local_files_only=False) -> Tuple[os.PathLike, os.PathLike]:
         for model_key in (self.name, *self.local_model_aliases):
             local_paths = local_model_asset_paths(model_key, self)
             if local_paths:
@@ -54,7 +54,8 @@ class WaifuDiffusionInterrogator(Interrogator):
             print(f"Loading {self.name} model from local Hugging Face cache")
             return model_path, tags_path
         except Exception:
-            pass
+            if local_files_only:
+                raise RuntimeError("Local WD model unavailable") from None
 
         print(f"Loading {self.name} model from {repo_id} (first run may download ~400MB, see console log)")
 
@@ -64,8 +65,8 @@ class WaifuDiffusionInterrogator(Interrogator):
             **self.kwargs, filename=self.tags_path))
         return model_path, tags_path
 
-    def load(self) -> None:
-        model_path, tags_path = self.download()
+    def load(self, *, local_files_only=False) -> None:
+        model_path, tags_path = self.download(local_files_only=True) if local_files_only else self.download()
 
         # only one of these packages should be installed at a time in any one environment
         # https://onnxruntime.ai/docs/get-started/with-python.html#install-onnx-runtime
