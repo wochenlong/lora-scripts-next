@@ -419,7 +419,10 @@
 }
 
 .settings-content .settings-card {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   margin-top: 0;
+  padding: clamp(12px, 3vw, 26px);
 }
 
 .settings-content .settings-card h2 {
@@ -907,14 +910,6 @@
 
 .settings-page-header, .settings-body { max-width: 1060px; margin-inline: auto; }
 .settings-page .settings-content { grid-template-columns: minmax(0, 1fr); }
-.settings-page .settings-content .settings-card {
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
 .settings-content .general-preferences { gap: 0; }
 .general-preferences .settings-field {
   display: grid;
