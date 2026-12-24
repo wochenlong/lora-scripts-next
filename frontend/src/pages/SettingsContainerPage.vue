@@ -111,5 +111,6 @@ function changeTheme(value: ThemeName) {
 
 <style scoped>
 .settings-content:has(.update-center) { gap: 0; }
+.update-center + .settings-fold { margin-top: 16px; }
 .settings-fold > p { color: var(--text-soft); font-size: 14px; line-height: 1.7; margin: 0 0 14px; }
 </style>

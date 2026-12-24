@@ -80,7 +80,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.settings-card.update-center { gap: 16px; padding-bottom: 8px; }
+.settings-card.update-center { gap: 16px; }
 .product, .project-links, .version-line, .release-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .product > div { flex: 1; min-width: 160px; }
 .product .brand-mark { width: 44px; height: 42px; }

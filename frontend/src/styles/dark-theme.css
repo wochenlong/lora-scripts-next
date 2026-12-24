@@ -336,6 +336,7 @@ html.dark .path-row button {
   border-radius: var(--radius-sm);
 }
 
+html.dark .app-content:has(.settings-page),
 html.dark .settings-page,
 html.dark .workbench-page,
 html.dark .tasks-board,
