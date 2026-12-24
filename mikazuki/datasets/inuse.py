@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import HTTPException
-
+from mikazuki.datasets import leases
 from mikazuki.datasets.root import get_datasets_root, resolve_root
 from mikazuki.tasks import tm
 from mikazuki.utils.task_insights import _load_toml, resolve_task_config
@@ -51,26 +50,45 @@ def _config_dirs(config: dict):
     yield from _referenced_dataset_dirs(config)
 
 
-def datasets_in_use(root: Path | None = None) -> set[str]:
-    root = (root or get_datasets_root()).resolve()
-    in_use: set[str] = set()
+def training_paths(metadata):
+    return [resolve_root(raw) for raw in _config_dirs(resolve_task_config(metadata))]
+
+
+def _holders():
+    for owner, task, paths in leases.active():
+        if task is not None:
+            for path in paths:
+                yield owner, task, path
+    # Keep compatibility with locally registered tasks without a lease.
     for task in tm.dump():
         if task["status"] not in ACTIVE_STATUSES:
             continue
-        config = resolve_task_config(task["metadata"])
-        for raw in _config_dirs(config):
-            try:
-                rel = resolve_root(raw).relative_to(root)
-            except (ValueError, OSError):
-                continue
-            if rel.parts and not rel.parts[0].startswith("."):
-                in_use.add(rel.parts[0])
+        for path in training_paths(task["metadata"]):
+            yield "local", task.get("id"), path
+
+
+def datasets_in_use(root: Path | None = None) -> set[str]:
+    root = (root or get_datasets_root()).resolve()
+    in_use: set[str] = set()
+    for _, _, path in _holders():
+        if root.is_relative_to(path):
+            if root.is_dir():
+                in_use.update(p.name for p in root.iterdir() if not p.name.startswith(".") and p.is_dir())
+        elif path.is_relative_to(root):
+            name = path.relative_to(root).parts[0]
+            if not name.startswith("."):
+                in_use.add(name)
     return in_use
 
 
 def ensure_dataset_not_in_use(name: str) -> None:
-    if name in datasets_in_use():
-        raise HTTPException(status_code=409, detail=f"dataset '{name}' is in use by a running training task")
+    _check((get_datasets_root() / name).resolve())
+
+
+def _check(path):
+    for owner, task, held in _holders():
+        if leases.overlaps(path, held):
+            raise leases.DatasetBusy(owner, task)
 
 
 def ensure_path_not_in_use(raw_path: str) -> None:
@@ -78,9 +96,7 @@ def ensure_path_not_in_use(raw_path: str) -> None:
         path = resolve_root(raw_path)
     except (OSError, ValueError):
         return
-    try:
-        rel = path.relative_to(get_datasets_root())
-    except ValueError:
-        return
-    if rel.parts and not rel.parts[0].startswith("."):
-        ensure_dataset_not_in_use(rel.parts[0])
+    root = get_datasets_root().resolve()
+    if path.is_relative_to(root) and path != root:
+        path = root / path.relative_to(root).parts[0]
+    _check(path)

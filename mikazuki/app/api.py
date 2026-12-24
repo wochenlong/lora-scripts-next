@@ -66,6 +66,16 @@ from mikazuki.plugin_marketplace.api import host_router as plugin_host_router
 from mikazuki.plugin_marketplace.api import router as plugin_marketplace_router
 from mikazuki.agent_workspace.api import router as agent_workspace_router
 from mikazuki.plugin_host.agent_tools import router as agent_tools_router
+from mikazuki.agent_access import router as agent_access_router
+from mikazuki.agent_catalog import router as agent_catalog_router
+from mikazuki.agent_preparation import router as agent_preparation_router
+from mikazuki.agent_plan import router as agent_plan_router, engine_router as agent_engine_router
+from mikazuki.agent_submissions import router as agent_submissions_router
+from mikazuki.agent_operations import router as agent_operations_router
+from mikazuki.agent_setup import router as agent_setup_router
+from mikazuki.agent_resume import router as agent_resume_router
+from mikazuki.agent_access import INSTANCE_ID, require_scope
+from mikazuki.agent_jobs import build_router as build_agent_jobs_router
 from mikazuki.log import log
 from mikazuki.tagger.interrogator import available_interrogators
 from mikazuki.tagger.jobs import run_interrogate_job, run_prefetch_job
@@ -95,6 +105,16 @@ router.include_router(plugin_marketplace_router)
 router.include_router(plugin_host_router)
 router.include_router(agent_workspace_router)
 router.include_router(agent_tools_router)
+router.include_router(agent_access_router)
+router.include_router(agent_catalog_router)
+router.include_router(agent_preparation_router)
+router.include_router(agent_plan_router)
+router.include_router(agent_engine_router)
+router.include_router(agent_submissions_router)
+router.include_router(agent_operations_router)
+router.include_router(agent_setup_router)
+router.include_router(agent_resume_router)
+router.include_router(build_agent_jobs_router(require_scope, INSTANCE_ID))
 
 TRAINING_PREVIEW_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 TRAINING_PREVIEW_MAX_BYTES = 20 * 1024 * 1024

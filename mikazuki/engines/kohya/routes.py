@@ -8,7 +8,7 @@ from .settings import runtime
 from .extension_state import read_status
 from .installer import start_install, installation_plan, remove_extension, start_upgrade, start_main_env_upgrade
 from .manifest import TRAIN_TYPES
-from .preflight import check_runtime
+from .preflight import check_preflight, MossCheckError
 
 
 async def status():
@@ -22,8 +22,10 @@ async def status():
 async def preflight(config):
     try:
         rt = runtime()
-        await asyncio.to_thread(check_runtime, rt)
+        await asyncio.to_thread(check_preflight, rt, config)
         return APIResponseSuccess(data={"ok": True, "errors": [], "warnings": [], "facts": {}})
+    except MossCheckError as exc:
+        return APIResponseFail(message=str(exc), data=exc.data)
     except (ValueError, OSError) as exc:
         return APIResponseFail(message=str(exc), data={"ok": False, "errors": [str(exc)]})
 

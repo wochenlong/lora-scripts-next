@@ -83,8 +83,24 @@ def _success(data=None, message=None):
 def _snapshot_request(req):
     from .catalog import TAG_PARAMETERS, CAPTION_PARAMETERS, validate_model_selection
     invalid = req.__fields_set__ & set(TAG_PARAMETERS if req.mode == "natural" else CAPTION_PARAMETERS)
-    if invalid or (req.mode == "natural" and (req.conflict_action not in {"ignore", "copy"} or ("layout" in req.__fields_set__ and req.layout != "caption_only"))):
-        raise HTTPException(status_code=400, detail={"code": "tagger_parameter_unsupported", "message": "所选模型不支持这些参数或输出操作"})
+    layout = "tags_only" if req.mode == "tag" else "caption_only"
+    if "layout" in req.__fields_set__ and req.layout != layout:
+        invalid.add("layout")
+    if req.mode == "natural" and req.conflict_action not in {"ignore", "copy"}:
+        invalid.add("conflict_action")
+    if invalid:
+        blocked = TAG_PARAMETERS if req.mode == "natural" else CAPTION_PARAMETERS
+        allowed = {k: v for k, v in CaptionJobRequest.schema()["properties"].items() if k not in blocked}
+        allowed["layout"] = {"enum": [layout]}
+        allowed["mode"] = {"enum": [req.mode]}
+        if req.mode == "natural":
+            allowed["conflict_action"] = {"enum": ["ignore", "copy"]}
+        else:
+            allowed["runtime"] = {"enum": ["local"]}
+        raise HTTPException(status_code=400, detail={
+            "code": "tagger_parameter_unsupported", "message": "请移除不支持的参数，按允许值选择输出操作",
+            "model_id": req.model_id, "unsupported": sorted(invalid), "allowed": allowed,
+        })
     payload = req.dict()
     # The UI intentionally hides the fallback switch.  An omitted field must
     # therefore follow the shared configuration default (enabled), while an
@@ -147,7 +163,7 @@ async def start_caption_job(req: CaptionJobRequest):
         data = caption_job_manager.start(payload)
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return _success(data, "自然语言打标任务已提交")
+    return _success(data, "Tag 打标任务已提交" if req.mode == "tag" else "自然语言打标任务已提交")
 
 
 @router.post("/tagger/jobs/cancel")

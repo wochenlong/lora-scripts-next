@@ -18,7 +18,7 @@ REQUEST_FIELDS = {
     "interrogator_model", "download_endpoint", "threshold", "character_threshold",
     "add_rating_tag", "add_model_tag", "additional_tags", "exclude_tags", "escape_tag",
     "replace_underscore", "replace_underscore_excludes", "expected_hashes", "retry_failed",
-    "_prompt_frozen",
+    "_prompt_frozen", "_agent_copy",
     "max_caption_length",
     "system_prompt", "max_tokens", "temperature", "concurrency", "model_id", "runtime", "preset_revision", "_task_archive",
     "model_snapshot",

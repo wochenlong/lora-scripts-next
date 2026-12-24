@@ -40,6 +40,19 @@ TRAINER_MAPPING = {
 }
 
 
+def prepare_moss_config(config: dict, status: dict):
+    """The same validated defaults apply to manual runs and headless plans."""
+    from .preflight import check_moss_target
+    config.update(check_moss_target(config, status.get("facts", {}).get("audit")))
+    config.setdefault("network_module", "networks.lora_generic")
+    config.setdefault("network_train_unet_only", True)
+    config.setdefault("caption_extension", ".txt")
+    config.setdefault("cache_latents", True)
+    config.setdefault("cache_latents_to_disk", True)
+    config.setdefault("cache_text_encoder_outputs", True)
+    config.setdefault("cache_text_encoder_outputs_to_disk", True)
+
+
 def handle_run(config: dict, ctx: RunContext):
     from .settings import runtime
     from .extension_state import read_status
@@ -61,17 +74,11 @@ def handle_run(config: dict, ctx: RunContext):
     is_moss_image = model_train_type == "moss-image-lora"
 
     if is_moss_image:
-        from .environment import moss_stack_error
-        stack_error = moss_stack_error(status.get("facts", {}).get("audit"))
-        if stack_error:
-            return APIResponseFail(message=stack_error)
-        config.setdefault("network_module", "networks.lora_generic")
-        config.setdefault("network_train_unet_only", True)
-        config.setdefault("caption_extension", ".txt")
-        config.setdefault("cache_latents", True)
-        config.setdefault("cache_latents_to_disk", True)
-        config.setdefault("cache_text_encoder_outputs", True)
-        config.setdefault("cache_text_encoder_outputs_to_disk", True)
+        from .preflight import MossCheckError
+        try:
+            prepare_moss_config(config, status)
+        except MossCheckError as exc:
+            return APIResponseFail(message=str(exc), data=exc.data)
 
     train_data_dir = str(config.get("train_data_dir") or "").strip()
     if not train_data_dir:
@@ -82,21 +89,6 @@ def handle_run(config: dict, ctx: RunContext):
     if not pretrained_model:
         return _missing_standard_train_field("pretrained_model_name_or_path", "底模路径")
     config["pretrained_model_name_or_path"] = pretrained_model
-
-    if is_moss_image:
-        for field, label in (
-            ("text_encoder", "Qwen3.5 文本编码器路径"),
-            ("vae", "FLUX.2 VAE 路径"),
-            ("tokenizer_cache_dir", "Tokenizer 目录"),
-        ):
-            value = str(config.get(field) or "").strip()
-            if not value:
-                return _missing_standard_train_field(field, label)
-            if not os.path.exists(value):
-                return APIResponseFail(message=f"{label}不存在：{value}")
-            config[field] = value
-        if not os.path.exists(pretrained_model):
-            return APIResponseFail(message=f"MOSS-Image DiT 路径不存在：{pretrained_model}")
 
     suggest_cpu_threads = 8 if len(train_utils.get_total_images(train_data_dir, limit=200)) >= 200 else 2
     trainer_file = TRAINER_MAPPING[model_train_type]

@@ -20,6 +20,11 @@ def test_kohya_moss_submission_uses_vendor_launcher_and_safe_defaults(tmp_path, 
     for path in (dit, text_encoder, vae):
         path.write_bytes(b"checkpoint")
     tokenizer.mkdir()
+    for i in range(2, 5):
+        for stem in ("dit", "text"):
+            (tmp_path / f"{stem}-{i:05d}-of-00004.safetensors").write_bytes(b"checkpoint")
+    for filename in ("tokenizer.json", "tokenizer_config.json"):
+        (tokenizer / filename).write_text("{}")
 
     runtime = SimpleNamespace(python=tmp_path / "python.exe")
     monkeypatch.setattr(settings, "runtime", lambda: runtime)

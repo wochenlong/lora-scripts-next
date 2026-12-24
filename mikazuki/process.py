@@ -106,6 +106,7 @@ def build_accelerate_train_command(
     cpu_threads: int = 2,
     gpu_ids: Optional[list] = None,
     python_executable: Optional[str] = None,
+    planned_precision: Optional[str] = None,
 ) -> tuple[list[str], dict[str, str], Optional[str]]:
     """Build accelerate launch argv and env for sd-scripts training.
 
@@ -117,7 +118,8 @@ def build_accelerate_train_command(
         str(cpu_threads),
         "--quiet",
     ]
-    mixed_precision = read_mixed_precision_from_train_toml(toml_path)
+    mixed_precision = (normalize_mixed_precision(planned_precision) if planned_precision is not None
+                       else read_mixed_precision_from_train_toml(toml_path))
     if mixed_precision:
         launch_opts.extend(["--mixed_precision", mixed_precision])
 
