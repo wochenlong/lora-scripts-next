@@ -4,7 +4,7 @@
 
 # Next Trainer ｜ Windows 本地 LoRA 训练器
 
-用自己的图片训练角色或画风 LoRA。在桌面端整理数据集、使用 WD14 自动打标、查看训练样图，并按底模选择 Kohya（sd-scripts）等训练引擎。
+[Next Trainer](https://github.com/wochenlong/lora-scripts-next) 是一款开源的 Windows 本地 LoRA 训练器，提供中文图形界面。用自己的 NVIDIA 显卡就能训练二次元角色、人像或插画风格 LoRA。在同一个桌面应用里整理数据集、用 WD14 自动打标、查看训练进度和对比样图。可按底模选择 Kohya（sd-scripts）、AI Toolkit 等训练引擎。
 
 <p align="center">
   <a href="https://github.com/wochenlong/lora-scripts-next/releases">下载</a> ·
@@ -14,6 +14,14 @@
 </p>
 
 [下载 Windows x64 桌面版 v3.5.0](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [版本说明与校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) · [首次安装与显存检查](docs/getting-started.md) · [从旧整合包迁移](docs/windows-desktop.md)
+
+## 只有一个图片文件夹，怎么开始训练 LoRA？
+
+以 SDXL 为例，先[检查显存并安装桌面版](docs/getting-started.md)，另行准备出图时要用的 SDXL 底模。在训练页选择 **SDXL → Kohya → LoRA**。
+
+1. **整理图片和标签。** 先复制一份素材。已有标签时，抽查 `001.png` 和 `001.txt` 这样的同名文件是否对应。没有标签时，按[本地打标指南](docs/tagger-models.md)配置 WD14，批量打标后检查关键词。
+2. **按训练目标选图。** 想让角色换装后仍能认出来，就选几套不同的衣服，在标注中写明服装。想让画风适用于不同题材，就混合多种主体，留一个没见过的场景做测试。
+3. **边训练边看效果。** 开启采样，固定提示词和随机种子。在[任务页](docs/interface-tour.md#tasks--任务)对比不同步数的样图，从输出目录找到对应权重，再用新场景试一次。
 
 ## 按训练目标选择教程
 
