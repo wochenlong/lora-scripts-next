@@ -6,6 +6,7 @@ import sys
 import webbrowser
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Any, Optional
 
 _VALID_ACCELERATE_MIXED_PRECISION = frozenset({"no", "fp16", "bf16"})
@@ -18,7 +19,9 @@ from mikazuki.engines.musubi.launcher import (
     build_cache_text_encoder_spec,
     build_train_spec,
 )
+from mikazuki.download_sources import load_download_sources
 from mikazuki.log import log
+from mikazuki.networking import resolve_policy
 from mikazuki.tasks import TaskStatus, tm
 from mikazuki.launch_utils import base_dir_path
 from mikazuki.portable_utils import train_env_overrides
@@ -137,7 +140,18 @@ def build_accelerate_train_command(
         toml_path,
     ]
 
-    customize_env = os.environ.copy()
+    # A saved proxy change must reach new workers without restarting the GUI.
+    customize_env = resolve_policy().process_env()
+    # The GUI may have started before the user changed the download source.
+    # Pass the selected endpoint to this worker only, alongside the proxy snapshot.
+    sources = load_download_sources()
+    if sources and sources.hf_endpoint:
+        endpoint = sources.hf_endpoint.rstrip("/")
+        customize_env["HF_ENDPOINT"] = endpoint
+        if customize_env.get("MIKAZUKI_HUB_BACKEND", "auto").strip().lower() in ("", "auto"):
+            host = urlsplit(endpoint).hostname
+            use_ms = host in {"modelscope.cn", "www.modelscope.cn", "huggingface.modelscope.cn", "hf-mirror.com"}
+            customize_env["MIKAZUKI_HUB_BACKEND"] = "modelscope" if use_ms else "huggingface"
     customize_env.update(train_env_overrides())
     # The training subprocess runs ``python mikazuki/accelerate_launch.py``,
     # whose entry imports ``mikazuki.china_hub``. Launching by script path puts

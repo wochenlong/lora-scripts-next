@@ -34,6 +34,11 @@ def test_pin_only_matching_stable_release(tmp_path):
             pin(release, helper)
         assert helper.read_bytes() == original
         core.write_bytes(b"core")
+        # Simulate review of the currently pinned digest before a future release.
+        source = helper.read_text(encoding="utf-8")
+        current = source.split('\nSHA256 = "', 1)[1].split('"', 1)[0]
+        marker = "PREVIOUS_SHA256 = frozenset({"
+        helper.write_text(source.replace(marker, marker + f'"{current}", '), encoding="utf-8")
         pin(release, helper)
         pin(release, helper)
         assert hashlib.sha256(b"test").hexdigest() in helper.read_text(encoding="utf-8")

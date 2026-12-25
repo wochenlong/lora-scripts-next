@@ -6,14 +6,14 @@
 
 Use this path for a fresh installation on Windows x64 with an NVIDIA GPU. The launcher requires .NET Framework 4.8 and WebView2 Evergreen Runtime. The first engine installation can download several GB of dependencies. Model weights are separate.
 
-1. Download the standalone [NextTrainer.exe for v3.5.0](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) into a new writable folder. The executable is unsigned. In PowerShell, run these commands from the download folder to check its SHA-256 and see your GPU memory.
+1. Download the standalone [NextTrainer.exe for v3.5.1](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.1/NextTrainer.exe) into a new writable folder. The executable is unsigned. In PowerShell, run these commands from the download folder to check its SHA-256 and see your GPU memory.
 
    ```powershell
    Get-FileHash -Algorithm SHA256 -LiteralPath .\NextTrainer.exe
    nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv
    ```
 
-2. Match the hash against the [v3.5.0 release notes](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) before running the file. If it differs, stop and check the version and download. If `nvidia-smi` is unavailable, check dedicated GPU memory in Task Manager → Performance → GPU.
+2. Match the hash against the [v3.5.1 release notes](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.1) before running the file. If it differs, stop and check the version and download. If `nvidia-smi` is unavailable, check dedicated GPU memory in Task Manager → Performance → GPU.
 3. Open the launcher and press Play. Choose the base model you plan to generate images with. For SDXL or MOSS-Image LoRA, start with Kohya. See [model and engine compatibility](../README.md#model--engine-compatibility) for other models. Available VRAM, resolution and batch size all affect whether training will fit.
 4. Confirm the engine installation and follow its logs in Tasks. Wait for the environment to be ready, then select the base model files and dataset. For migration or repair, use the [desktop guide](windows-desktop.md). Old portable launchers may have the same filename. Keep installations in separate folders.
 

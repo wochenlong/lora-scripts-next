@@ -6,14 +6,14 @@
 
 以下步骤适合 Windows x64 和 NVIDIA 显卡。启动器需要 .NET Framework 4.8 和 WebView2 Evergreen Runtime。首次安装引擎可能还需下载数 GB 依赖，请另行准备底模权重。
 
-1. 将 [v3.5.0 独立版 NextTrainer.exe](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) 下载到可写的新目录。该版本尚未签名。在下载目录打开 PowerShell，计算文件校验值并查看显卡、总显存和可用显存。
+1. 将 [v3.5.1 独立版 NextTrainer.exe](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.1/NextTrainer.exe) 下载到可写的新目录。该版本尚未签名。在下载目录打开 PowerShell，计算文件校验值并查看显卡、总显存和可用显存。
 
    ```powershell
    Get-FileHash -Algorithm SHA256 -LiteralPath .\NextTrainer.exe
    nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv
    ```
 
-2. 将 SHA-256 与 [v3.5.0 发布说明](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) 核对。若不一致，请先检查版本和下载来源，暂不运行。若找不到 `nvidia-smi`，也可在任务管理器的「性能 → GPU」查看专用显存。
+2. 将 SHA-256 与 [v3.5.1 发布说明](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.1) 核对。若不一致，请先检查版本和下载来源，暂不运行。若找不到 `nvidia-smi`，也可在任务管理器的「性能 → GPU」查看专用显存。
 3. 打开启动器，点击播放键。按你将来用来出图的底模选择引擎。SDXL、MOSS-Image 的 LoRA 可先选 Kohya，其他底模请查[引擎对应表](../README-zh.md#模型与训练引擎对应表)。能否跑起来还取决于可用显存、分辨率和批量大小。
 4. 确认安装，在「任务」中查看日志。等训练环境就绪后，选择底模文件和数据集。旧整合包的启动器可能同名，请分目录使用。迁移或修复见[桌面版指南](windows-desktop.md)。
 

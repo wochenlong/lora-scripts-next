@@ -7,6 +7,17 @@ export interface ReleaseEntry {
 
 export const releases: readonly ReleaseEntry[] = [
   {
+    version: "v3.5.1",
+    items: [
+      "修复 SDXL LoRA 预览采样器选择失效和 DDIM 糊图。新建任务默认预览为 1024×1024。",
+      "兼容 Transformers 5 的 SDXL CLIP 权重结构。新任务读取当前下载源和代理，魔搭按需获取 CLIP 分词器文件。",
+    ],
+    english: [
+      "SDXL LoRA previews respect the selected sampler and preserve DDIM latent values. New previews default to 1024×1024.",
+      "Load SDXL CLIP weights with Transformers 5. New jobs pick up download and proxy settings. ModelScope fetches only CLIP tokenizer files.",
+    ],
+  },
+  {
     version: "v3.5.0",
     items: [
       "Windows 启动器支持引擎安装、自身更新和训练器版本切换。",

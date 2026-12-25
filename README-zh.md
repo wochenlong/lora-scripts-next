@@ -13,7 +13,7 @@
   <a href="README.md">English</a>
 </p>
 
-[下载 Windows x64 桌面版 v3.5.0](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [版本说明与校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) · [首次安装与显存检查](docs/getting-started.md) · [从旧整合包迁移](docs/windows-desktop.md)
+[下载 Windows x64 桌面版 v3.5.1](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.1/NextTrainer.exe) · [版本说明与校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.1) · [首次安装与显存检查](docs/getting-started.md) · [从旧整合包迁移](docs/windows-desktop.md)
 
 ## 只有一个图片文件夹，怎么开始训练 LoRA？
 

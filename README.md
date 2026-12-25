@@ -15,7 +15,7 @@
   <a href="README-zh.md">中文</a>
 </p>
 
-[Download v3.5.0 for Windows x64](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [Release notes and checksum](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) · [Installation and VRAM check](docs/getting-started.en.md) · [Migrate a portable installation (中文)](docs/windows-desktop.md)
+[Download v3.5.1 for Windows x64](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.1/NextTrainer.exe) · [Release notes and checksum](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.1) · [Installation and VRAM check](docs/getting-started.en.md) · [Migrate a portable installation (中文)](docs/windows-desktop.md)
 
 ## How do I train a LoRA from a folder of images?
 

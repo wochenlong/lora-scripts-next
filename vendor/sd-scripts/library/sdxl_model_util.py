@@ -277,6 +277,9 @@ def load_models_from_sdxl_checkpoint(model_version, ckpt_path, map_location, dty
     if "text_model.embeddings.position_ids" in te1_sd:
         te1_sd.pop("text_model.embeddings.position_ids")
 
+    # Transformers 5 flattened CLIPTextModel, but SDXL checkpoints retain text_model.
+    if "embeddings.token_embedding.weight" in text_model1.state_dict():
+        te1_sd = {k.removeprefix("text_model."): v for k, v in te1_sd.items()}
     info1 = _load_state_dict_on_device(text_model1, te1_sd, device=map_location)  # remain fp32
     logger.info(f"text encoder 1: {info1}")
 
@@ -505,7 +508,10 @@ def save_stable_diffusion_checkpoint(
     update_sd("model.diffusion_model.", unet.state_dict())
 
     # Convert the text encoders
-    update_sd("conditioner.embedders.0.transformer.", text_encoder1.state_dict())
+    te1_sd = text_encoder1.state_dict()
+    if "embeddings.token_embedding.weight" in te1_sd:
+        te1_sd = {"text_model." + k: v for k, v in te1_sd.items()}
+    update_sd("conditioner.embedders.0.transformer.", te1_sd)
 
     text_enc2_dict = convert_text_encoder_2_state_dict_to_sdxl(text_encoder2.state_dict(), logit_scale)
     update_sd("conditioner.embedders.1.model.", text_enc2_dict)

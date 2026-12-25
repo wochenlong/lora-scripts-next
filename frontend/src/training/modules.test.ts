@@ -41,7 +41,7 @@ describe("training module mapping", () => {
 
   it("splits the shared lora-master schema into SD 1.5 and SDXL with field defaults", () => {
     expect(resolveModule("sd15", "kohya", "lora")).toMatchObject({ defaults: { model_train_type: "sd-lora" }, storageKey: "sd15-lora" })
-    expect(resolveModule("sdxl", "kohya", "lora")).toMatchObject({ defaults: { model_train_type: "sdxl-lora" }, storageKey: "sdxl-lora", legacyStorageKey: "lora-master" })
+    expect(resolveModule("sdxl", "kohya", "lora")).toMatchObject({ defaults: { model_train_type: "sdxl-lora", sample_width: 1024, sample_height: 1024 }, storageKey: "sdxl-lora", legacyStorageKey: "lora-master" })
   })
 
   it("splits the shared dreambooth schema into SD 1.5 and SDXL finetune with field defaults", () => {

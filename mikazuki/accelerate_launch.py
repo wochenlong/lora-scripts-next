@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 from mikazuki.china_hub import enable_china_hub
 
-enable_china_hub()
+# Accelerate starts new interpreters. Python patches do not survive the spawn.
+if enable_china_hub():
+    os.environ["MIKAZUKI_MS_CLIP"] = "1"
 
 from accelerate.commands.launch import main  # noqa: E402
 

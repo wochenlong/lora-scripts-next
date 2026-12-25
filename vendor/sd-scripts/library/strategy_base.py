@@ -20,6 +20,49 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _fetch_tokenizer(model_class, model_id, subfolder):
+    """Only retry transport failures, never invalid model ids or access errors."""
+    import httpx
+
+    if os.environ.get("MIKAZUKI_MS_CLIP") == "1" and not subfolder:
+        from mikazuki.tokenizer_cache import modelscope_clip_path
+
+        try:
+            path = modelscope_clip_path(model_id)
+        except Exception as exc:
+            # The user may already have trained through HF before switching source.
+            # Never send an implicit second network request to another provider.
+            logger.warning("ModelScope tokenizer %s: %s", model_id, type(exc).__name__)
+            try:
+                cached = model_class.from_pretrained(model_id, local_files_only=True)
+            except (OSError, ValueError, TypeError, httpx.TransportError):
+                cached = None
+            if cached is not None:
+                return cached
+            raise RuntimeError(f"ModelScope tokenizer download failed for {model_id}; no local cache") from exc
+        if path:
+            return model_class.from_pretrained(path, local_files_only=True)
+
+    try:
+        return model_class.from_pretrained(model_id, subfolder=subfolder)
+    except (httpx.ConnectTimeout, httpx.ConnectError, ConnectionResetError, TimeoutError) as exc:
+        try:
+            host = exc.request.url.host
+        except (AttributeError, RuntimeError):  # httpx may not attach a request
+            host = None
+        logger.warning("Tokenizer %s: %s, checking local cache", model_id, type(exc).__name__)
+        if host:
+            logger.warning("Tokenizer host: %s", host)
+        try:
+            cached = model_class.from_pretrained(model_id, subfolder=subfolder, local_files_only=True)
+        except (OSError, ValueError, TypeError, httpx.TransportError):
+            cached = None
+        if cached is not None:
+            return cached
+        logger.warning("Tokenizer cache miss, retry once")
+    return model_class.from_pretrained(model_id, subfolder=subfolder)
+
+
 class TokenizeStrategy:
     _strategy = None  # strategy instance: actual strategy class
 
@@ -62,7 +105,7 @@ class TokenizeStrategy:
                 tokenizer = model_class.from_pretrained(local_tokenizer_path)  # same for v1 and v2
 
         if tokenizer is None:
-            tokenizer = model_class.from_pretrained(model_id, subfolder=subfolder)
+            tokenizer = _fetch_tokenizer(model_class, model_id, subfolder)
 
         if tokenizer_cache_dir and not os.path.exists(local_tokenizer_path):
             logger.info(f"save Tokenizer to cache: {local_tokenizer_path}")
