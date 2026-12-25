@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Train an SDXL style LoRA and test it on new subjects | Next Trainer</title>
+<meta name="description" content="Suppose your illustrations often show a red-haired character in fine ink lines and muted watercolor. You want the lines and color treatment to carry over to str">
+<link rel="canonical" href="https://wochenlong.github.io/lora-scripts-next/style-lora.en.html">
+<link rel="stylesheet" href="style.css">
+<meta property="og:title" content="Train an SDXL style LoRA and test it on new subjects | Next Trainer">
+<meta property="og:image" content="https://wochenlong.github.io/lora-scripts-next/01-training-standard.png">
+<meta property="og:description" content="Suppose your illustrations often show a red-haired character in fine ink lines and muted watercolor. You want the lines and color treatment to carry over to str">
+</head><body>
+<header><nav><a class="brand" href="en.html"><span aria-hidden="true" class="mark">N</span>Next Trainer</a>
+<a href="style-lora.html">中文</a><a href="https://github.com/wochenlong/lora-scripts-next">GitHub ↗</a></nav></header>
+<main><article><a href="en.html">← All guides</a><h1>Train an SDXL style LoRA and test it on new subjects</h1>
+<p><a href="style-lora.html">中文</a> · <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/README.md">Home</a> · <a href="character-lora.en.html">SDXL setup and training settings</a></p>
+<p>Suppose your illustrations often show a red-haired character in fine ink lines and muted watercolor. You want the lines and color treatment to carry over to streets and still lifes. Define those traits before training so you can spot a model that merely repeats the character.</p>
+<h2>Select and caption the artwork</h2>
+<ol>
+<li>Use artwork you have permission to train on. Choose varied subjects, settings and compositions. Remove recolors and near-identical crops. Keep a few representative works outside the training directory. If every piece shows one character, add other subjects in the same style or limit your first goal to portraits.</li>
+<li>Follow the <a href="character-lora.en.html">character guide</a> for the working copy, naming the subset <code>1_ink</code>. Select its parent as the training data directory. Give the style run its own output folder so it cannot overwrite character weights.</li>
+<li>Draft captions with a local tagger. Describe changing subjects, settings and compositions. Use one trigger, such as <code>inkqz</code>, for the style. To associate both line work and coloring with the trigger, try leaving those individual style descriptors out of the first set of captions.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Illustration</th>
+<th>Manually reviewed caption</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Red-haired character at a station</td>
+<td><code>inkqz, red hair, portrait, train station, afternoon</code></td>
+</tr>
+<tr>
+<td>Distant buildings by a river</td>
+<td><code>inkqz, riverside houses, wide shot, cloudy sky</code></td>
+</tr>
+<tr>
+<td>Cup on a table</td>
+<td><code>inkqz, ceramic cup, wooden table, close-up</code></td>
+</tr>
+</tbody>
+</table>
+<h2>Train and compare</h2>
+<p>In Training, choose SDXL, Kohya and LoRA. Use the base checkpoint you plan to generate with. Try the <a href="character-lora.en.html">first trial settings</a> for a short run. Even with 24 GB of VRAM, keep batch size, resolution and sampling seed fixed to help compare saved epochs. Record the base checkpoint, step, seed and LoRA strength for each comparison.</p>
+<p>Choose two subjects that do not appear in your dataset. For example, use both prompts below with each checkpoint.</p>
+<pre><code class="language-text">inkqz, a brass telescope by a window, morning light
+inkqz, a snowy mountain road at dusk, wide shot
+</code></pre>
+<p>For each prompt, generate once with the LoRA disabled, then at a consistent LoRA strength for each saved epoch. Keep seed, size and sampling settings fixed. Record three observations.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Desired result</th>
+<th>If it fails</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lines and color</td>
+<td>Both subjects show fine ink lines and muted colors.</td>
+<td>If only the palette changes, check whether resizing erased the fine strokes.</td>
+</tr>
+<tr>
+<td>Subject control</td>
+<td>Neither scene introduces the red-haired character.</td>
+<td>Balance portraits with other subjects and correct missing subject tags.</td>
+</tr>
+<tr>
+<td>Composition</td>
+<td>The framing changes when requested.</td>
+<td>If familiar layouts recur, compare an earlier checkpoint or reduce LoRA strength.</td>
+</tr>
+</tbody>
+</table>
+<p>Repeat with a different seed. If transfer is inconsistent, save the samples and settings, then change one factor in the next run. For a different base architecture, follow the <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/MOSS.md">MOSS-Image</a> or <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/anima-training.md">Anima</a> guide to prepare the appropriate weights, configuration and caches.</p></article></main>
+<footer><div><span>Next Trainer · Windows documentation</span><a href="en.html">Home</a><a href="https://github.com/wochenlong/lora-scripts-next/releases">Releases</a><a href="https://github.com/wochenlong/lora-scripts-next/issues">Issues</a></div></footer>
+</body></html>

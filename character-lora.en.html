@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Train an SDXL character LoRA on Windows with 50 images and test outfit changes | Next Trainer</title>
+<meta name="description" content="Look at the clothes in your source images before choosing a training budget. If 45 of 50 images show the same school uniform, the model may associate the outfit">
+<link rel="canonical" href="https://wochenlong.github.io/lora-scripts-next/character-lora.en.html">
+<link rel="stylesheet" href="style.css">
+<meta property="og:title" content="Train an SDXL character LoRA on Windows with 50 images and test outfit changes | Next Trainer">
+<meta property="og:image" content="https://wochenlong.github.io/lora-scripts-next/01-training-standard.png">
+<meta property="og:description" content="Look at the clothes in your source images before choosing a training budget. If 45 of 50 images show the same school uniform, the model may associate the outfit">
+</head><body>
+<header><nav><a class="brand" href="en.html"><span aria-hidden="true" class="mark">N</span>Next Trainer</a>
+<a href="character-lora.html">中文</a><a href="https://github.com/wochenlong/lora-scripts-next">GitHub ↗</a></nav></header>
+<main><article><a href="en.html">← All guides</a><h1>Train an SDXL character LoRA on Windows with 50 images and test outfit changes</h1>
+<p><a href="character-lora.html">中文</a> · <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/README.md">Home</a> · <a href="style-lora.en.html">Style LoRA</a></p>
+<p>Look at the clothes in your source images before choosing a training budget. If 45 of 50 images show the same school uniform, the model may associate the outfit with the character even if every caption mentions it. Start with the other five images, then add uniform shots with varied expressions and angles. Drop near-identical frames.</p>
+<p>This example uses <strong>SDXL → Kohya → LoRA</strong> in Next Trainer for one illustrated character. The settings are starting points for a trial. Actual memory use and the time needed to learn an identity vary. For a different base model, follow the <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/MOSS.md">MOSS-Image</a> or <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/anima-training.md">Anima</a> guide instead. An SDXL LoRA cannot be assumed to work with a different architecture.</p>
+<h2>1. Check the desktop app, engine and GPU</h2>
+<ol>
+<li>Download the standalone <code>NextTrainer.exe</code> for Windows x64 from <a href="https://github.com/wochenlong/lora-scripts-next/releases">Releases</a>, check its published checksum and put it in a new directory. Launch it and click Play. See the <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/windows-desktop.md">desktop guide</a>.</li>
+<li>In Training, choose SDXL, Kohya and LoRA. Install the engine if prompted. Separately select the full SDXL checkpoint you intend to generate with, such as a local <code>.safetensors</code> file. Standard SDXL typically uses EPS prediction. Follow the model card for variants.</li>
+<li>In Windows Task Manager, open Performance → GPU. Check total and free dedicated GPU memory. For example, an RTX 4060 Ti can have 8 GB or 16 GB. Close other image generators and allow disk space for the model, caches and several saved LoRAs.</li>
+</ol>
+<h2>2. Copy the images and caption them locally</h2>
+<p>Keep the originals and existing captions untouched. Remove duplicates, blurry frames and incorrect identities from a working copy. Prefer a clear single subject when a group photo makes it hard to say who is wearing what. Hold out a few reference images outside the training folder to check facial shape, hair and signature accessories later.</p>
+<pre><code class="language-text">D:/LoRA/mei/
+├── reference/
+├── train/
+│   └── 1_mei/
+│       ├── 001.png
+│       ├── 001.txt
+│       ├── 002.png
+│       └── 002.txt
+└── output/
+</code></pre>
+<p>Select <strong><code>D:/LoRA/mei/train</code></strong> as the training data directory. The number in <code>1_mei</code> sets repeats per epoch. In the default folder workflow, selecting loose images may cause the trainer to move them into an automatically generated subfolder. Leave <code>dataset_config</code> unset for this layout. Keep outputs separate.</p>
+<ol>
+<li>In Datasets → Model tagging, select the working copy and explicitly select a local WD14 model such as <code>wd14-convnextv2-v2</code>. Avoid remote vision services for private images. If weights are missing, see <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/tagger-models.md">local tagger model setup</a> for the matching ONNX and CSV files.</li>
+<li>Check one image outside the training directory before processing the batch. Existing captions are skipped by default. Check each image for a nonempty <code>.txt</code> with the same stem. Show file extensions in Explorer to catch files like <code>001.txt.txt</code>.</li>
+<li>In the caption editor, add a distinctive trigger such as <code>meixq</code> throughout the dataset. Correct inaccurate names and garments. Describe the clothing, pose and background that should be changeable. Here are two manually edited examples.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Example caption</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>001.txt</code></td>
+<td><code>meixq, 1girl, solo, school uniform, sitting, classroom</code></td>
+</tr>
+<tr>
+<td><code>002.txt</code></td>
+<td><code>meixq, 1girl, solo, white sweater, standing, outdoors</code></td>
+</tr>
+</tbody>
+</table>
+<p>The trigger stays constant. Only the image with a uniform gets that tag. Spot-check the pairs and review the clothing distribution. If every image shows one outfit, try to obtain more varied images first.</p>
+<h2>3. Set a small training budget</h2>
+<p>These settings apply to the SDXL and Kohya example above. Choose a separate output folder, a unique output name and the <code>safetensors</code> format. Review the generated TOML before starting.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Suggested first trial</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Resolution and buckets</td>
+<td>If memory is tight, try <code>512,512</code> first. Compare <code>768,768</code> or <code>1024,1024</code> if there is headroom. Enable aspect ratio buckets with a step of 64.</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Batch size 1, gradient checkpointing and latent caching enabled. Use BF16 if supported by your hardware and runtime.</td>
+</tr>
+<tr>
+<td>LoRA</td>
+<td>Train U-Net only, rank 16 and alpha 16.</td>
+</tr>
+<tr>
+<td>Optimizer</td>
+<td>AdamW, U-Net learning rate <code>1e-4</code>. Check the separate U-Net rate if set.</td>
+</tr>
+<tr>
+<td>Captions</td>
+<td>Use <code>.txt</code> and disable caption shuffling. When caching text encoder outputs, keep U-Net only and leave shuffling off.</td>
+</tr>
+<tr>
+<td>Saving and sampling</td>
+<td>Try four epochs. Save and sample every epoch, using a fixed preview seed such as 42. Allow memory for preview generation.</td>
+</tr>
+</tbody>
+</table>
+<p>For example, 40 training images left after selection, one repeat each, one GPU, batch size 1, gradient accumulation 1 and four epochs give about 160 updates. Confirm the count in the task log. This budget lets you observe changes before deciding whether to train longer.</p>
+<h2>4. Compare identity and clothing separately</h2>
+<p>Use one fixed prompt for training previews. In your image generator, keep the base model, seed, resolution and sampler settings constant. Run a baseline with the LoRA disabled, then load each saved LoRA at the same strength. The example assumes that the training set contains no yellow raincoat.</p>
+<table>
+<thead>
+<tr>
+<th>Change one variable</th>
+<th>Prompt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Familiar outfit</td>
+<td><code>meixq, 1girl, solo, school uniform, front view, plain background</code></td>
+</tr>
+<tr>
+<td>New outfit</td>
+<td><code>meixq, 1girl, solo, yellow raincoat, front view, plain background</code></td>
+</tr>
+<tr>
+<td>New angle</td>
+<td><code>meixq, 1girl, solo, yellow raincoat, side view, plain background</code></td>
+</tr>
+</tbody>
+</table>
+<p>Compare the face and hair against the held-out references. Look for a uniform collar or bow appearing on the raincoat. Favor a checkpoint that preserves the identity while following both outfit and pose instructions. Confirm with another seed. If later checkpoints resemble the character more closely but resist changes, compare earlier saves. Loss alone cannot tell you whether the outfit test passed.</p>
+<h2>Troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>First check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No training images</td>
+<td>Select the <code>train</code> parent folder, check the positive integer and underscore in the subset name, and clear unintended <code>dataset_config</code> overrides.</td>
+</tr>
+<tr>
+<td>WD14 fails to load</td>
+<td>Verify that <code>model.onnx</code> and <code>selected_tags.csv</code> are in the same folder and belong to the same model.</td>
+</tr>
+<tr>
+<td>GPU runs out of memory</td>
+<td>Identify the failing stage. For training, reduce resolution or batch size and check caching and gradient checkpointing. For preview-only failures, reduce sample size or disable previews and generate separately after training.</td>
+</tr>
+<tr>
+<td>Missing weights</td>
+<td>Verify the output folder, name, save interval and final status. Check the <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/train-monitor.md">training monitor</a> for logs and samples.</td>
+</tr>
+<tr>
+<td>Repeated training compositions</td>
+<td>Review duplicates, clothing and backgrounds. Compare earlier saves and try a lower LoRA strength at inference.</td>
+</tr>
+</tbody>
+</table></article></main>
+<footer><div><span>Next Trainer · Windows documentation</span><a href="en.html">Home</a><a href="https://github.com/wochenlong/lora-scripts-next/releases">Releases</a><a href="https://github.com/wochenlong/lora-scripts-next/issues">Issues</a></div></footer>
+</body></html>
