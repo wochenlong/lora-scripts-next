@@ -72,7 +72,9 @@ def test_same_hash_editor_and_caption_writers_cannot_both_succeed(dataset, monke
     for thread in [first_thread, second_thread]:
         thread.join(3)
         assert not thread.is_alive()
-    assert results == [(first, "success"), ("caption" if first == "editor" else "editor", "conflict")]
+    # The lock is released before results.append, so completion order can vary.
+    second = "caption" if first == "editor" else "editor"
+    assert sorted(results) == sorted([(first, "success"), (second, "conflict")])
     assert target.read_text().strip() == ("user draft" if first == "editor" else "background caption")
     if first == "editor":
         history = asyncio.run(editor.history(editor.UndoRequest(root=str(root))))
