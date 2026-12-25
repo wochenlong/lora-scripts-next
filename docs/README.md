@@ -12,6 +12,8 @@
 
 ## Training / 训练
 
+- [Windows 中文图文教程：自动打标、标签编辑、训练监控与样图对比](training-guides/windows-lora-training.md) · Local LoRA training walkthrough in Chinese.
+
 | 训练目标 / Goal | 中文 | English |
 | --- | --- | --- |
 | 角色 / Character | [角色还原与换装](training-guides/character-lora.md) | [Identity across outfits](training-guides/character-lora.en.md) |

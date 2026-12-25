@@ -17,6 +17,8 @@
 
 ## 只有一个图片文件夹，怎么开始训练 LoRA？
 
+[跟着截图练一个二次元角色 LoRA](docs/training-guides/windows-lora-training.md)。从选择打标目录开始，用换装测试比较各轮样图，找到对应的权重文件。
+
 以 SDXL 为例，先[检查显存并安装桌面版](docs/getting-started.md)，另行准备出图时要用的 SDXL 底模。在训练页选择 **SDXL → Kohya → LoRA**。
 
 1. **整理图片和标签。** 先复制一份素材。已有标签时，抽查 `001.png` 和 `001.txt` 这样的同名文件是否对应。没有标签时，按[本地打标指南](docs/tagger-models.md)配置 WD14，批量打标后检查关键词。
