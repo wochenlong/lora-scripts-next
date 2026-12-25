@@ -119,16 +119,16 @@ def get_sample_prompts(config: dict, model_train_type: str = "sd-lora") -> Tuple
     use_anima_defaults = model_train_type in ANIMA_TRAIN_TYPES and is_preview_enabled(config)
     default_positive = ANIMA_DEFAULT_SAMPLE_POSITIVE if use_anima_defaults else None
     default_negative = ANIMA_DEFAULT_SAMPLE_NEGATIVE if use_anima_defaults else ''
-    default_width = 1024 if use_anima_defaults else 512
-    default_height = 1024 if use_anima_defaults else 512
+    is_sdxl_lora = model_train_type == "sdxl-lora"
+    default_size = 1024 if use_anima_defaults or is_sdxl_lora else 512
     default_cfg = 4.5 if use_anima_defaults else 7
     default_seed = 42 if use_anima_defaults else 2333
     default_steps = 40 if use_anima_defaults else 24
 
     positive_prompts = train_utils.normalize_sample_prompt_text(config.pop('positive_prompts', default_positive))
     negative_prompts = train_utils.normalize_sample_prompt_text(config.pop('negative_prompts', default_negative))
-    sample_width = config.pop('sample_width', default_width)
-    sample_height = config.pop('sample_height', default_height)
+    sample_width = config.pop('sample_width', default_size)
+    sample_height = config.pop('sample_height', default_size)
     sample_cfg = config.pop('sample_cfg', default_cfg)
     sample_seed = config.pop('sample_seed', default_seed)
     sample_steps = config.pop('sample_steps', default_steps)
@@ -157,7 +157,7 @@ def get_sample_prompts(config: dict, model_train_type: str = "sd-lora") -> Tuple
         cfg=sample_cfg,
         steps=sample_steps,
         seed=sample_seed,
-        sampler=sample_sampler if use_anima_defaults else None,
+        sampler=sample_sampler if use_anima_defaults or is_sdxl_lora else None,
     )
     return positive_prompts, sample_prompts_arg
 

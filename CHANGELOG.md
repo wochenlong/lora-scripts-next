@@ -3,6 +3,12 @@
 本文件记录 **wochenlong/lora-scripts-next**（产品名 **Next Trainer**）面向镜像与 AutoDL 的发行说明；上游 kohya-ss/sd-scripts 的变更请见其仓库。
 
 ---
+## [v3.5.1](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.1) SDXL 预览与训练网络修复
+
+- 修复 Kohya SDXL LoRA 预览采样器选择未生效及 DDIM 截断潜变量导致的模糊和色块。新建任务默认预览 1024×1024，已有配置保留自定义尺寸。显存不足时可降低预览尺寸。预览设置不会改变训练分辨率。见 #544。
+- 兼容 Transformers 5 的 CLIP 文本编码器权重键名，修复部分 SDXL 底模加载失败。
+- 新训练任务读取当前代理和下载源，修复 Accelerate 子进程未沿用魔搭路由的问题。魔搭只下载所需的 CLIP 分词器文件，缓存可复用。见 #543。
+
 ## [v3.5.0](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) Windows 桌面启动器与智能标注
 
 - Windows 用户下载 [NextTrainer.exe](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe)，放在可写的空目录后启动。新手引导可按模型和训练目标选择引擎，首次安装需联网下载依赖，模型权重另备。

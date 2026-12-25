@@ -10,10 +10,10 @@ import tempfile
 import time
 import urllib.request
 
-TAG = "v3.4.0"
+TAG = "v3.5.1"
 URL = f"https://github.com/wochenlong/lora-scripts-next/releases/download/{TAG}/NextTrainer.exe"
-SHA256 = "dcbb49fa6b85e6bacd1b9d1cea21d9a1f5c23d239f21e7a80c4c0ecd42e13548"
-PREVIOUS_SHA256 = frozenset({"dcbb49fa6b85e6bacd1b9d1cea21d9a1f5c23d239f21e7a80c4c0ecd42e13548"})
+SHA256 = "5649267428cbcd8def173485d7d3386e732cbff7127a751c920639ce96fa4174"
+PREVIOUS_SHA256 = frozenset({"68cf5b5a47e2842d733f409105a938dabaa7ee9d6c45ad2f708af71a397ffa64", "dcbb49fa6b85e6bacd1b9d1cea21d9a1f5c23d239f21e7a80c4c0ecd42e13548"})
 FOLDER = "NextTrainer-Desktop"
 EXE = "NextTrainer.exe"
 DATA = "NextTrainerData"

@@ -128,9 +128,18 @@ class Task:
             # Manual stop: the nonzero exit (usually -9) is expected, don't
             # present it as a failure reason in the UI.
             return
+        tail = hub.tail(self.task_id, _FAILURE_LOG_TAIL_LINES)
+        self.metadata["last_log_lines"] = tail
         message = f"Training process exited with code {returncode}"
+        if any("ModelScope tokenizer download failed" in line for line in tail):
+            message += "。魔搭分词器下载失败，本地也没有可用缓存。请检查魔搭连接、代理和 tokenizer_cache_dir。"
+        elif any(re.search(r"\b(?:httpx|httpcore|requests\.exceptions)\.ConnectTimeout\b|"
+                         r"\bConnectionResetError\b|\bWinError\s+(?:10054|10060)\b", line)
+               for line in tail):
+            message += "。日志中出现连接超时或重置。请检查设置中的下载源和代理，查看失败前的请求目标。"
+            if any("Tokenizer cache miss" in line for line in tail):
+                message += "分词器缓存不可用，请检查 tokenizer_cache_dir 或补全对应分词器。"
         self.metadata.setdefault("error", message)
-        self.metadata["last_log_lines"] = hub.tail(self.task_id, _FAILURE_LOG_TAIL_LINES)
 
     def communicate(self, input=None, timeout=None):
         try:

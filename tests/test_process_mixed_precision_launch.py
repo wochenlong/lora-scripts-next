@@ -133,6 +133,43 @@ class NormalizeMixedPrecisionTests(unittest.TestCase):
 
 
 class BuildAccelerateTrainCommandTests(unittest.TestCase):
+    def test_saved_endpoint_reaches_worker_without_changing_parent(self):
+        import os
+        from mikazuki.download_sources import DownloadSources
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {
+            "HF_ENDPOINT": "https://hf-mirror.com", "MIKAZUKI_HUB_BACKEND": "auto",
+        }):
+            path = Path(tmp) / "train.toml"
+            path.write_text("", encoding="utf-8")
+            for endpoint, backend in [
+                ("https://huggingface.modelscope.cn", "modelscope"),
+                ("https://huggingface.co", "huggingface"),
+                ("https://custom.example.net", "huggingface"),
+            ]:
+                sources = DownloadSources(hf_endpoint=endpoint)
+                with mock.patch.object(process, "load_download_sources", return_value=sources):
+                    _, env, _ = process.build_accelerate_train_command(trainer_file="train.py", toml_path=str(path))
+                self.assertEqual(env["HF_ENDPOINT"], endpoint)
+                self.assertEqual(env["MIKAZUKI_HUB_BACKEND"], backend)
+                self.assertEqual(os.environ["HF_ENDPOINT"], "https://hf-mirror.com")
+
+    def test_launch_refreshes_saved_network_policy(self):
+        from mikazuki.networking import resolve_policy
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "train.toml"
+            path.write_text("", encoding="utf-8")
+            with mock.patch.dict("os.environ", {"HTTPS_PROXY": "http://stale:9999"}):
+                for saved, expected in [
+                    ({"mode": "manual", "https_proxy": "http://127.0.0.1:8765"}, "http://127.0.0.1:8765"),
+                    ({"mode": "direct"}, None),
+                ]:
+                    policy = resolve_policy(saved=saved)
+                    with mock.patch.object(process, "resolve_policy", return_value=policy):
+                        _, env, _ = process.build_accelerate_train_command(trainer_file="train.py", toml_path=str(path))
+                        self.assertEqual(env.get("HTTPS_PROXY"), expected)
+
     def test_forwards_bf16_from_toml(self):
         with tempfile.TemporaryDirectory() as tmp:
             toml_path = Path(tmp) / "train.toml"

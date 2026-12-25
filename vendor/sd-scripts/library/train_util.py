@@ -6818,6 +6818,9 @@ def sample_image_inference(
         sample_sampler=sampler_name,
         v_parameterization=args.v_parameterization,
     )
+    # SDXL denoises latent values, not pixels bounded to [-1, 1].
+    if isinstance(pipeline, SdxlStableDiffusionLongPromptWeightingPipeline) and isinstance(scheduler, DDIMScheduler):
+        scheduler.register_to_config(clip_sample=False)
     pipeline.scheduler = scheduler
 
     if controlnet_image is not None:

@@ -71,7 +71,7 @@ export const TRAINING_MODULES: readonly TrainingModule[] = [
   { model: "anima", engine: "kohya", target: "lora", schemaName: "sd3-lora" },
   { model: "anima", engine: "anima-fast", target: "lora", schemaName: "anima-lora-fast" },
   { model: "anima", engine: "kohya", target: "finetune", schemaName: "anima-finetune" },
-  { model: "sdxl", engine: "kohya", target: "lora", schemaName: "lora-master", defaults: { model_train_type: "sdxl-lora" }, storageKey: "sdxl-lora", legacyStorageKey: "lora-master" },
+  { model: "sdxl", engine: "kohya", target: "lora", schemaName: "lora-master", defaults: { model_train_type: "sdxl-lora", sample_width: 1024, sample_height: 1024 }, storageKey: "sdxl-lora", legacyStorageKey: "lora-master" },
   { model: "sd15", engine: "kohya", target: "lora", schemaName: "lora-master", defaults: { model_train_type: "sd-lora" }, storageKey: "sd15-lora" },
   { model: "sdxl", engine: "kohya", target: "finetune", schemaName: "dreambooth", defaults: { model_train_type: "sdxl-finetune" }, storageKey: "sdxl-dreambooth", legacyStorageKey: "dreambooth" },
   { model: "sd15", engine: "kohya", target: "finetune", schemaName: "dreambooth", defaults: { model_train_type: "sd-dreambooth" }, storageKey: "sd15-dreambooth" },

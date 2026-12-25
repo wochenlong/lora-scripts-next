@@ -1,10 +1,10 @@
-# Windows 桌面启动器（v3.5.0）
+# Windows 桌面启动器（v3.5.1）
 
 [中文首页](../README-zh.md) · [更新日志](../CHANGELOG.md) · [构建说明](../launcher-preview/portable/README.md)
 
 ## 从哪里下载
 
-[下载 v3.5.0 正式版（Windows x64）](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [版本说明和校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0)。请将独立 EXE 放入新目录，勿覆盖整合包或旧预览版。开发者可以[从源码构建桌面版](../launcher-preview/portable/README.md)。
+[下载 v3.5.1 正式版（Windows x64）](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.1/NextTrainer.exe) · [版本说明和校验值](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.1)。请将独立 EXE 放入新目录，勿覆盖整合包或旧预览版。开发者可以[从源码构建桌面版](../launcher-preview/portable/README.md)。
 
 两个启动程序都可能叫 `NextTrainer.exe`，请分目录使用。
 
@@ -18,7 +18,7 @@
 适用于 Windows x64、NTFS、带 python_embeded 和 Next-Trainer/scripts/portable/launch_portable.bat 的旧整合包。请先结束训练并关闭旧工作区。
 
 1. 双击「检查更新.bat」或运行 Update-Next-Trainer.bat。Git 版在快进成功后提供桌面选项。非 Git 版也可运行 Update-Next-Trainer-Release.bat。v7 旧包首次刷新到 v9 时会自动补齐迁移程序。不要覆盖根目录的 NextTrainer.exe。
-2. 同意后下载约 86 MB 的官方 v3.5.0 未签名桌面版，校验通过后独立安装到 NextTrainer-Desktop。选择否可继续旧更新流程。
+2. 同意后下载约 86 MB 的官方 v3.5.1 未签名桌面版，校验通过后独立安装到 NextTrainer-Desktop。选择否可继续旧更新流程。
 3. 在新窗口点击播放，核对数据集、模型和训练预设。工作区加载后会再次询问，选择是才切换默认入口。启动器等待最多三分钟；超时后旧入口仍有效，可再次运行更新脚本。
 4. 后续从原来转发到 launch_portable.bat 的入口启动。不需要保留两个运行中的工作区。要回退，先关闭桌面版，再运行 NextTrainer-Desktop\Use-Legacy.bat，重新打开原入口。回退不会撤销已经保存的数据更改。
 

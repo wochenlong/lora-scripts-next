@@ -115,6 +115,32 @@ def is_tokenizer_bundle_complete(
     return True
 
 
+def modelscope_clip_path(repo_id: str) -> str | None:
+    """Resolve only the CLIP vocab files in the actual Accelerate worker."""
+    if repo_id not in (CLIP_L_TOKENIZER_HF_ID, SDXL_TOKENIZER2_HF_ID):
+        return None
+    from modelscope.hub.snapshot_download import snapshot_download
+
+    repo = MODELSCOPE_TOKENIZER_REPOS[repo_id]
+    # ModelScope's generic Transformers patch can request all weights for
+    # from_pretrained. Restrict both cache lookup and fetch to tokenizer files.
+    def resolve(local: bool) -> str:
+        return snapshot_download(repo, allow_patterns=list(CLIP_TOKENIZER_FILES), local_files_only=local)
+
+    try:
+        cached = resolve(True)
+    except Exception as exc:
+        # Older ModelScope versions raise ValueError, newer ones CacheNotFound.
+        if not isinstance(exc, (ValueError, FileNotFoundError)) and type(exc).__name__ != "CacheNotFound":
+            raise
+        cached = None
+    if cached and all((Path(cached) / name).is_file() for name in CLIP_TOKENIZER_FILES):
+        return cached
+    if any(os.getenv(k, "").upper() in {"1", "TRUE", "YES", "ON"} for k in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")):
+        return None  # let Transformers read its own offline cache
+    return resolve(False)
+
+
 def bundled_tokenizer_cache_dir(
     *,
     explicit: str | os.PathLike | None = None,
