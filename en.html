@@ -2,17 +2,19 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Local LoRA training for Windows | Next Trainer</title>
-<meta name="description" content="Train character, portrait and illustration style LoRAs on your own GPU. Use WD14 to tag images, edit captions and compare samples across checkpoints in one desktop app.">
+<meta name="description" content="Next Trainer is an open-source LoRA training GUI for Windows with English and Chinese controls. Train characters, portraits and illustration styles on your own GPU. Auto-tag images with WD14, edit captions and compare samples during training.">
 <link rel="canonical" href="https://wochenlong.github.io/lora-scripts-next/en.html">
+<link rel="alternate" hreflang="zh-CN" href="https://wochenlong.github.io/lora-scripts-next/">
+<link rel="alternate" hreflang="en" href="https://wochenlong.github.io/lora-scripts-next/en.html">
 <link rel="stylesheet" href="style.css">
 <meta property="og:title" content="Local LoRA training for Windows | Next Trainer">
 <meta property="og:image" content="https://wochenlong.github.io/lora-scripts-next/01-training-standard.png">
-<meta property="og:description" content="Train character, portrait and illustration style LoRAs on your own GPU. Use WD14 to tag images, edit captions and compare samples across checkpoints in one desktop app.">
+<meta property="og:description" content="Next Trainer is an open-source LoRA training GUI for Windows with English and Chinese controls. Train characters, portraits and illustration styles on your own GPU. Auto-tag images with WD14, edit captions and compare samples during training.">
 </head><body>
 <header><nav><a class="brand" href="en.html"><span aria-hidden="true" class="mark">N</span>Next Trainer</a>
 <a href="./">中文</a><a href="https://github.com/wochenlong/lora-scripts-next">GitHub ↗</a></nav></header>
 <main><div class="front"><section class="hero"><div><span class="label">NEXT TRAINER / WINDOWS</span>
-<h1>Local LoRA training for Windows</h1><p>Train character, portrait and illustration style LoRAs on your own GPU. Use WD14 to tag images, edit captions and compare samples across checkpoints in one desktop app.</p>
+<h1>Local LoRA training for Windows</h1><p>Next Trainer is an open-source LoRA training GUI for Windows with English and Chinese controls. Train characters, portraits and illustration styles on your own GPU. Auto-tag images with WD14, edit captions and compare samples during training.</p>
 <div class="row"><a class="button" href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/getting-started.en.md">Installation guide ↗</a>
 <a href="https://github.com/wochenlong/lora-scripts-next/releases">Releases ↗</a></div></div>
 <a href="01-training-standard.png" class="shot"><img src="01-training-standard.png" width="1440" height="900" alt="Next Trainer training settings in Chinese. Open full size."></a></section>
@@ -20,6 +22,11 @@
 <div class="cards"><a href="windows-lora-training.html"><span class="label">01</span><h3>Tagging and previews →</h3><p>See where to put images and captions, then locate the weights that match your samples. Screenshots and text in Chinese.</p></a><a href="character-lora.en.html"><span class="label">02</span><h3>Train a character LoRA →</h3><p>Select a dataset from 50 images and check whether the character stays recognizable in a new outfit.</p></a><a href="style-lora.en.html"><span class="label">03</span><h3>Train a style LoRA →</h3><p>Hold the prompt constant to compare checkpoints, then test line work and colors on a new subject.</p></a></div>
 <section class="intro"><h2>What do I need for my first run?</h2>
 <p>These guides use 64-bit Windows 10 or 11 and an NVIDIA GPU. Check available VRAM first. The base model is separate from the desktop launcher, and the engine downloads dependencies on first setup. The examples use SDXL with Kohya. For other models, check the <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/README.md">model and engine table</a>.</p>
-<p>Already captioned your images? Check the matching text files, keep the originals and train on a copy. Configure both checkpoint saving and sample generation at the same interval for a first comparison.</p></section></div></main>
+<p>Already captioned your images? Check the matching text files, keep the originals and train on a copy. Configure both checkpoint saving and sample generation at the same interval for a first comparison.</p></section><section class="intro"><h2>How do I compare sample images during LoRA training?</h2>
+<p>Suppose your prompts show a character indoors and outdoors. Compare the outdoor prompt across checkpoints so a change in lighting or framing does not mask a change in identity.</p>
+<ol><li>Enable preview sampling before training. Keep prompts and seeds fixed. Set checkpoint saving separately if you want to load the weights at the same steps.</li>
+<li>In <strong>Tasks (任务)</strong>, select your run. Open <strong>Training previews (训练预览图)</strong> and click a thumbnail to enlarge it. The gallery shows the latest five images by default. Choose <strong>All images (全部)</strong> for older samples or <strong>Show previews (显示预览)</strong> if hidden.</li>
+<li>When step and sample labels are available, compare the same sample at two steps, for example <code>Step 100 · Sample 1</code> and <code>Step 200 · Sample 1</code>. Otherwise check filenames and logs. Does the character stay recognizable while following the clothing and background instructions?</li></ol>
+<p>Check <strong>Loss curves (Loss 曲线)</strong> for unusual changes, then test the saved weights on an unfamiliar scene before choosing a checkpoint.</p></section></div></main>
 <footer><div><span>Next Trainer · Windows documentation</span><a href="en.html">Home</a><a href="https://github.com/wochenlong/lora-scripts-next/releases">Releases</a><a href="https://github.com/wochenlong/lora-scripts-next/issues">Issues</a></div></footer>
 </body></html>

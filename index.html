@@ -4,6 +4,8 @@
 <title>Windows 中文 LoRA 训练器 | Next Trainer</title>
 <meta name="description" content="用自己的显卡训练二次元角色、人像和插画风格 LoRA。在中文界面里用 WD14 自动打标、编辑标签，跟踪训练进度，再对比样图挑选权重。">
 <link rel="canonical" href="https://wochenlong.github.io/lora-scripts-next/">
+<link rel="alternate" hreflang="zh-CN" href="https://wochenlong.github.io/lora-scripts-next/">
+<link rel="alternate" hreflang="en" href="https://wochenlong.github.io/lora-scripts-next/en.html">
 <link rel="stylesheet" href="style.css">
 <meta property="og:title" content="Windows 中文 LoRA 训练器 | Next Trainer">
 <meta property="og:image" content="https://wochenlong.github.io/lora-scripts-next/01-training-standard.png">
@@ -20,6 +22,11 @@
 <div class="cards"><a href="windows-lora-training.html"><span class="label">01</span><h3>打标与训练监控 →</h3><p>用图解区分打标目录和训练目录，检查同名标签，找到样图对应的权重。</p></a><a href="character-lora.html"><span class="label">02</span><h3>角色 LoRA 换装测试 →</h3><p>从 50 张图片里筛选素材。让角色穿上训练集中没出现过的衣服，检查面部特征。</p></a><a href="style-lora.html"><span class="label">03</span><h3>画风 LoRA 迁移测试 →</h3><p>用同一套提示词对比不同轮次，再看笔触和配色能否用到新题材。</p></a></div>
 <section class="intro"><h2>第一次训练要准备什么？</h2>
 <p>这些教程使用 Windows 10 或 11 的 64 位版本和 NVIDIA 显卡。先检查可用显存。桌面启动器和底模需要分别准备，首次安装训练引擎还需要下载依赖。示例使用 SDXL 和 Kohya，其他底模请先查阅<a href="https://github.com/wochenlong/lora-scripts-next/blob/main/README-zh.md">底模与训练引擎对应表</a>。</p>
-<p>已完成标注？抽查图片旁的同名文本，保留一份原始素材，在工作副本上训练。保存权重和生成样图是两个独立选项，首次试训建议把两者设为相同间隔。</p></section></div></main>
+<p>已完成标注？抽查图片旁的同名文本，保留一份原始素材，在工作副本上训练。保存权重和生成样图是两个独立选项，首次试训建议把两者设为相同间隔。</p></section><section class="intro"><h2>怎么在训练中对比同一条提示词的样图？</h2>
+<p>假设角色训练用了两条提示词，一条是室内半身像，一条是雪地全身像。要看角色越来越像没有，请把雪地那组单独拿出来比较。</p>
+<ol><li>开始前启用预览采样，固定提示词和种子。若要回头加载每轮的权重，记得同时设置保存间隔。</li>
+<li>进入「任务」，选择本次训练。在「训练预览图」中点击缩略图放大。默认显示最近 5 张，有更多时可点「全部」查看早期样图。若已隐藏图片，点「显示预览」。</li>
+<li>如果图片带有步数和样图编号，选择编号相同、步数不同的两张，例如 <code>Step 100 · Sample 1</code> 和 <code>Step 200 · Sample 1</code>。没有编号时按文件名和日志核对。先看角色能否认出，再看衣服和背景是否遵循提示词。</li></ol>
+<p>任务的「Loss 曲线」可以帮助检查训练是否异常。要决定保留哪一轮，还需要结合样图，并用训练集之外的场景复查。</p></section></div></main>
 <footer><div><span>Next Trainer · Windows 使用文档</span><a href="./">文档首页</a><a href="https://github.com/wochenlong/lora-scripts-next/releases">下载与版本说明</a><a href="https://github.com/wochenlong/lora-scripts-next/issues">问题反馈</a></div></footer>
 </body></html>
