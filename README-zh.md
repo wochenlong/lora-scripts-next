@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/wochenlong/lora-scripts-next/releases">下载</a> ·
   <a href="docs/getting-started.md">快速开始</a> ·
+  <a href="https://wochenlong.github.io/lora-scripts-next/">图文教程站</a> ·
   <a href="docs/README.md">使用文档</a> ·
   <a href="README.md">English</a>
 </p>

@@ -4,6 +4,8 @@
 
 ## Start Here / 从这里开始
 
+- [中文图文教程站](https://wochenlong.github.io/lora-scripts-next/) / [Windows LoRA training guides](https://wochenlong.github.io/lora-scripts-next/en.html)
+
 - [快速开始](getting-started.md) / [Quick start](getting-started.en.md): downloads, package selection, source setup, and branches.
 - [Windows 桌面启动器 / Desktop launcher](windows-desktop.md) · [构建与离线分发](../launcher-preview/portable/README.md)
 
