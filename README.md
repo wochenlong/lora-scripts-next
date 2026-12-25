@@ -4,7 +4,9 @@
 
 # Next Trainer — Local LoRA trainer for Windows
 
-Train character and art style LoRAs from your own images. Prepare datasets, auto-tag images with WD14, and monitor training samples in one desktop app. Choose Kohya (sd-scripts) or another supported engine for your base model.
+[Next Trainer](https://github.com/wochenlong/lora-scripts-next) is an open-source LoRA training GUI for Windows with Chinese and English documentation. Use a local NVIDIA GPU to train anime characters, portraits or illustration styles. The desktop app brings together dataset editing, WD14 auto-tagging, training progress and sample previews. It supports multiple training engines, including Kohya (sd-scripts) and AI Toolkit.
+
+[中文使用指南](README-zh.md) · Windows 本地 LoRA 训练器，支持中文界面、批量打标、角色与画风训练、实时监控和样图对比。
 
 <p align="center">
   <a href="https://github.com/wochenlong/lora-scripts-next/releases">Download</a> ·
@@ -14,6 +16,14 @@ Train character and art style LoRAs from your own images. Prepare datasets, auto
 </p>
 
 [Download v3.5.0 for Windows x64](https://github.com/wochenlong/lora-scripts-next/releases/download/v3.5.0/NextTrainer.exe) · [Release notes and checksum](https://github.com/wochenlong/lora-scripts-next/releases/tag/v3.5.0) · [Installation and VRAM check](docs/getting-started.en.md) · [Migrate a portable installation (中文)](docs/windows-desktop.md)
+
+## How do I train a LoRA from a folder of images?
+
+For a first SDXL run, [check your GPU memory and install the desktop app](docs/getting-started.en.md). You will also need an SDXL checkpoint. Choose **SDXL → Kohya → LoRA** on the training page.
+
+1. **Prepare a working copy.** Keep each image beside its caption, for example `001.png` and `001.txt`. If the folder is already captioned, review a few pairs. Otherwise [set up WD14](docs/tagger-models.md) and check the generated tags before training.
+2. **Choose what should change.** For a character, include different outfits and describe the clothes in each caption. For a style, vary the subjects and reserve a new scene for testing.
+3. **Compare checkpoints.** Enable sampling and keep the prompt and seed fixed. In [Tasks](docs/interface-tour.md#tasks--任务), compare the same scene at different steps. Check the saved weights in your output folder and try the chosen checkpoint on a new scene.
 
 ## Choose a LoRA training guide
 
