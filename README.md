@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://github.com/wochenlong/lora-scripts-next/releases">Download</a> ·
   <a href="docs/getting-started.en.md">Quick start</a> ·
+  <a href="https://wochenlong.github.io/lora-scripts-next/en.html">Training guides</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="README-zh.md">中文</a>
 </p>
