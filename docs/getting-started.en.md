@@ -1,6 +1,8 @@
-# Next Trainer quick start for local LoRA training on Windows
+# Next Trainer quick start for Windows · Local LoRA training GUI
 
 [Home](../README.md) · [Documentation](README.md) · [中文](getting-started.md)
+
+[Next Trainer](https://github.com/wochenlong/lora-scripts-next) is an open-source Windows desktop app with a Chinese interface. Use your own NVIDIA GPU to train character, portrait or illustration style LoRAs. The app includes automatic image tagging, a caption editor, training progress and sample previews. Already set up? [Start with your image folder](#train-your-first-lora).
 
 ## Windows desktop setup
 
@@ -19,9 +21,20 @@ Use this path for a fresh installation on Windows x64 with an NVIDIA GPU. The la
 
 ## Train your first LoRA
 
-- **Dataset.** Work on a copy. Pair each image with a caption, for example `portrait.png` and `portrait.txt`. Try the [local WD14 tagger](tagger-models.md) on a few images, then check the captions before processing the rest.
-- **Training.** Follow the [character](training-guides/character-lora.en.md) or [illustration style](training-guides/style-lora.en.md) guide. Confirm the engine, LoRA target, paths and generated settings. Use a new output folder for each run.
-- **Results.** Enable sampling and keep a prompt and seed fixed. Compare previews in [Tasks](interface-tour.md#tasks--任务) and check the saved weights in the output folder. Test a new outfit or subject before choosing a checkpoint.
+This example uses the default Kohya folder layout. Work on a copy and reserve a few images for comparison.
+
+| Task | Where to work | What to check |
+| --- | --- | --- |
+| Auto-tag images | Open `train/1_subject` in the dataset tagger | Try [local WD14](tagger-models.md) on one image before tagging the batch. Skip existing files to preserve manual captions |
+| Edit captions | Open the same folder in the caption editor | Check that `001.png` has a matching `001.txt`. Correct inaccurate clothing or background tags |
+| Train | Select the parent folder `train` on the training page | Check the base model, LoRA target and image count. Choose a new output directory and enable sampling with a fixed prompt and seed |
+| Compare checkpoints | Open [Tasks](interface-tour.md#tasks--任务) | Follow progress and match previews to saved weights by step or epoch |
+
+![Training progress and sample previews in Tasks](../assets/readme/vue3/05-tasks.png)
+
+For a [character LoRA](training-guides/character-lora.en.md), try an outfit missing from the training set. For an [illustration style LoRA](training-guides/style-lora.en.md), try a new subject and compare the line work and colors. Use the same prompt and seed across checkpoints.
+
+If the trainer finds no images, check which folder you selected for each task. If you see previews but cannot find the weights, check the sampling interval, checkpoint save interval and output directory separately.
 
 The remaining sections cover portable archives and source installations.
 
