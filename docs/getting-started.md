@@ -1,6 +1,8 @@
-# Next Trainer 快速开始 ｜ 在 Windows 上本地训练 LoRA
+# Windows 中文 LoRA 训练器快速开始｜Next Trainer
 
 [返回首页](../README-zh.md) · [文档目录](README.md) · [English](getting-started.en.md)
+
+[Next Trainer](https://github.com/wochenlong/lora-scripts-next) 是开源的 Windows 桌面软件。用本机显卡训练角色、人像或画风 LoRA 时，可以在中文界面里管理数据集、自动打标、编辑标签、查看训练进度和对比样图。已有可用环境可直接看[从图片文件夹开始](#从图片文件夹开始)。
 
 ## 安装 Windows 独立桌面版
 
@@ -17,11 +19,22 @@
 3. 打开启动器，点击播放键。按你将来用来出图的底模选择引擎。SDXL、MOSS-Image 的 LoRA 可先选 Kohya，其他底模请查[引擎对应表](../README-zh.md#模型与训练引擎对应表)。能否跑起来还取决于可用显存、分辨率和批量大小。
 4. 确认安装，在「任务」中查看日志。等训练环境就绪后，选择底模文件和数据集。旧整合包的启动器可能同名，请分目录使用。迁移或修复见[桌面版指南](windows-desktop.md)。
 
-## 第一次训练 LoRA
+## 从图片文件夹开始
 
-- **准备素材**　使用副本，每张图片配一个同名标注，例如 `portrait.png` 和 `portrait.txt`。先用[本地 WD14](tagger-models.md) 试标几张，检查内容后再批量处理。
-- **开始训练**　按[角色教程](training-guides/character-lora.md)或[画风教程](training-guides/style-lora.md)选择设置。确认引擎、LoRA 目标、模型路径和生成配置。每次训练使用新的输出目录。
-- **检查结果**　开启采样，固定一组提示词和种子。在[任务页](interface-tour.md#tasks--任务)对比各阶段样图，并在输出目录检查保存的权重。用新服装或新题材验证效果后再选权重。
+下面以 Kohya 默认目录模式为例。先复制素材，留出几张不参加训练的图片作对照。
+
+| 操作 | 选择的位置 | 完成后检查 |
+| --- | --- | --- |
+| 自动打标 | 数据集 → 模型打标，选择 `train/1_subject` | 用[本地 WD14](tagger-models.md) 试标一张，再批量处理。已有手写标签时选择跳过同名文件 |
+| 标签编辑 | 数据集 → 标签编辑，打开同一个子目录 | 确认 `001.png` 对应 `001.txt`，修正错误的服饰或背景标签 |
+| 开始训练 | 训练页选择上一级 `train` | 核对底模、LoRA 目标、图片数量和独立输出目录。开启采样并固定提示词与种子 |
+| 训练监控 | [任务页](interface-tour.md#tasks--任务) | 查看进度和样图，按步数或轮次找到对应的权重文件 |
+
+![任务页中的训练进度与样图预览](../assets/readme/vue3/05-tasks.png)
+
+练[角色 LoRA](training-guides/character-lora.md) 时，换一套训练图里没出现过的衣服，检查角色特征能否保留。练[画风 LoRA](training-guides/style-lora.md) 时，换成全新的题材，检查线条、配色和笔触。用同一组提示词和种子对比不同轮次，避免把构图变化当成训练效果。
+
+找不到图片时，先检查打标与训练选择的目录层级。已有样图却找不到权重时，分别检查采样间隔、保存间隔和实际输出目录。参见[完整图文教程](training-guides/windows-lora-training.md)。
 
 下文供整合包和源码用户参考。
 
