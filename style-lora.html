@@ -44,6 +44,8 @@
 </tr>
 </tbody>
 </table>
+<h2 id="style-loss">Loss 曲线还在下降，画风就更好吗？</h2>
+<p>打开训练监控，先看平均损失（loss/average）的趋势，再对照相应轮次的样图。例如第 4 轮比第 2 轮损失低，墨线也更清晰，但雪山路上多出了训练集里的红发人物。此时先保留第 2 轮，换种子复查两轮权重能否按提示词画出无人山路。 <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/train-monitor.md">查看训练监控与样图对比教程</a></p>
 <h2>训练和比较</h2>
 <p>在训练页选 SDXL、Kohya、LoRA，使用与出图一致的底模。可沿用<a href="character-lora.html">首轮参数</a>做短试。即使有 24 GB 显存，也建议先固定批量、分辨率和采样种子，以便比较不同保存轮次。用每轮保存的权重单独出图，记录底模、步数、种子和强度。</p>
 <p>挑两项训练集中没有的题材。例如给同一组权重分别输入以下提示词。</p>

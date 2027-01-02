@@ -44,6 +44,8 @@
 </tr>
 </tbody>
 </table>
+<h2 id="style-loss">Does a lower training loss mean a better style match?</h2>
+<p>In the training monitor, check the loss/average trend alongside previews from the corresponding epochs. For example, epoch 4 may have a lower loss and cleaner ink lines than epoch 2, yet introduce a red-haired character from the dataset onto the snowy road. Keep epoch 2 and test both checkpoints with another seed on an empty road. <a href="https://github.com/wochenlong/lora-scripts-next/blob/main/docs/train-monitor.md">See the training monitor and preview guide (Chinese)</a></p>
 <h2>Train and compare</h2>
 <p>In Training, choose SDXL, Kohya and LoRA. Use the base checkpoint you plan to generate with. Try the <a href="character-lora.en.html">first trial settings</a> for a short run. Even with 24 GB of VRAM, keep batch size, resolution and sampling seed fixed to help compare saved epochs. Record the base checkpoint, step, seed and LoRA strength for each comparison.</p>
 <p>Choose two subjects that do not appear in your dataset. For example, use both prompts below with each checkpoint.</p>
